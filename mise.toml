@@ -3,7 +3,7 @@
 min_version = "2026.9.2"
 
 [tools]
-rust = { version = "1.100.0", mr_boxington = true, targets = "wasm32-unknown-unknown", components = "rustfmt,clippy", profile = "minimal" }
+rust = { version = "1.100.0", mr_boxington = true, targets = "wasm32-unknown-unknown,x86_64-pc-windows-msvc", components = "rustfmt,clippy", profile = "minimal" }
 mr-boxington = "1.30.0"
 hk = "2.12.0"
 pkl = "0.33.0"
