@@ -1,0 +1,666 @@
+[cpi] init on server mode=basic ace=true clientOwner=2
+[cpe] MarkerCreated other server case=start t=0.71 n=1 marker=respawn_west channel=-1 owner=null local=true text= type=
+[cpi] ACE 3.21.3.115 CBA 3.20.0.261124
+[cps] ace_medical_enableVehicleCrashes true
+[cps] ace_medical_bleedingCoefficient 0.25
+[cps] ace_medical_painCoefficient 1
+[cps] ace_medical_ivFlowRate 1
+[cps] ace_medical_dropWeaponUnconsciousChance 0
+[cps] ace_medical_windowOnWakeUp 1
+[cps] ace_medical_vitals_simulateSpO2 true
+[cps] ace_medical_limping 0
+[cps] ace_medical_fractures 0
+[cps] ace_medical_fractureChance 0.8
+[cps] ace_medical_spontaneousWakeUpChance 0.1
+[cps] ace_medical_spontaneousWakeUpEpinephrineBoost 1.5
+[cps] ace_medical_blockInputOnUiEvent 1
+[cps] ace_medical_blood_enabledFor 2
+[cps] ace_medical_blood_maxBloodObjects 500
+[cps] ace_medical_blood_bloodLifetime 900
+[cps] ace_medical_alternateArmorPenetration true
+[cps] ace_medical_fatalDamageSource 1
+[cps] ace_medical_playerDamageThreshold 3.5
+[cps] ace_medical_AIDamageThreshold 0.2
+[cps] ace_medical_useLimbDamage 0
+[cps] ace_medical_limbDamageThreshold 5
+[cps] ace_medical_painUnconsciousChance 0.1
+[cps] ace_medical_painUnconsciousThreshold 0.5
+[cps] ace_medical_deathChance 1
+[cps] ace_medical_feedback_painEffectType 0
+[cps] ace_medical_feedback_bloodVolumeEffectType 0
+[cps] ace_medical_feedback_enableHUDIndicators true
+[cps] ace_medical_statemachine_fatalInjuriesPlayer 2
+[cps] ace_medical_statemachine_fatalInjuriesAI 0
+[cps] ace_medical_statemachine_AIUnconsciousness true
+[cps] ace_medical_statemachine_cardiacArrestTime 300
+[cps] ace_medical_statemachine_cardiacArrestBleedoutEnabled true
+[cps] ace_medical_treatment_advancedDiagnose 0
+[cps] ace_medical_treatment_numericalPulse 1
+[cps] ace_medical_treatment_advancedMedication false
+[cps] ace_medical_treatment_advancedBandages 0
+[cps] ace_medical_treatment_bandageRollover true
+[cps] ace_medical_treatment_bandageEffectiveness 1
+[cps] ace_medical_treatment_woundReopenChance 1
+[cps] ace_medical_treatment_clearTrauma 1
+[cps] ace_medical_treatment_locationsBoostTraining false
+[cps] ace_medical_treatment_allowSharedEquipment 0
+[cps] ace_medical_treatment_convertItems 0
+[cps] ace_medical_treatment_treatmentTimeAutoinjector 5
+[cps] ace_medical_treatment_treatmentTimeTrainedAutoinjector 5
+[cps] ace_medical_treatment_treatmentTimeTourniquet 7
+[cps] ace_medical_treatment_treatmentTimeTrainedTourniquet 7
+[cps] ace_medical_treatment_treatmentTimeSplint 7
+[cps] ace_medical_treatment_treatmentTimeTrainedSplint 7
+[cps] ace_medical_treatment_treatmentTimeBodyBag 15
+[cps] ace_medical_treatment_treatmentTimeGrave 30
+[cps] ace_medical_treatment_medicEpinephrine 0
+[cps] ace_medical_treatment_locationEpinephrine 0
+[cps] ace_medical_treatment_medicMorphine 0
+[cps] ace_medical_treatment_locationMorphine 0
+[cps] ace_medical_treatment_medicSplint 0
+[cps] ace_medical_treatment_locationSplint 0
+[cps] ace_medical_treatment_medicAdenosine 0
+[cps] ace_medical_treatment_locationAdenosine 0
+[cps] ace_medical_treatment_medicPAK 1
+[cps] ace_medical_treatment_locationPAK 3
+[cps] ace_medical_treatment_consumePAK 0
+[cps] ace_medical_treatment_allowSelfPAK 0
+[cps] ace_medical_treatment_timeCoefficientPAK 1
+[cps] ace_medical_treatment_medicSurgicalKit 1
+[cps] ace_medical_treatment_locationSurgicalKit 2
+[cps] ace_medical_treatment_consumeSurgicalKit 0
+[cps] ace_medical_treatment_allowSelfStitch 0
+[cps] ace_medical_treatment_woundStitchTime 5
+[cps] ace_medical_treatment_medicIV 1
+[cps] ace_medical_treatment_locationIV 0
+[cps] ace_medical_treatment_allowSelfIV 1
+[cps] ace_medical_treatment_treatmentTimeIV 12
+[cps] ace_medical_treatment_treatmentTimeTrainedIV 12
+[cps] ace_medical_treatment_cprSuccessChanceMin 0.4
+[cps] ace_medical_treatment_cprSuccessChanceMax 0.4
+[cps] ace_medical_treatment_treatmentTimeCPR 15
+[cps] ace_medical_treatment_treatmentTimeCoeffZeus 1
+[cps] ace_medical_treatment_allowBodyBagUnconscious false
+[cps] ace_medical_treatment_allowGraveDigging 1
+[cps] ace_medical_treatment_graveDiggingMarker true
+[cps] ace_medical_treatment_holsterRequired 0
+[cps] ace_medical_treatment_allowLitterCreation true
+[cps] ace_medical_treatment_maxLitterObjects 500
+[cps] ace_medical_treatment_litterCleanupDelay 600
+[cps] ace_medical_ai_enabledFor 2
+[cps] ace_medical_ai_requireItems 0
+[cps] ace_medical_gui_enableActions 0
+[cps] ace_medical_gui_enableSelfActions true
+[cps] ace_medical_gui_enableMedicalMenu 1
+[cps] ace_medical_gui_openAfterTreatment true
+[cps] ace_medical_gui_maxDistance 3
+[cps] ace_medical_gui_interactionMenuShowTriage 1
+[cps] ace_medical_gui_bloodLossColor_0 [0,0,0,1]
+[cps] ace_medical_gui_bloodLossColor_1 [1,0.95,0.64,1]
+[cps] ace_medical_gui_bloodLossColor_2 [1,0.87,0.46,1]
+[cps] ace_medical_gui_bloodLossColor_3 [1,0.8,0.33,1]
+[cps] ace_medical_gui_bloodLossColor_4 [1,0.72,0.24,1]
+[cps] ace_medical_gui_bloodLossColor_5 [1,0.63,0.15,1]
+[cps] ace_medical_gui_bloodLossColor_6 [1,0.54,0.08,1]
+[cps] ace_medical_gui_bloodLossColor_7 [1,0.43,0.02,1]
+[cps] ace_medical_gui_bloodLossColor_8 [1,0.3,0,1]
+[cps] ace_medical_gui_bloodLossColor_9 [1,0,0,1]
+[cps] ace_medical_gui_damageColor_0 [0,0,0,1]
+[cps] ace_medical_gui_damageColor_1 [0.75,0.95,1,1]
+[cps] ace_medical_gui_damageColor_2 [0.62,0.86,1,1]
+[cps] ace_medical_gui_damageColor_3 [0.54,0.77,1,1]
+[cps] ace_medical_gui_damageColor_4 [0.48,0.67,1,1]
+[cps] ace_medical_gui_damageColor_5 [0.42,0.57,1,1]
+[cps] ace_medical_gui_damageColor_6 [0.37,0.47,1,1]
+[cps] ace_medical_gui_damageColor_7 [0.31,0.36,1,1]
+[cps] ace_medical_gui_damageColor_8 [0.22,0.23,1,1]
+[cps] ace_medical_gui_damageColor_9 [0,0,1,1]
+[cps] ace_medical_gui_showDamageEntry false
+[cps] ace_medical_gui_showBloodlossEntry true
+[cps] ace_medical_gui_showBleeding 2
+[cps] ace_medical_gui_bodyPartOutlineColor [1,1,1,1]
+[cps] ace_medical_gui_peekMedicalInfoReleaseDelay 1
+[cps] ace_medical_gui_peekMedicalOnHit false
+[cps] ace_medical_gui_peekMedicalOnHitDuration 1
+[cps] ace_medical_gui_tourniquetWarning false
+[cps] ace_medical_gui_medicalHintEnabled 1
+[cps] ace_medical_gui_medicalHintMessage %1 is treating you
+[cps] ace_medical_gui_medicalHintMedicIcon 
+[cpx] begin hcjoin t=0.71
+[cpx] expect hcjoin PlayerConnected hc
+[cpe] PlayerConnected serverself server case=hcjoin t=0.92 n=1 uid= name=__SERVER__ jip=false owner=2
+[cpe] PlayerConnected hc server case=hcjoin t=34.77 n=1 uid=HC934818 name=headlessclient jip=true owner=4
+[cpi] init on hc mode=basic ace=true clientOwner=4
+[cpi] headless client owner 4
+[cpx] end hcjoin t=40.44
+[cpx] begin markers t=40.44
+[cpx] expect markers MarkerCreated server
+[cpx] expect markers MarkerCreated serverlocal
+[cpx] expect markers MarkerCreated hc
+[cpx] expect markers MarkerCreated hclocal
+[cpx] expect markers MarkerUpdated server
+[cpx] expect markers MarkerUpdated serverlocal
+[cpx] expect markers MarkerUpdated hc
+[cpx] expect markers MarkerUpdated hclocal
+[cpx] expect markers MarkerDeleted server
+[cpx] expect markers MarkerDeleted serverlocal
+[cpx] expect markers MarkerDeleted hc
+[cpx] expect markers MarkerDeleted hclocal
+[cpe] MarkerCreated server server case=markers t=41.44 n=1 marker=cp_m_server_g channel=-1 owner=null local=true text= type=
+[cpe] MarkerUpdated server server case=markers t=41.44 n=1 marker=cp_m_server_g local=true pos=[4000,4100,0] text=
+[cpe] MarkerCreated server hc case=markers t=41.60 n=1 marker=cp_m_server_g channel=-1 owner=null local=false text= type=
+[cpe] MarkerUpdated server hc case=markers t=41.60 n=1 marker=cp_m_server_g local=false pos=[4000,4100,0] text=
+[cpe] MarkerUpdated server server case=markers t=42.45 n=2 marker=cp_m_server_g local=true pos=[4020,4100,0] text=
+[cpe] MarkerUpdated server server case=markers t=42.45 n=3 marker=cp_m_server_g local=true pos=[4020,4100,0] text=moved
+[cpe] MarkerUpdated server hc case=markers t=42.61 n=2 marker=cp_m_server_g local=false pos=[4020,4100,0] text=
+[cpe] MarkerUpdated server hc case=markers t=42.61 n=3 marker=cp_m_server_g local=false pos=[4020,4100,0] text=moved
+[cpe] MarkerDeleted server server case=markers t=43.46 n=1 marker=cp_m_server_g local=true
+[cpe] MarkerDeleted server hc case=markers t=43.61 n=1 marker=cp_m_server_g local=false
+[cpe] MarkerCreated serverlocal server case=markers t=44.47 n=1 marker=cp_m_serverlocal_l channel=-1 owner=null local=true text= type=
+[cpe] MarkerUpdated serverlocal server case=markers t=44.47 n=1 marker=cp_m_serverlocal_l local=true pos=[4000,4100,0] text=
+[cpe] MarkerUpdated serverlocal server case=markers t=45.48 n=2 marker=cp_m_serverlocal_l local=true pos=[4020,4100,0] text=
+[cpe] MarkerDeleted serverlocal server case=markers t=46.49 n=1 marker=cp_m_serverlocal_l local=true
+[cpe] MarkerCreated hc server case=markers t=46.59 n=1 marker=cp_m_hc_g channel=-1 owner=null local=false text= type=
+[cpe] MarkerUpdated hc server case=markers t=46.59 n=1 marker=cp_m_hc_g local=false pos=[4000,4200,0] text=
+[cpe] MarkerCreated hc hc case=markers t=46.66 n=1 marker=cp_m_hc_g channel=-1 owner=null local=true text= type=
+[cpe] MarkerUpdated hc hc case=markers t=46.66 n=1 marker=cp_m_hc_g local=true pos=[4000,4200,0] text=
+[cpe] MarkerUpdated hc server case=markers t=47.59 n=2 marker=cp_m_hc_g local=false pos=[4020,4200,0] text=
+[cpe] MarkerUpdated hc server case=markers t=47.59 n=3 marker=cp_m_hc_g local=false pos=[4020,4200,0] text=moved
+[cpe] MarkerUpdated hc hc case=markers t=47.67 n=2 marker=cp_m_hc_g local=true pos=[4020,4200,0] text=
+[cpe] MarkerUpdated hc hc case=markers t=47.67 n=3 marker=cp_m_hc_g local=true pos=[4020,4200,0] text=moved
+[cpe] MarkerDeleted hc server case=markers t=48.60 n=1 marker=cp_m_hc_g local=false
+[cpe] MarkerDeleted hc hc case=markers t=48.68 n=1 marker=cp_m_hc_g local=true
+[cpe] MarkerCreated hclocal hc case=markers t=49.68 n=1 marker=cp_m_hclocal_l channel=-1 owner=null local=true text= type=
+[cpe] MarkerUpdated hclocal hc case=markers t=49.68 n=1 marker=cp_m_hclocal_l local=true pos=[4000,4200,0] text=
+[cpe] MarkerUpdated hclocal hc case=markers t=50.69 n=2 marker=cp_m_hclocal_l local=true pos=[4020,4200,0] text=
+[cpe] MarkerDeleted hclocal hc case=markers t=51.70 n=1 marker=cp_m_hclocal_l local=true
+[cpx] end markers t=56.50
+[cpx] begin join_server t=58.57
+[cpx] expect join_server UnitJoined server
+[cpx] expect join_server UnitLeft server
+[cpe] UnitLeft server server case=join_server t=59.58 n=1 group=gS2 unit=gS2_1
+[cpe] LeaderChanged server server case=join_server t=59.58 n=1 group=gS2 leader=gS2_2
+[cpe] UnitJoined server server case=join_server t=59.58 n=1 group=gS unit=gS2_1
+[cpe] UnitLeft server hc case=join_server t=59.74 n=1 group=gS2 unit=gS2_1
+[cpe] LeaderChanged server hc case=join_server t=59.74 n=1 group=gS2 leader=gS2_2
+[cpe] UnitJoined server hc case=join_server t=59.74 n=1 group=gS unit=gS2_1
+[cpx] end join_server t=63.59
+[cpx] begin select_server t=63.59
+[cpx] expect select_server LeaderChanged server
+[cpe] LeaderChanged server server case=select_server t=64.59 n=1 group=gS leader=gS_2
+[cpe] LeaderChanged server hc case=select_server t=64.74 n=1 group=gS leader=gS_2
+[cpx] end select_server t=68.60
+[cpx] begin leaderdeath_server t=68.60
+[cpx] expect leaderdeath_server LeaderChanged server
+[cpx] expect leaderdeath_server UnitLeft server
+[cpx] expect leaderdeath_server Killed server
+[cpx] expect leaderdeath_server MPKilled server
+[cpx] expect leaderdeath_server EntityKilled server
+[cpe] MPKilled server server case=leaderdeath_server t=69.60 n=1 unit=gS_2 killer=gS_2 instigator=null
+[cpe] EntityKilled server server case=leaderdeath_server t=69.60 n=1 unit=gS_2 killer=gS_2 instigator=null aceLastInstigator=null aceLastDamageSource=null aceCause=nil
+[cpe] ace_medical_death server server case=leaderdeath_server t=69.62 n=1 unit=gS_2
+[cpe] ace_killed server server case=leaderdeath_server t=69.62 n=1 unit=gS_2 cause=#scripted killer=gS_2 instigator=null
+[cpe] Killed server server case=leaderdeath_server t=69.62 n=1 unit=gS_2 killer=gS_2 instigator=null
+[cpe] MPKilled server hc case=leaderdeath_server t=69.76 n=1 unit=gS_2 killer=gS_2 instigator=null
+[cpe] EntityKilled server hc case=leaderdeath_server t=69.76 n=1 unit=gS_2 killer=gS_2 instigator=null aceLastInstigator=null aceLastDamageSource=null aceCause=nil
+[cpe] ace_killed server hc case=leaderdeath_server t=69.78 n=1 unit=gS_2 cause=#scripted killer=gS_2 instigator=null
+[cpe] UnitLeft server server case=leaderdeath_server t=91.17 n=1 group=gS unit=gS_2
+[cpe] LeaderChanged server server case=leaderdeath_server t=91.17 n=1 group=gS leader=gS_1
+[cpe] UnitLeft server hc case=leaderdeath_server t=91.31 n=1 group=gS unit=gS_2
+[cpe] LeaderChanged server hc case=leaderdeath_server t=91.31 n=1 group=gS leader=gS_1
+[cpi] leaderdeath_server new leader after 22 s: gS_1
+[cpx] end leaderdeath_server t=94.62
+[cpi] setGroupOwner gH -> 4 try 1: true, groupOwner now 4, men local on the server [false,false,false]
+[cpi] setGroupOwner gH2 -> 4 try 1: true, groupOwner now 2, men local on the server [false,true]
+[cpi] setGroupOwner gH2 -> 4 try 2: false, groupOwner now 2, men local on the server [false,true]
+[cpi] setGroupOwner gH2 -> 4 try 3: false, groupOwner now 2, men local on the server [false,true]
+[cpi] setGroupOwner gH2 -> 4 try 4: false, groupOwner now 2, men local on the server [false,true]
+[cpi] setGroupOwner gH2 -> 4 try 5: false, groupOwner now 2, men local on the server [false,true]
+[cpi] setGroupOwner gH2 -> 4 try 6: false, groupOwner now 2, men local on the server [false,true]
+[cpi] setGroupOwner gH2 -> 4 try 7: false, groupOwner now 2, men local on the server [false,true]
+[cpi] setGroupOwner gH2 -> 4 try 8: false, groupOwner now 2, men local on the server [false,true]
+[cpi] setGroupOwner gH2 -> 4 try 9: false, groupOwner now 4, men local on the server [false,false]
+[cpi] gH locality on server: [["gH_1",false,false],["gH_2",false,false],["gH_3",false,false],["gH2_1",false,false],["gH2_2",false,false]]
+[cpi] gH locality on hc: [["gH_1",true,true],["gH_2",true,true],["gH_3",true,true],["gH2_1",true,true],["gH2_2",true,true]]
+[cpx] begin join_hc t=110.75
+[cpx] expect join_hc UnitJoined hc
+[cpx] expect join_hc UnitLeft hc
+[cpe] UnitLeft hc server case=join_hc t=111.84 n=1 group=gH2 unit=gH2_1
+[cpe] LeaderChanged hc server case=join_hc t=111.84 n=1 group=gH2 leader=gH2_2
+[cpe] UnitJoined hc server case=join_hc t=111.84 n=1 group=gH unit=gH2_1
+[cpe] UnitLeft hc hc case=join_hc t=111.92 n=1 group=gH2 unit=gH2_1
+[cpe] LeaderChanged hc hc case=join_hc t=111.93 n=1 group=gH2 leader=gH2_2
+[cpe] UnitJoined hc hc case=join_hc t=111.93 n=1 group=gH unit=gH2_1
+[cpi] join_hc gH now ["gH_1","gH_2","gH_3","gH2_1"]
+[cpx] end join_hc t=115.77
+[cpx] begin join_hc_local t=115.77
+[cpx] expect join_hc_local UnitJoined hc
+[cpx] expect join_hc_local UnitLeft hc
+[cpe] UnitLeft hc server case=join_hc_local t=116.87 n=1 group=gH2 unit=gH2_2
+[cpe] UnitJoined hc server case=join_hc_local t=116.87 n=1 group=gH unit=gH2_2
+[cpe] UnitLeft hc hc case=join_hc_local t=116.95 n=1 group=gH2 unit=gH2_2
+[cpe] UnitJoined hc hc case=join_hc_local t=116.95 n=1 group=gH unit=gH2_2
+[cpi] join_hc_local gH now ["gH_1","gH_2","gH_3","gH2_1","gH2_2"]
+[cpx] end join_hc_local t=120.78
+[cpx] begin select_hc t=120.78
+[cpx] expect select_hc LeaderChanged hc
+[cpe] LeaderChanged hc server case=select_hc t=121.91 n=1 group=gH leader=gH_2
+[cpe] LeaderChanged hc hc case=select_hc t=121.98 n=1 group=gH leader=gH_2
+[cpx] end select_hc t=125.81
+[cpx] begin leaderdeath_hc t=125.81
+[cpx] expect leaderdeath_hc LeaderChanged hc
+[cpx] expect leaderdeath_hc UnitLeft hc
+[cpx] expect leaderdeath_hc Killed hc
+[cpx] expect leaderdeath_hc MPKilled hc
+[cpx] expect leaderdeath_hc EntityKilled hc
+[cpe] MPKilled hc server case=leaderdeath_hc t=126.87 n=1 unit=gH_2 killer=gH_2 instigator=null
+[cpe] EntityKilled hc server case=leaderdeath_hc t=126.87 n=1 unit=gH_2 killer=gH_2 instigator=null aceLastInstigator=null aceLastDamageSource=null aceCause=nil
+[cpe] MPKilled hc hc case=leaderdeath_hc t=126.97 n=1 unit=gH_2 killer=gH_2 instigator=null
+[cpe] EntityKilled hc hc case=leaderdeath_hc t=126.97 n=1 unit=gH_2 killer=gH_2 instigator=null aceLastInstigator=null aceLastDamageSource=null aceCause=nil
+[cpe] ace_killed hc server case=leaderdeath_hc t=126.89 n=1 unit=gH_2 cause=#scripted killer=gH_2 instigator=null
+[cpe] ace_medical_death hc hc case=leaderdeath_hc t=126.97 n=1 unit=gH_2
+[cpe] ace_killed hc hc case=leaderdeath_hc t=126.98 n=1 unit=gH_2 cause=#scripted killer=gH_2 instigator=null
+[cpe] Killed hc hc case=leaderdeath_hc t=126.98 n=1 unit=gH_2 killer=gH_2 instigator=null
+[cpe] LeaderChanged hc server case=leaderdeath_hc t=157.81 n=1 group=gH leader=gH_1
+[cpe] UnitLeft hc hc case=leaderdeath_hc t=157.88 n=1 group=gH unit=gH_2
+[cpe] LeaderChanged hc hc case=leaderdeath_hc t=157.88 n=1 group=gH leader=gH_1
+[cpe] UnitLeft hc server case=leaderdeath_hc t=157.83 n=1 group=gH unit=gH_2
+[cpi] leaderdeath_hc new leader after 31 s: gH_1
+[cpx] end leaderdeath_hc t=161.27
+[cpi] gC seen on the server after 1 s: gC units [["gC_1",false],["gC_2",false]]
+[cpx] begin hcmade_join t=163.79
+[cpx] expect hcmade_join UnitJoined hcmade
+[cpx] expect hcmade_join UnitLeft hc
+[cpe] UnitLeft hc server case=hcmade_join t=164.85 n=1 group=gH unit=gH2_2
+[cpe] UnitJoined hcmade server case=hcmade_join t=164.85 n=1 group=gC unit=gH2_2
+[cpe] UnitLeft hc hc case=hcmade_join t=164.96 n=1 group=gH unit=gH2_2
+[cpe] UnitJoined hcmade hc case=hcmade_join t=164.96 n=1 group=gC unit=gH2_2
+[cpx] end hcmade_join t=168.81
+[cpx] begin leaderdeath_hcmade t=168.81
+[cpx] expect leaderdeath_hcmade LeaderChanged hcmade
+[cpx] expect leaderdeath_hcmade EntityKilled hc
+[cpx] expect leaderdeath_hcmade MPKilled hc
+[cpe] MPKilled hc server case=leaderdeath_hcmade t=169.87 n=1 unit=gC_1 killer=gC_1 instigator=null
+[cpe] EntityKilled hc server case=leaderdeath_hcmade t=169.87 n=1 unit=gC_1 killer=gC_1 instigator=null aceLastInstigator=null aceLastDamageSource=null aceCause=nil
+[cpe] MPKilled hc hc case=leaderdeath_hcmade t=169.98 n=1 unit=gC_1 killer=gC_1 instigator=null
+[cpe] EntityKilled hc hc case=leaderdeath_hcmade t=169.98 n=1 unit=gC_1 killer=gC_1 instigator=null aceLastInstigator=null aceLastDamageSource=null aceCause=nil
+[cpe] ace_killed hc server case=leaderdeath_hcmade t=169.91 n=1 unit=gC_1 cause=#scripted killer=gC_1 instigator=null
+[cpe] ace_medical_death hc hc case=leaderdeath_hcmade t=169.98 n=1 unit=gC_1
+[cpe] ace_killed hc hc case=leaderdeath_hcmade t=169.98 n=1 unit=gC_1 cause=#scripted killer=gC_1 instigator=null
+[cpe] Killed hc hc case=leaderdeath_hcmade t=169.98 n=1 unit=gC_1 killer=gC_1 instigator=null
+[cpe] LeaderChanged hcmade server case=leaderdeath_hcmade t=179.17 n=1 group=gC leader=gC_2
+[cpe] UnitLeft hcmade hc case=leaderdeath_hcmade t=179.25 n=1 group=gC unit=gC_1
+[cpe] LeaderChanged hcmade hc case=leaderdeath_hcmade t=179.25 n=1 group=gC leader=gC_2
+[cpe] UnitLeft hcmade server case=leaderdeath_hcmade t=179.19 n=1 group=gC unit=gC_1
+[cpx] end leaderdeath_hcmade t=182.25
+[cpi] setGroupOwner gA -> 4 try 1: true, groupOwner now 2, men local on the server [false]
+[cpi] setGroupOwner gA -> 4 try 2: false, groupOwner now 2, men local on the server [false]
+[cpi] setGroupOwner gA -> 4 try 3: false, groupOwner now 2, men local on the server [false]
+[cpi] setGroupOwner gA -> 4 try 4: false, groupOwner now 2, men local on the server [false]
+[cpi] setGroupOwner gA -> 4 try 5: false, groupOwner now 2, men local on the server [false]
+[cpi] setGroupOwner gA -> 4 try 6: false, groupOwner now 2, men local on the server [false]
+[cpi] setGroupOwner gA -> 4 try 7: false, groupOwner now 2, men local on the server [false]
+[cpi] setGroupOwner gA -> 4 try 8: false, groupOwner now 2, men local on the server [false]
+[cpi] setGroupOwner gA -> 4 try 9: false, groupOwner now 2, men local on the server [false]
+[cpi] setGroupOwner gA -> 4 try 10: false, groupOwner now 4, men local on the server [false]
+[cpx] begin fire_hc_to_server t=194.48
+[cpx] expect fire_hc_to_server FiredMan hc
+[cpx] expect fire_hc_to_server Fired hc
+[cpx] expect fire_hc_to_server ProjHitPart hc
+[cpx] expect fire_hc_to_server ProjDeleted hc
+[cpx] expect fire_hc_to_server Hit server
+[cpx] expect fire_hc_to_server MPHit server
+[cpx] expect fire_hc_to_server Killed server
+[cpx] expect fire_hc_to_server MPKilled server
+[cpx] expect fire_hc_to_server EntityKilled server
+[cpx] expect fire_hc_to_server ace_medical_woundReceived server
+[cpx] expect fire_hc_to_server ace_killed server
+[cpx] expect fire_hc_to_server ace_medical_death server
+[cpe] FiredMan hc server case=fire_hc_to_server t=195.09 n=1 unit=gA_1 weapon=arifle_MX_ACO_pointer_F ammo=B_65x39_Caseless projNull=false
+[cpe] Fired hc server case=fire_hc_to_server t=195.09 n=1 unit=gA_1 ammo=B_65x39_Caseless
+[cpe] FiredMan hc hc case=fire_hc_to_server t=195.17 n=1 unit=gA_1 weapon=arifle_MX_ACO_pointer_F ammo=B_65x39_Caseless projNull=false
+[cpe] Fired hc hc case=fire_hc_to_server t=195.17 n=1 unit=gA_1 ammo=B_65x39_Caseless
+[cpe] FiredMan hc server case=fire_hc_to_server t=195.15 n=2 unit=gA_1 weapon=arifle_MX_ACO_pointer_F ammo=B_65x39_Caseless projNull=false
+[cpe] Fired hc server case=fire_hc_to_server t=195.15 n=2 unit=gA_1 ammo=B_65x39_Caseless
+[cpe] FiredMan hc hc case=fire_hc_to_server t=195.23 n=2 unit=gA_1 weapon=arifle_MX_ACO_pointer_F ammo=B_65x39_Caseless projNull=false
+[cpe] Fired hc hc case=fire_hc_to_server t=195.23 n=2 unit=gA_1 ammo=B_65x39_Caseless
+[cpe] ProjHitPart hc server case=fire_hc_to_server t=195.18 n=1 hit=null pos=[5001,5071,5]
+[cpe] ProjHitPart hc hc case=fire_hc_to_server t=195.25 n=1 hit=null pos=[5001,5071,5]
+[cpe] ace_unconscious server server case=fire_hc_to_server t=195.20 n=1 unit=gT_1 state=true
+[cpe] ace_medical_woundReceived server server case=fire_hc_to_server t=195.20 n=1 unit=gT_1 damages=[[0.729921,"Body",8.90148],[0.310617,"#structural",1.24247],[0.0101599,"Head",0.0812794],[0,"RightLeg",0],[0,"RightArm",0],[0,"LeftLeg",0],[0,"LeftArm",0]] shooter=gA_1 ammo=B_65x39_Caseless
+[cpe] MPHit server server case=fire_hc_to_server t=195.21 n=1 unit=gT_1 causedBy=gA_1 instigator=gA_1 dmg=0.31
+[cpe] Hit server server case=fire_hc_to_server t=195.21 n=1 unit=gT_1 source=gA_1 instigator=gA_1 dmg=0.31
+[cpe] ProjHitPart hc server case=fire_hc_to_server t=195.22 n=2 hit=gT_1 pos=[5003,5040,6]
+[cpe] ProjDeleted hc hc case=fire_hc_to_server t=195.27 n=1 pos=[5001,5071,5]
+[cpe] ProjHitPart hc hc case=fire_hc_to_server t=195.27 n=2 hit=gT_1 pos=[5003,5040,6]
+[cpe] ProjDeleted hc server case=fire_hc_to_server t=195.22 n=1 pos=[5003,5040,6]
+[cpe] ProjDeleted hc hc case=fire_hc_to_server t=195.29 n=2 pos=[5003,5040,6]
+[cpe] ace_unconscious server hc case=fire_hc_to_server t=195.35 n=1 unit=gT_1 state=true
+[cpe] MPHit server hc case=fire_hc_to_server t=195.35 n=1 unit=gT_1 causedBy=gA_1 instigator=gA_1 dmg=0.31
+[cpe] ProjDeleted hc server case=fire_hc_to_server t=201.09 n=2 pos=[4949,6567,229]
+[cpi] gT_1 alive after 45 s (uncon true), lethal ACE damage
+[cpe] ace_medical_death server server case=fire_hc_to_server t=240.86 n=1 unit=gT_1
+[cpe] MPKilled server server case=fire_hc_to_server t=240.86 n=1 unit=gT_1 killer=gA_1 instigator=gA_1
+[cpe] EntityKilled server server case=fire_hc_to_server t=240.86 n=1 unit=gT_1 killer=gA_1 instigator=gA_1 aceLastInstigator=gA_1 aceLastDamageSource=gA_1 aceCause=FatalInjury:Death
+[cpe] ace_medical_woundReceived server server case=fire_hc_to_server t=240.86 n=2 unit=gT_1 damages=[[10,"Head",10]] shooter=gA_1 ammo=bullet
+[cpi] addDamageToUnit on server unit=gT_1 dmg=10 part=head instigator=gA_1 ok=true
+[cpe] ace_killed server server case=fire_hc_to_server t=240.88 n=1 unit=gT_1 cause=FatalInjury:Death killer=gA_1 instigator=gA_1
+[cpe] Killed server server case=fire_hc_to_server t=240.88 n=1 unit=gT_1 killer=gA_1 instigator=gA_1
+[cpe] MPKilled server hc case=fire_hc_to_server t=241.03 n=1 unit=gT_1 killer=gA_1 instigator=gA_1
+[cpe] EntityKilled server hc case=fire_hc_to_server t=241.03 n=1 unit=gT_1 killer=gA_1 instigator=gA_1 aceLastInstigator=null aceLastDamageSource=null aceCause=FatalInjury:Death
+[cpe] ace_killed server hc case=fire_hc_to_server t=241.05 n=1 unit=gT_1 cause=FatalInjury:Death killer=gA_1 instigator=gA_1
+[cpx] end fire_hc_to_server t=245.31
+[cpi] setGroupOwner gU -> 4 try 1: false, groupOwner now 2, men local on the server [true]
+[cpi] setGroupOwner gU -> 4 try 2: true, groupOwner now 4, men local on the server [false]
+[cpx] begin fire_server_to_hc t=249.37
+[cpx] expect fire_server_to_hc FiredMan server
+[cpx] expect fire_server_to_hc Fired server
+[cpx] expect fire_server_to_hc ProjHitPart server
+[cpx] expect fire_server_to_hc ProjDeleted server
+[cpx] expect fire_server_to_hc Hit hc
+[cpx] expect fire_server_to_hc MPHit hc
+[cpx] expect fire_server_to_hc Killed hc
+[cpx] expect fire_server_to_hc MPKilled hc
+[cpx] expect fire_server_to_hc EntityKilled hc
+[cpx] expect fire_server_to_hc ace_medical_woundReceived hc
+[cpx] expect fire_server_to_hc ace_killed hc
+[cpx] expect fire_server_to_hc ace_medical_death hc
+[cpe] FiredMan server server case=fire_server_to_hc t=250.37 n=1 unit=gB_1 weapon=arifle_MX_ACO_pointer_F ammo=B_65x39_Caseless projNull=false
+[cpe] Fired server server case=fire_server_to_hc t=250.37 n=1 unit=gB_1 ammo=B_65x39_Caseless
+[cpe] FiredMan server server case=fire_server_to_hc t=250.37 n=2 unit=gB_1 weapon=arifle_MX_ACO_pointer_F ammo=B_65x39_Caseless projNull=false
+[cpe] Fired server server case=fire_server_to_hc t=250.37 n=2 unit=gB_1 ammo=B_65x39_Caseless
+[cpe] ProjHitPart server server case=fire_server_to_hc t=250.41 n=1 hit=gU_1 pos=[5003,5340,6]
+[cpe] ProjHitPart server server case=fire_server_to_hc t=250.41 n=2 hit=gU_1 pos=[5003,5340,6]
+[cpe] FiredMan server hc case=fire_server_to_hc t=250.53 n=1 unit=gB_1 weapon=arifle_MX_ACO_pointer_F ammo=B_65x39_Caseless projNull=false
+[cpe] Fired server hc case=fire_server_to_hc t=250.53 n=1 unit=gB_1 ammo=B_65x39_Caseless
+[cpe] FiredMan server hc case=fire_server_to_hc t=250.53 n=2 unit=gB_1 weapon=arifle_MX_ACO_pointer_F ammo=B_65x39_Caseless projNull=false
+[cpe] Fired server hc case=fire_server_to_hc t=250.53 n=2 unit=gB_1 ammo=B_65x39_Caseless
+[cpe] ProjHitPart server server case=fire_server_to_hc t=250.47 n=3 hit=null pos=[5003,5377,5]
+[cpe] MPHit hc server case=fire_server_to_hc t=250.50 n=1 unit=gU_1 causedBy=gB_1 instigator=gB_1 dmg=0.03
+[cpe] ace_unconscious hc server case=fire_server_to_hc t=250.50 n=1 unit=gU_1 state=true
+[cpe] MPHit hc server case=fire_server_to_hc t=250.50 n=2 unit=gU_1 causedBy=gB_1 instigator=gB_1 dmg=0.29
+[cpe] ace_medical_woundReceived hc hc case=fire_server_to_hc t=250.57 n=1 unit=gU_1 damages=[[0.0793535,"Body",0.967725],[0.0167165,"LeftArm",0.200598],[0.0337687,"#structural",0.135075],[0,"Head",0],[0,"RightLeg",0],[0,"LeftLeg",0],[0,"RightArm",0]] shooter=gB_1 ammo=B_65x39_Caseless
+[cpe] MPHit hc hc case=fire_server_to_hc t=250.57 n=1 unit=gU_1 causedBy=gB_1 instigator=gB_1 dmg=0.03
+[cpe] ace_unconscious hc hc case=fire_server_to_hc t=250.57 n=1 unit=gU_1 state=true
+[cpe] ace_medical_woundReceived hc hc case=fire_server_to_hc t=250.57 n=2 unit=gU_1 damages=[[0.683337,"Body",8.33338],[0.290793,"#structural",1.16317],[0.0754969,"LeftArm",0.905963],[0,"Head",0],[0,"RightArm",0],[0,"LeftLeg",0],[0,"RightLeg",0]] shooter=gB_1 ammo=B_65x39_Caseless
+[cpe] MPHit hc hc case=fire_server_to_hc t=250.57 n=2 unit=gU_1 causedBy=gB_1 instigator=gB_1 dmg=0.29
+[cpe] Hit hc hc case=fire_server_to_hc t=250.57 n=1 unit=gU_1 source=gB_1 instigator=gB_1 dmg=0.03
+[cpe] Hit hc hc case=fire_server_to_hc t=250.57 n=2 unit=gU_1 source=gB_1 instigator=gB_1 dmg=0.29
+[cpe] ProjHitPart server hc case=fire_server_to_hc t=250.57 n=1 hit=gU_1 pos=[5003,5340,6]
+[cpe] ProjHitPart server hc case=fire_server_to_hc t=250.71 n=2 hit=null pos=[5002,5436,5]
+[cpe] ProjDeleted server server case=fire_server_to_hc t=251.24 n=1 pos=[5001,5377,5]
+[cpe] ProjHitPart server hc case=fire_server_to_hc t=253.55 n=3 hit=null pos=[4958,6239,5]
+[cpe] ProjDeleted server hc case=fire_server_to_hc t=253.57 n=1 pos=[4958,6239,5]
+[cpe] ProjDeleted server server case=fire_server_to_hc t=256.39 n=2 pos=[4850,6547,209]
+[cpe] ProjDeleted server hc case=fire_server_to_hc t=256.53 n=2 pos=[5021,6942,173]
+[cpe] UnitLeft server server case=fire_server_to_hc t=271.87 n=1 group=gT unit=gT_1
+[cpe] UnitLeft server hc case=fire_server_to_hc t=272.03 n=1 group=gT unit=gT_1
+[cpi] gU_1 alive after 45 s (uncon true), lethal ACE damage
+[cpe] MPKilled hc server case=fire_server_to_hc t=295.61 n=1 unit=gU_1 killer=gB_1 instigator=gB_1
+[cpe] EntityKilled hc server case=fire_server_to_hc t=295.61 n=1 unit=gU_1 killer=gB_1 instigator=gB_1 aceLastInstigator=null aceLastDamageSource=null aceCause=FatalInjury:Death
+[cpe] ace_medical_death hc hc case=fire_server_to_hc t=295.67 n=1 unit=gU_1
+[cpe] MPKilled hc hc case=fire_server_to_hc t=295.67 n=1 unit=gU_1 killer=gB_1 instigator=gB_1
+[cpe] EntityKilled hc hc case=fire_server_to_hc t=295.67 n=1 unit=gU_1 killer=gB_1 instigator=gB_1 aceLastInstigator=gB_1 aceLastDamageSource=gB_1 aceCause=FatalInjury:Death
+[cpe] ace_medical_woundReceived hc hc case=fire_server_to_hc t=295.67 n=3 unit=gU_1 damages=[[10,"Head",10]] shooter=gB_1 ammo=bullet
+[cpi] addDamageToUnit on hc unit=gU_1 dmg=10 part=head instigator=gB_1 ok=true
+[cpe] ace_killed hc server case=fire_server_to_hc t=295.63 n=1 unit=gU_1 cause=FatalInjury:Death killer=gB_1 instigator=gB_1
+[cpe] ace_killed hc hc case=fire_server_to_hc t=295.69 n=1 unit=gU_1 cause=FatalInjury:Death killer=gB_1 instigator=gB_1
+[cpe] Killed hc hc case=fire_server_to_hc t=295.69 n=1 unit=gU_1 killer=gB_1 instigator=gB_1
+[cpx] end fire_server_to_hc t=300.13
+[cpe] aceVar:ace_medical_initialized hc server case=setup_after_fire_server_to_hc t=300.82 n=1 unit=gWhc_1 v=true
+[cpe] aceVar:ace_medical_handledamageehid hc server case=setup_after_fire_server_to_hc t=300.82 n=1 unit=gWhc_1 v=0
+[cpe] aceVar:ace_medical_alllogs hc server case=setup_after_fire_server_to_hc t=300.82 n=1 unit=gWhc_1 v=[]
+[cpe] aceVar:ace_medical_initialized hc hc case=setup_after_fire_server_to_hc t=300.88 n=1 unit=gWhc_1 v=true
+[cpe] aceVar:ace_medical_handledamageehid hc hc case=setup_after_fire_server_to_hc t=300.88 n=1 unit=gWhc_1 v=0
+[cpe] aceVar:ace_medical_alllogs hc hc case=setup_after_fire_server_to_hc t=300.88 n=1 unit=gWhc_1 v=[]
+[cpi] setGroupOwner gWhc -> 4 try 1: true, groupOwner now 2, men local on the server [false]
+[cpi] setGroupOwner gWhc -> 4 try 2: false, groupOwner now 2, men local on the server [false]
+[cpi] setGroupOwner gWhc -> 4 try 3: false, groupOwner now 2, men local on the server [false]
+[cpi] setGroupOwner gWhc -> 4 try 4: false, groupOwner now 2, men local on the server [false]
+[cpi] setGroupOwner gWhc -> 4 try 5: false, groupOwner now 2, men local on the server [false]
+[cpi] setGroupOwner gWhc -> 4 try 6: false, groupOwner now 4, men local on the server [false]
+[cpx] begin acebase_hc t=309.24
+[cpx] end acebase_hc t=314.26
+[cpx] begin acewound_hc t=314.26
+[cpx] expect acewound_hc ace_medical_woundReceived hc
+[cpx] expect acewound_hc Hit hc
+[cpx] expect acewound_hc MPHit hc
+[cpe] ace_medical_woundReceived hc hc case=acewound_hc t=315.33 n=1 unit=gWhc_1 damages=[[0.4,"LeftLeg",0.4]] shooter=gB_1 ammo=bullet
+[cpi] addDamageToUnit on hc unit=gWhc_1 dmg=0.4 part=leftleg instigator=gB_1 ok=true
+[cpe] aceVar:ace_medical_openwounds hc server case=acewound_hc t=315.96 n=1 unit=gWhc_1 v=[["leftleg",[[60,1,0.0489256,0.399737]]]]
+[cpe] aceVar:ace_medical_spo2 hc server case=acewound_hc t=315.96 n=1 unit=gWhc_1 v=97.0489
+[cpe] aceVar:ace_medical_woundbleeding hc server case=acewound_hc t=315.96 n=1 unit=gWhc_1 v=0.0489256
+[cpe] aceVar:ace_medical_bloodpressure hc server case=acewound_hc t=315.96 n=1 unit=gWhc_1 v=[86,129]
+[cpe] aceVar:ace_medical_medications hc server case=acewound_hc t=315.96 n=1 unit=gWhc_1 v=[]
+[cpe] aceVar:ace_medical_inpain hc server case=acewound_hc t=315.96 n=1 unit=gWhc_1 v=true
+[cpe] aceVar:ace_medical_heartrate hc server case=acewound_hc t=315.96 n=1 unit=gWhc_1 v=86.0609
+[cpe] aceVar:ace_medical_pain hc server case=acewound_hc t=315.96 n=1 unit=gWhc_1 v=0.218941
+[cpe] aceVar:ace_medical_bodypartdamage hc server case=acewound_hc t=315.96 n=1 unit=gWhc_1 v=[0,0,0,0,0.399737,0]
+[cpe] aceVar:ace_medical_bloodvolume hc server case=acewound_hc t=315.96 n=1 unit=gWhc_1 v=5.99829
+[cpe] aceVar:ace_medical_hemorrhage hc server case=acewound_hc t=315.96 n=1 unit=gWhc_1 v=1
+[cpe] aceVar:ace_medical_medicalactivity hc server case=acewound_hc t=315.96 n=1 unit=gWhc_1 v=true
+[cpe] aceVar:ace_medical_painsuppress hc server case=acewound_hc t=315.96 n=1 unit=gWhc_1 v=0
+[cpe] aceVar:ace_medical_peripheralresistance hc server case=acewound_hc t=315.96 n=1 unit=gWhc_1 v=100
+[cpe] aceVar:ace_medical_openwounds hc hc case=acewound_hc t=316.07 n=1 unit=gWhc_1 v=[["leftleg",[[60,1,0.0489256,0.399737]]]]
+[cpe] aceVar:ace_medical_spo2 hc hc case=acewound_hc t=316.07 n=1 unit=gWhc_1 v=97.0489
+[cpe] aceVar:ace_medical_ai_assignedmedic hc hc case=acewound_hc t=316.07 n=1 unit=gWhc_1 v=<NULL-object>
+[cpe] aceVar:ace_medical_woundbleeding hc hc case=acewound_hc t=316.07 n=1 unit=gWhc_1 v=0.0489256
+[cpe] aceVar:ace_medical_bloodpressure hc hc case=acewound_hc t=316.07 n=1 unit=gWhc_1 v=[86,129]
+[cpe] aceVar:ace_medical_ai_currenttreatment hc hc case=acewound_hc t=316.07 n=1 unit=gWhc_1 v=[319.793,B gWhc:1,"ace_medical_treatment_bandageLocal",[B gWhc:1,"leftleg","FieldDressing"],"@bandage"]
+[cpe] aceVar:ace_medical_medications hc hc case=acewound_hc t=316.07 n=1 unit=gWhc_1 v=[]
+[cpe] aceVar:ace_medical_inpain hc hc case=acewound_hc t=316.07 n=1 unit=gWhc_1 v=true
+[cpe] aceVar:ace_medical_vitals_lasttimeupdated hc hc case=acewound_hc t=316.07 n=1 unit=gWhc_1 v=314.306
+[cpe] aceVar:ace_medical_heartrate hc hc case=acewound_hc t=316.07 n=1 unit=gWhc_1 v=86.0609
+[cpe] aceVar:ace_medical_lastinstigator hc hc case=acewound_hc t=316.07 n=1 unit=gWhc_1 v=B gB:1 REMOTE
+[cpe] aceVar:ace_medical_blood_nexttime hc hc case=acewound_hc t=316.07 n=1 unit=gWhc_1 v=322.512
+[cpe] aceVar:ace_medical_pain hc hc case=acewound_hc t=316.07 n=1 unit=gWhc_1 v=0.218941
+[cpe] aceVar:ace_medical_bodypartdamage hc hc case=acewound_hc t=316.07 n=1 unit=gWhc_1 v=[0,0,0,0,0.399737,0]
+[cpe] aceVar:ace_medical_bloodvolume hc hc case=acewound_hc t=316.07 n=1 unit=gWhc_1 v=5.99829
+[cpe] aceVar:ace_medical_hemorrhage hc hc case=acewound_hc t=316.07 n=1 unit=gWhc_1 v=1
+[cpe] aceVar:ace_medical_lastdamagesource hc hc case=acewound_hc t=316.07 n=1 unit=gWhc_1 v=B gB:1 REMOTE
+[cpe] aceVar:ace_medical_medicalactivity hc hc case=acewound_hc t=316.07 n=1 unit=gWhc_1 v=true
+[cpe] aceVar:ace_medical_vitals_lastmomentvaluessynced hc hc case=acewound_hc t=316.07 n=1 unit=gWhc_1 v=314.306
+[cpe] aceVar:ace_medical_oxygendemand hc hc case=acewound_hc t=316.07 n=1 unit=gWhc_1 v=0
+[cpe] aceVar:ace_medical_painsuppress hc hc case=acewound_hc t=316.07 n=1 unit=gWhc_1 v=0
+[cpe] aceVar:ace_medical_peripheralresistance hc hc case=acewound_hc t=316.07 n=1 unit=gWhc_1 v=100
+[cpe] aceVar:ace_medical_spo2 hc hc case=acewound_hc t=317.07 n=2 unit=gWhc_1 v=97.1244
+[cpe] aceVar:ace_medical_bloodpressure hc hc case=acewound_hc t=317.07 n=2 unit=gWhc_1 v=[89,133]
+[cpe] aceVar:ace_medical_vitals_lasttimeupdated hc hc case=acewound_hc t=317.07 n=2 unit=gWhc_1 v=315.438
+[cpe] aceVar:ace_medical_heartrate hc hc case=acewound_hc t=317.07 n=2 unit=gWhc_1 v=88.891
+[cpe] aceVar:ace_medical_pain hc hc case=acewound_hc t=317.07 n=2 unit=gWhc_1 v=0.217683
+[cpe] aceVar:ace_medical_bloodvolume hc hc case=acewound_hc t=317.07 n=2 unit=gWhc_1 v=5.99641
+[cpe] aceVar:ace_medical_openwounds hc server case=acewound_hc t=320.99 n=2 unit=gWhc_1 v=[["leftleg",[[60,0,0.0489256,0.399737]]]]
+[cpe] aceVar:ace_medical_woundbleeding hc server case=acewound_hc t=320.99 n=2 unit=gWhc_1 v=0
+[cpe] aceVar:ace_medical_alllogs hc server case=acewound_hc t=320.99 n=1 unit=gWhc_1 v=["ace_medical_log_activity"]
+[cpe] aceVar:ace_medical_log_activity hc server case=acewound_hc t=320.99 n=1 unit=gWhc_1 v=[["STR_ace_medical_treatment_Activity_bandagedPatient","12:05",["Smith"],"activity"]]
+[cpe] aceVar:ace_medical_openwounds hc hc case=acewound_hc t=321.11 n=2 unit=gWhc_1 v=[["leftleg",[[60,0,0.0489256,0.399737]]]]
+[cpe] aceVar:ace_medical_woundbleeding hc hc case=acewound_hc t=321.11 n=2 unit=gWhc_1 v=0
+[cpe] aceVar:ace_medical_ai_currenttreatment hc hc case=acewound_hc t=321.11 n=2 unit=gWhc_1 v=<nil>
+[cpe] aceVar:ace_medical_alllogs hc hc case=acewound_hc t=321.11 n=1 unit=gWhc_1 v=["ace_medical_log_activity"]
+[cpe] aceVar:ace_medical_log_activity hc hc case=acewound_hc t=321.11 n=1 unit=gWhc_1 v=[["STR_ace_medical_treatment_Activity_bandagedPatient","12:05",["Smith"],"activity"]]
+[cpe] UnitLeft hc hc case=acewound_hc t=325.88 n=1 group=gU unit=gU_1
+[cpe] UnitLeft hc server case=acewound_hc t=325.96 n=1 group=gU unit=gU_1
+[cpe] aceVar:ace_medical_vitals_lastmomentvaluessynced hc hc case=acewound_hc t=329.21 n=2 unit=gWhc_1 v=327.893
+[cpe] aceVar:ace_medical_spo2 hc server case=acewound_hc t=330.08 n=2 unit=gWhc_1 v=98.102
+[cpe] aceVar:ace_medical_bloodpressure hc server case=acewound_hc t=330.08 n=2 unit=gWhc_1 v=[88,132]
+[cpe] aceVar:ace_medical_heartrate hc server case=acewound_hc t=330.08 n=2 unit=gWhc_1 v=88.0514
+[cpe] aceVar:ace_medical_pain hc server case=acewound_hc t=330.08 n=2 unit=gWhc_1 v=0.203844
+[cpe] aceVar:ace_medical_bloodvolume hc server case=acewound_hc t=330.08 n=2 unit=gWhc_1 v=5.99053
+[cpx] end acewound_hc t=335.27
+[cpx] begin acekill_hc t=335.27
+[cpx] expect acekill_hc EntityKilled hc
+[cpx] expect acekill_hc Killed hc
+[cpx] expect acekill_hc MPKilled hc
+[cpx] expect acekill_hc ace_killed hc
+[cpx] expect acekill_hc ace_medical_death hc
+[cpe] aceVar:ace_medical_spo2 hc hc case=acekill_hc t=336.27 n=1 unit=gWhc_1 v=98.5681
+[cpe] aceVar:ace_medical_bloodpressure hc hc case=acekill_hc t=336.27 n=1 unit=gWhc_1 v=[78,118]
+[cpe] aceVar:ace_medical_vitals_lasttimeupdated hc hc case=acekill_hc t=336.27 n=1 unit=gWhc_1 v=334.694
+[cpe] aceVar:ace_medical_heartrate hc hc case=acekill_hc t=336.27 n=1 unit=gWhc_1 v=78.5878
+[cpe] aceVar:ace_medical_pain hc hc case=acekill_hc t=336.27 n=1 unit=gWhc_1 v=0.196287
+[cpe] MPKilled hc server case=acekill_hc t=336.39 n=1 unit=gWhc_1 killer=gB_1 instigator=gB_1
+[cpe] EntityKilled hc server case=acekill_hc t=336.39 n=1 unit=gWhc_1 killer=gB_1 instigator=gB_1 aceLastInstigator=null aceLastDamageSource=null aceCause=FatalInjury:Death
+[cpe] ace_medical_death hc hc case=acekill_hc t=336.33 n=1 unit=gWhc_1
+[cpe] MPKilled hc hc case=acekill_hc t=336.33 n=1 unit=gWhc_1 killer=gB_1 instigator=gB_1
+[cpe] EntityKilled hc hc case=acekill_hc t=336.33 n=1 unit=gWhc_1 killer=gB_1 instigator=gB_1 aceLastInstigator=gB_1 aceLastDamageSource=gB_1 aceCause=FatalInjury:Death
+[cpe] ace_medical_woundReceived hc hc case=acekill_hc t=336.33 n=1 unit=gWhc_1 damages=[[10,"Head",10]] shooter=gB_1 ammo=bullet
+[cpi] addDamageToUnit on hc unit=gWhc_1 dmg=10 part=head instigator=gB_1 ok=true
+[cpe] ace_killed hc server case=acekill_hc t=336.41 n=1 unit=gWhc_1 cause=FatalInjury:Death killer=gB_1 instigator=gB_1
+[cpe] ace_killed hc hc case=acekill_hc t=336.35 n=1 unit=gWhc_1 cause=FatalInjury:Death killer=gB_1 instigator=gB_1
+[cpe] Killed hc hc case=acekill_hc t=336.35 n=1 unit=gWhc_1 killer=gB_1 instigator=gB_1
+[cpe] aceVar:ace_medical_openwounds hc server case=acekill_hc t=337.14 n=1 unit=gWhc_1 v=[["head",[[12,5,0.0993433,2.01972]]],["leftleg",[[60,0,0.0489256,0.399737]]]]
+[cpe] aceVar:ace_medical_woundbleeding hc server case=acekill_hc t=337.14 n=1 unit=gWhc_1 v=0.496716
+[cpe] aceVar:ace_medical_bloodpressure hc server case=acekill_hc t=337.14 n=1 unit=gWhc_1 v=[0,0]
+[cpe] aceVar:ace_medical_causeofdeath hc server case=acekill_hc t=337.14 n=1 unit=gWhc_1 v="FatalInjury:Death"
+[cpe] aceVar:ace_medical_heartrate hc server case=acekill_hc t=337.14 n=1 unit=gWhc_1 v=0
+[cpe] aceVar:ace_medical_bodypartdamage hc server case=acekill_hc t=337.14 n=1 unit=gWhc_1 v=[10.0986,0,0,0,0.399737,0]
+[cpe] aceVar:ace_medical_status_killedmission hc server case=acekill_hc t=337.14 n=1 unit=gWhc_1 v=B gWhc:1 REMOTE
+[cpe] aceVar:ace_isunconscious hc server case=acekill_hc t=337.14 n=1 unit=gWhc_1 v=<nil>
+[cpe] aceVar:ace_medical_openwounds hc hc case=acekill_hc t=337.29 n=1 unit=gWhc_1 v=[["head",[[12,5,0.0993433,2.01972]]],["leftleg",[[60,0,0.0489256,0.399737]]]]
+[cpe] aceVar:ace_medical_woundbleeding hc hc case=acekill_hc t=337.29 n=1 unit=gWhc_1 v=0.496716
+[cpe] aceVar:ace_medical_bloodpressure hc hc case=acekill_hc t=337.29 n=2 unit=gWhc_1 v=[0,0]
+[cpe] aceVar:ace_medical_causeofdeath hc hc case=acekill_hc t=337.29 n=1 unit=gWhc_1 v="FatalInjury:Death"
+[cpe] aceVar:ace_medical_heartrate hc hc case=acekill_hc t=337.29 n=2 unit=gWhc_1 v=0
+[cpe] aceVar:ace_medical_status_killed hc hc case=acekill_hc t=337.29 n=1 unit=gWhc_1 v=B gWhc:1
+[cpe] aceVar:ace_medical_pain hc hc case=acekill_hc t=337.29 n=2 unit=gWhc_1 v=1
+[cpe] aceVar:ace_medical_bodypartdamage hc hc case=acekill_hc t=337.29 n=1 unit=gWhc_1 v=[10.0986,0,0,0,0.399737,0]
+[cpe] aceVar:ace_medical_status_killedmission hc hc case=acekill_hc t=337.29 n=1 unit=gWhc_1 v=B gWhc:1
+[cpe] aceVar:ace_isunconscious hc hc case=acekill_hc t=337.29 n=1 unit=gWhc_1 v=<nil>
+[cpx] end acekill_hc t=342.79
+[cpe] aceVar:ace_medical_handledamageehid server server case=setup_after_acekill_hc t=343.20 n=1 unit=gWserver_1 v=0
+[cpe] aceVar:ace_medical_initialized server hc case=setup_after_acekill_hc t=343.36 n=1 unit=gWserver_1 v=true
+[cpe] aceVar:ace_medical_handledamageehid server hc case=setup_after_acekill_hc t=343.36 n=1 unit=gWserver_1 v=0
+[cpe] aceVar:ace_medical_alllogs server hc case=setup_after_acekill_hc t=343.36 n=1 unit=gWserver_1 v=[]
+[cpe] aceVar:ace_medical_initialized server server case=setup_after_acekill_hc t=344.20 n=1 unit=gWserver_1 v=true
+[cpe] aceVar:ace_medical_alllogs server server case=setup_after_acekill_hc t=344.20 n=1 unit=gWserver_1 v=[]
+[cpx] begin acebase_server t=345.80
+[cpx] end acebase_server t=350.82
+[cpx] begin acewound_server t=350.82
+[cpx] expect acewound_server ace_medical_woundReceived server
+[cpx] expect acewound_server Hit server
+[cpx] expect acewound_server MPHit server
+[cpe] ace_medical_woundReceived server server case=acewound_server t=351.89 n=1 unit=gWserver_1 damages=[[0.4,"LeftLeg",0.4]] shooter=gA_1 ammo=bullet
+[cpi] addDamageToUnit on server unit=gWserver_1 dmg=0.4 part=leftleg instigator=gA_1 ok=true
+[cpe] aceVar:ace_medical_openwounds server server case=acewound_server t=352.29 n=1 unit=gWserver_1 v=[["leftleg",[[60,1,0.0486577,0.396505]]]]
+[cpe] aceVar:ace_medical_spo2 server server case=acewound_server t=352.29 n=1 unit=gWserver_1 v=97.0471
+[cpe] aceVar:ace_medical_ai_assignedmedic server server case=acewound_server t=352.29 n=1 unit=gWserver_1 v=<NULL-object>
+[cpe] aceVar:ace_medical_woundbleeding server server case=acewound_server t=352.29 n=1 unit=gWserver_1 v=0.0486577
+[cpe] aceVar:ace_medical_bloodpressure server server case=acewound_server t=352.29 n=1 unit=gWserver_1 v=[86,129]
+[cpe] aceVar:ace_medical_medications server server case=acewound_server t=352.29 n=1 unit=gWserver_1 v=[]
+[cpe] aceVar:ace_medical_inpain server server case=acewound_server t=352.29 n=1 unit=gWserver_1 v=true
+[cpe] aceVar:ace_medical_vitals_lasttimeupdated server server case=acewound_server t=352.29 n=1 unit=gWserver_1 v=350.896
+[cpe] aceVar:ace_medical_heartrate server server case=acewound_server t=352.29 n=1 unit=gWserver_1 v=85.83
+[cpe] aceVar:ace_medical_lastinstigator server server case=acewound_server t=352.29 n=1 unit=gWserver_1 v=B gA:1 REMOTE
+[cpe] aceVar:ace_medical_blood_nexttime server server case=acewound_server t=352.29 n=1 unit=gWserver_1 v=360.118
+[cpe] aceVar:ace_medical_pain server server case=acewound_server t=352.29 n=1 unit=gWserver_1 v=0.217782
+[cpe] aceVar:ace_medical_bodypartdamage server server case=acewound_server t=352.29 n=1 unit=gWserver_1 v=[0,0,0,0,0.396505,0]
+[cpe] aceVar:ace_medical_bloodvolume server server case=acewound_server t=352.29 n=1 unit=gWserver_1 v=5.99837
+[cpe] aceVar:ace_medical_hemorrhage server server case=acewound_server t=352.29 n=1 unit=gWserver_1 v=1
+[cpe] aceVar:ace_medical_lastdamagesource server server case=acewound_server t=352.29 n=1 unit=gWserver_1 v=B gA:1 REMOTE
+[cpe] aceVar:ace_medical_medicalactivity server server case=acewound_server t=352.29 n=1 unit=gWserver_1 v=true
+[cpe] aceVar:ace_medical_vitals_lastmomentvaluessynced server server case=acewound_server t=352.29 n=1 unit=gWserver_1 v=350.896
+[cpe] aceVar:ace_medical_oxygendemand server server case=acewound_server t=352.29 n=1 unit=gWserver_1 v=0
+[cpe] aceVar:ace_medical_painsuppress server server case=acewound_server t=352.29 n=1 unit=gWserver_1 v=0
+[cpe] aceVar:ace_medical_peripheralresistance server server case=acewound_server t=352.29 n=1 unit=gWserver_1 v=100
+[cpe] aceVar:ace_medical_openwounds server hc case=acewound_server t=352.45 n=1 unit=gWserver_1 v=[["leftleg",[[60,1,0.0486577,0.396505]]]]
+[cpe] aceVar:ace_medical_spo2 server hc case=acewound_server t=352.45 n=1 unit=gWserver_1 v=97.0471
+[cpe] aceVar:ace_medical_woundbleeding server hc case=acewound_server t=352.45 n=1 unit=gWserver_1 v=0.0486577
+[cpe] aceVar:ace_medical_bloodpressure server hc case=acewound_server t=352.45 n=1 unit=gWserver_1 v=[86,129]
+[cpe] aceVar:ace_medical_medications server hc case=acewound_server t=352.45 n=1 unit=gWserver_1 v=[]
+[cpe] aceVar:ace_medical_inpain server hc case=acewound_server t=352.45 n=1 unit=gWserver_1 v=true
+[cpe] aceVar:ace_medical_heartrate server hc case=acewound_server t=352.45 n=1 unit=gWserver_1 v=85.83
+[cpe] aceVar:ace_medical_pain server hc case=acewound_server t=352.45 n=1 unit=gWserver_1 v=0.217782
+[cpe] aceVar:ace_medical_bodypartdamage server hc case=acewound_server t=352.45 n=1 unit=gWserver_1 v=[0,0,0,0,0.396505,0]
+[cpe] aceVar:ace_medical_bloodvolume server hc case=acewound_server t=352.45 n=1 unit=gWserver_1 v=5.99837
+[cpe] aceVar:ace_medical_hemorrhage server hc case=acewound_server t=352.45 n=1 unit=gWserver_1 v=1
+[cpe] aceVar:ace_medical_medicalactivity server hc case=acewound_server t=352.45 n=1 unit=gWserver_1 v=true
+[cpe] aceVar:ace_medical_painsuppress server hc case=acewound_server t=352.45 n=1 unit=gWserver_1 v=0
+[cpe] aceVar:ace_medical_peripheralresistance server hc case=acewound_server t=352.45 n=1 unit=gWserver_1 v=100
+[cpe] aceVar:ace_medical_spo2 server server case=acewound_server t=353.30 n=2 unit=gWserver_1 v=97.1189
+[cpe] aceVar:ace_medical_bloodpressure server server case=acewound_server t=353.30 n=2 unit=gWserver_1 v=[88,133]
+[cpe] aceVar:ace_medical_ai_currenttreatment server server case=acewound_server t=353.30 n=1 unit=gWserver_1 v=[356.264,B gWserver:1,"ace_medical_treatment_bandageLocal",[B gWserver:1,"leftleg","FieldDressing"],"@bandage"]
+[cpe] aceVar:ace_medical_vitals_lasttimeupdated server server case=acewound_server t=353.30 n=2 unit=gWserver_1 v=351.987
+[cpe] aceVar:ace_medical_heartrate server server case=acewound_server t=353.30 n=2 unit=gWserver_1 v=88.5575
+[cpe] aceVar:ace_medical_pain server server case=acewound_server t=353.30 n=2 unit=gWserver_1 v=0.216569
+[cpe] aceVar:ace_medical_bloodvolume server server case=acewound_server t=353.30 n=2 unit=gWserver_1 v=5.99656
+[cpe] aceVar:ace_medical_openwounds server hc case=acewound_server t=357.49 n=2 unit=gWserver_1 v=[["leftleg",[[60,0,0.0486577,0.396505]]]]
+[cpe] aceVar:ace_medical_woundbleeding server hc case=acewound_server t=357.49 n=2 unit=gWserver_1 v=0
+[cpe] aceVar:ace_medical_alllogs server hc case=acewound_server t=357.49 n=1 unit=gWserver_1 v=["ace_medical_log_activity"]
+[cpe] aceVar:ace_medical_log_activity server hc case=acewound_server t=357.49 n=1 unit=gWserver_1 v=[["STR_ace_medical_treatment_Activity_bandagedPatient","12:05",["Jack Roberts"],"activity"]]
+[cpe] aceVar:ace_medical_openwounds server server case=acewound_server t=358.33 n=2 unit=gWserver_1 v=[["leftleg",[[60,0,0.0486577,0.396505]]]]
+[cpe] aceVar:ace_medical_woundbleeding server server case=acewound_server t=358.33 n=2 unit=gWserver_1 v=0
+[cpe] aceVar:ace_medical_ai_currenttreatment server server case=acewound_server t=358.33 n=2 unit=gWserver_1 v=<nil>
+[cpe] aceVar:ace_medical_alllogs server server case=acewound_server t=358.33 n=1 unit=gWserver_1 v=["ace_medical_log_activity"]
+[cpe] aceVar:ace_medical_log_activity server server case=acewound_server t=358.33 n=1 unit=gWserver_1 v=[["STR_ace_medical_treatment_Activity_bandagedPatient","12:05",["Jack Roberts"],"activity"]]
+[cpe] aceVar:ace_medical_vitals_lastmomentvaluessynced server server case=acewound_server t=364.38 n=2 unit=gWserver_1 v=362.862
+[cpe] aceVar:ace_medical_spo2 server hc case=acewound_server t=364.58 n=2 unit=gWserver_1 v=97.9746
+[cpe] aceVar:ace_medical_bloodpressure server hc case=acewound_server t=364.58 n=2 unit=gWserver_1 v=[88,132]
+[cpe] aceVar:ace_medical_heartrate server hc case=acewound_server t=364.58 n=2 unit=gWserver_1 v=88.3353
+[cpe] aceVar:ace_medical_pain server hc case=acewound_server t=364.58 n=2 unit=gWserver_1 v=0.204486
+[cpe] aceVar:ace_medical_bloodvolume server hc case=acewound_server t=364.58 n=2 unit=gWserver_1 v=5.98908
+[cpe] UnitLeft hc hc case=acewound_server t=366.44 n=1 group=gWhc unit=gWhc_1
+[cpe] UnitLeft hc server case=acewound_server t=366.52 n=1 group=gWhc unit=gWhc_1
+[cpe] aceVar:ace_medical_status_killed hc hc case=acewound_server t=366.58 n=1 unit=gWhc_1 v=78380c661000# 65: b_soldier_01.p3d B_Soldier_F
+[cpe] aceVar:ace_medical_status_killedmission hc hc case=acewound_server t=366.58 n=1 unit=gWhc_1 v=78380c661000# 65: b_soldier_01.p3d B_Soldier_F
+[cpe] aceVar:ace_medical_status_killedmission hc server case=acewound_server t=367.41 n=1 unit=gWhc_1 v=7dab29100000# 90: b_soldier_01.p3d B_Soldier_F REMOTE
+[cpx] end acewound_server t=371.83
+[cpx] begin acekill_server t=371.83
+[cpx] expect acekill_server EntityKilled server
+[cpx] expect acekill_server Killed server
+[cpx] expect acekill_server MPKilled server
+[cpx] expect acekill_server ace_killed server
+[cpx] expect acekill_server ace_medical_death server
+[cpe] aceVar:ace_medical_spo2 server server case=acekill_server t=372.45 n=1 unit=gWserver_1 v=98.4772
+[cpe] aceVar:ace_medical_bloodpressure server server case=acekill_server t=372.45 n=1 unit=gWserver_1 v=[78,117]
+[cpe] aceVar:ace_medical_vitals_lasttimeupdated server server case=acekill_server t=372.45 n=1 unit=gWserver_1 v=370.498
+[cpe] aceVar:ace_medical_heartrate server server case=acekill_server t=372.45 n=1 unit=gWserver_1 v=78.1661
+[cpe] aceVar:ace_medical_pain server server case=acekill_server t=372.45 n=1 unit=gWserver_1 v=0.196002
+[cpe] ace_medical_death server server case=acekill_server t=372.90 n=1 unit=gWserver_1
+[cpe] MPKilled server server case=acekill_server t=372.90 n=1 unit=gWserver_1 killer=gA_1 instigator=gA_1
+[cpe] EntityKilled server server case=acekill_server t=372.90 n=1 unit=gWserver_1 killer=gA_1 instigator=gA_1 aceLastInstigator=gA_1 aceLastDamageSource=gA_1 aceCause=FatalInjury:Death
+[cpe] ace_medical_woundReceived server server case=acekill_server t=372.90 n=1 unit=gWserver_1 damages=[[10,"Head",10]] shooter=gA_1 ammo=bullet
+[cpi] addDamageToUnit on server unit=gWserver_1 dmg=10 part=head instigator=gA_1 ok=true
+[cpe] ace_killed server server case=acekill_server t=372.91 n=1 unit=gWserver_1 cause=FatalInjury:Death killer=gA_1 instigator=gA_1
+[cpe] Killed server server case=acekill_server t=372.91 n=1 unit=gWserver_1 killer=gA_1 instigator=gA_1
+[cpe] MPKilled server hc case=acekill_server t=372.93 n=1 unit=gWserver_1 killer=gA_1 instigator=gA_1
+[cpe] EntityKilled server hc case=acekill_server t=372.93 n=1 unit=gWserver_1 killer=gA_1 instigator=gA_1 aceLastInstigator=null aceLastDamageSource=null aceCause=FatalInjury:Death
+[cpe] ace_killed server hc case=acekill_server t=372.95 n=1 unit=gWserver_1 cause=FatalInjury:Death killer=gA_1 instigator=gA_1
+[cpe] aceVar:ace_medical_openwounds server server case=acekill_server t=373.46 n=1 unit=gWserver_1 v=[["head",[[12,5,0.0981789,1.97307]]],["leftleg",[[60,0,0.0486577,0.396505]]]]
+[cpe] aceVar:ace_medical_spo2 server server case=acekill_server t=373.46 n=2 unit=gWserver_1 v=98.518
+[cpe] aceVar:ace_medical_woundbleeding server server case=acekill_server t=373.46 n=1 unit=gWserver_1 v=0.490895
+[cpe] aceVar:ace_medical_bloodpressure server server case=acekill_server t=373.46 n=2 unit=gWserver_1 v=[0,0]
+[cpe] aceVar:ace_medical_causeofdeath server server case=acekill_server t=373.46 n=1 unit=gWserver_1 v="FatalInjury:Death"
+[cpe] aceVar:ace_medical_vitals_lasttimeupdated server server case=acekill_server t=373.46 n=2 unit=gWserver_1 v=371.584
+[cpe] aceVar:ace_medical_heartrate server server case=acekill_server t=373.46 n=2 unit=gWserver_1 v=0
+[cpe] aceVar:ace_medical_status_killed server server case=acekill_server t=373.46 n=1 unit=gWserver_1 v=B gWserver:1
+[cpe] aceVar:ace_medical_pain server server case=acekill_server t=373.46 n=2 unit=gWserver_1 v=1
+[cpe] aceVar:ace_medical_bodypartdamage server server case=acekill_server t=373.46 n=1 unit=gWserver_1 v=[9.86533,0,0,0,0.396505,0]
+[cpe] aceVar:ace_medical_status_killedmission server server case=acekill_server t=373.46 n=1 unit=gWserver_1 v=B gWserver:1
+[cpe] aceVar:ace_isunconscious server server case=acekill_server t=373.46 n=1 unit=gWserver_1 v=<nil>
+[cpe] aceVar:ace_medical_openwounds server hc case=acekill_server t=373.67 n=1 unit=gWserver_1 v=[["head",[[12,5,0.0981789,1.97307]]],["leftleg",[[60,0,0.0486577,0.396505]]]]
+[cpe] aceVar:ace_medical_woundbleeding server hc case=acekill_server t=373.67 n=1 unit=gWserver_1 v=0.490895
+[cpe] aceVar:ace_medical_bloodpressure server hc case=acekill_server t=373.67 n=1 unit=gWserver_1 v=[0,0]
+[cpe] aceVar:ace_medical_causeofdeath server hc case=acekill_server t=373.67 n=1 unit=gWserver_1 v="FatalInjury:Death"
+[cpe] aceVar:ace_medical_heartrate server hc case=acekill_server t=373.67 n=1 unit=gWserver_1 v=0
+[cpe] aceVar:ace_medical_bodypartdamage server hc case=acekill_server t=373.67 n=1 unit=gWserver_1 v=[9.86533,0,0,0,0.396505,0]
+[cpe] aceVar:ace_medical_status_killedmission server hc case=acekill_server t=373.67 n=1 unit=gWserver_1 v=B gWserver:1 REMOTE
+[cpe] aceVar:ace_isunconscious server hc case=acekill_server t=373.67 n=1 unit=gWserver_1 v=<nil>
+[cpx] end acekill_server t=379.35
+[cpx] begin hcleave t=379.35
+[cpx] expect hcleave PlayerDisconnected hc
+[cpx] request hc-stop
+[cpe] PlayerDisconnected hc server case=hcleave t=397.03 n=1 uid=HC934818 name=headlessclient jip=true owner=4
+[cpe] FiredMan hc server case=hcleave t=397.09 n=1 unit=gA_1 weapon=arifle_MX_ACO_pointer_F ammo=B_65x39_Caseless projNull=false
+[cpe] Fired hc server case=hcleave t=397.09 n=1 unit=gA_1 ammo=B_65x39_Caseless
+[cpe] ProjHitPart hc server case=hcleave t=397.13 n=1 hit=gT_1 pos=[5003,5039,5]
+[cpe] ProjHitPart hc server case=hcleave t=397.13 n=2 hit=gT_1 pos=[5003,5039,5]
+[cpe] ProjHitPart hc server case=hcleave t=397.13 n=3 hit=gT_1 pos=[5003,5040,5]
+[cpe] ace_medical_woundReceived server server case=hcleave t=397.16 n=1 unit=gT_1 damages=[[0.00416515,"RightLeg",0.135452],[0,"Body",0],[0,"Head",0],[0,"LeftLeg",0],[0,"RightArm",0],[0,"LeftArm",0],[-0.887419,"#structural",-3.54968]] shooter=gA_1 ammo=B_65x39_Caseless
+[cpe] ace_medical_woundReceived server server case=hcleave t=397.16 n=2 unit=gT_1 damages=[[0.185168,"RightLeg",6.02171],[0,"Body",0],[0,"Head",0],[0,"LeftLeg",0],[0,"RightArm",0],[0,"LeftArm",0],[-0.426925,"#structural",-1.7077]] shooter=gA_1 ammo=B_65x39_Caseless
+[cpe] ace_medical_woundReceived server server case=hcleave t=397.16 n=3 unit=gT_1 damages=[[0.145192,"Body",1.77063],[0.147552,"RightLeg",1.77063],[0,"Head",0],[0,"LeftArm",0],[0,"RightArm",0],[0,"LeftLeg",0],[-0.938214,"#structural",-3.75286]] shooter=gA_1 ammo=B_65x39_Caseless
+[cpe] ProjDeleted hc server case=hcleave t=397.16 n=1 pos=[5003,5040,5]
+[cpe] aceVar:ace_medical_lastinstigator server server case=hcleave t=397.73 n=1 unit=gWserver_1 v=B gA:1
+[cpe] aceVar:ace_medical_lastdamagesource server server case=hcleave t=397.73 n=1 unit=gWserver_1 v=B gA:1
+[cpe] aceVar:ace_medical_status_killedmission hc server case=hcleave t=397.73 n=1 unit=gWhc_1 v=7dab29100000# 90: b_soldier_01.p3d B_Soldier_F
+[cpx] end hcleave t=400.89
+[cpx] all done

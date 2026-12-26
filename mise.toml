@@ -12,10 +12,70 @@ cargo-deny = "0.20.2"
 "github:nextest-rs/nextest" = "cargo-nextest-0.9.152"
 "github:bnjbvr/cargo-machete" = "0.9.2"
 "github:gitleaks/gitleaks" = "8.30.1"
+"github:rust-cross/cargo-xwin" = "0.25.0"
 "github:BrettMayson/HEMTT" = { version = "1.23.1", asset_pattern = "linux-x64.zip", bin = "hemtt" }
 
-# The Rust check tasks (check:fmt, check:clippy, check:clippy-wasm, check:test, check:deny,
-# check:machete, check:arch) and test:changed come with the first crate.
+
+[env]
+# The mod folder `deploy` writes into $ARMA_SERVER_DIR; an `HOTWASH_MOD` set in the shell wins.
+HOTWASH_MOD = "{{ get_env(name='HOTWASH_MOD', default='@hotwash') }}"
+# The dev server; a `ARMA_SERVER_DIR` set in the shell or mise.local.toml wins.
+ARMA_SERVER_DIR = "{{ get_env(name='ARMA_SERVER_DIR', default=env.HOME ~ '/arma3server') }}"
+
+
+[tasks.build-ext]
+description = "release build of the extension (target/release/libhotwash.so)"
+dir = "{{config_root}}"
+run = "cargo build --release -p hotwash"
+
+[tasks.build-ext-windows]
+description = "release build of the extension for Windows (target/x86_64-pc-windows-msvc/release/hotwash.dll, through cargo-xwin)"
+dir = "{{config_root}}"
+run = "cargo xwin build --release -p hotwash --target x86_64-pc-windows-msvc"
+
+[tasks.build-mod]
+description = "the addon PBO (hemtt build; needs the CBA headers from get-cba)"
+run = "tools/dev/build_mod.sh"
+
+[tasks.get-cba]
+description = "the latest CBA_A3 release into $ARMA_SERVER_DIR/@CBA, its headers into include/"
+run = "tools/dev/get_cba.sh"
+
+[tasks.get-ace]
+description = "the latest ACE3 release into $ARMA_SERVER_DIR/@ace (atomic swap)"
+run = "tools/dev/get_ace.sh"
+
+[tasks.get-duckdb]
+description = "the pinned DuckDB CLI into .local/duckdb/ (the checks' queries)"
+run = "tools/dev/fetch_duckdb.sh"
+
+[tasks.deploy]
+description = "the PBO and hotwash_x64.so (hotwash_x64.dll if built) into $ARMA_SERVER_DIR/$HOTWASH_MOD (atomic swap)"
+run = "tools/dev/deploy.sh"
+
+[tasks."check:fmt"]
+description = "Check formatting"
+run = "cargo fmt --all --check"
+
+[tasks."check:clippy"]
+description = "Lint with clippy, warnings are errors"
+run = "cargo clippy --workspace --all-targets --locked -- -D warnings"
+
+[tasks."check:test"]
+description = "Run the tests with nextest"
+run = "cargo nextest run --workspace --locked --no-tests=pass --profile ci"
+
+[tasks."check:deny"]
+description = "Check dependencies for licences, advisories, bans and sources"
+run = "cargo deny check"
+
+[tasks."check:machete"]
+description = "Check for unused dependencies"
+run = "cargo machete"
+
+[tasks."check:arch"]
+description = "Check the architecture dependency rules"
+run = "cargo run -q --locked -p xtask -- arch-check"
 
 [tasks."check:typos"]
 description = "Check spelling"

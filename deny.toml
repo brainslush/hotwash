@@ -1,0 +1,21 @@
+[advisories]
+ignore = [
+    # `chrono` is unmaintained, informational only, with no successor release. arrow-array 60
+    # links it for its temporal types; the recorder writes times as i64 milliseconds and never
+    # calls chrono. Revisit with the next arrow major.
+    { id = "RUSTSEC-2026-0543", reason = "unmaintained, pulled in by arrow-array, not used by us" },
+]
+
+[licenses]
+allow = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Unicode-3.0", "Zlib", "CC0-1.0", "BSL-1.0"]
+unused-allowed-license = "allow"
+private = { ignore = true }
+
+[bans]
+multiple-versions = "warn"
+allow-wildcard-paths = true
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

@@ -1,0 +1,34 @@
+#include "script_component.hpp"
+// ACE medical as a plugin of the core (design 6.5, docs/plugins.md "ace"), server only: no code is
+// sent to clients (design 6.4, path 1). What the server gets (docs/results/2026-11-26-capture-probe.md):
+// ace_unconscious and ace_killed are global CBA events; ace_medical_woundReceived is local, so it
+// gives the shooter and ammo of a wound only for the server's own units; every unit's wounds
+// (ace_medical_openWounds) are shared at once, so the wounds themselves come from that variable.
+if (!isServer) exitWith {};
+PREP(system);
+PREP(start);
+PREP(settings);
+PREP(hit);
+PREP(wound);
+PREP(poll);
+PREP(uncon);
+PREP(death);
+PREP(killer);
+hotwash_ace_run = "";
+// fnc_wound skips a man whose wounds did not change by isEqualTo on hash maps (by content).
+diag_log text format ["[hotwash_ace] hash maps compare by content: %1",
+    (createHashMapFromArray [["body", [[20, 1, 0.1, 0.3]]]]) isEqualTo (createHashMapFromArray [["body", [[20, 1, 0.1, 0.3]]]])];
+hotwash_ace_system = [] call hotwash_ace_fnc_system;
+// The core's kill takes its killer and instigator through this hook (addons/main/functions/fnc_killed.sqf).
+hotwash_fnc_killerHook = hotwash_ace_fnc_killer;
+["hotwash_started", { _this call hotwash_ace_fnc_start }] call CBA_fnc_addEventHandler;
+["hotwash_stopping", {
+    if (hotwash_ace_run == "") exitWith {};
+    // the last wounds, then nothing more for this run
+    [] call hotwash_ace_fnc_poll;
+    [hotwash_ace_pfh] call CBA_fnc_removePerFrameHandler;
+    hotwash_ace_run = "";
+}] call CBA_fnc_addEventHandler;
+["ace_medical_woundReceived", { _this call hotwash_ace_fnc_hit }] call CBA_fnc_addEventHandler;
+["ace_unconscious", { _this call hotwash_ace_fnc_uncon }] call CBA_fnc_addEventHandler;
+["ace_killed", { _this call hotwash_ace_fnc_death }] call CBA_fnc_addEventHandler;

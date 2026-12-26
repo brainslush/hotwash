@@ -1,0 +1,25 @@
+[hotwashlt] ext hotwash_lt 0.1.0 listen listening 3290
+[hotwashlt] bench records=5 bytes=436 str_us=10 p2_us=0 p2s_us=15 p2a_us=10 (second pass 5 10 10)
+[hotwashlt] bench records=50 bytes=4391 str_us=75 p2_us=10 p2s_us=85 p2a_us=90 (second pass 10 90 90)
+[hotwashlt] bench records=500 bytes=44391 str_us=695 p2_us=115 p2s_us=775 p2a_us=755 (second pass 115 775 725)
+[hotwashlt] bench handler_us=6.20 (FiredMan body, 20000 calls)
+[hotwashlt] waiting for hcs 2
+[hotwashlt] hcs [4,5] config on=60 off=20 paths=["p1","p2","p3"] rates=[500]
+[hotwashlt] shooters w=1 ready 2 of 2 units=200
+[hotwashlt] win w=1 path=p1 rate=500 phase=on hcs=2 dur=60.046 frames=2616 maxdt=0.0530 hT=0.93909 hN=57830 iT=0.00000 iN=0 fT=0.16396 fN=58 cpu0=17.71,12.94 cpu1=114.95,49.76 units=200 t=110.4
+[hotwashlt] sent w=1 path=p1 rate=500 src=4 gen=30011 fired=29044 dur=60.047 sendN=0 sendT=0.00000 sendMax=0.00000 frames=1832 maxdt=0.0860 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=1 path=p1 rate=500 src=5 gen=30026 fired=28903 dur=60.075 sendN=0 sendT=0.00000 sendMax=0.00000 frames=1792 maxdt=0.0830 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] win w=1 path=p1 rate=500 phase=off hcs=2 dur=19.991 frames=988 maxdt=0.0410 hT=0.00400 hN=117 iT=0.00000 iN=0 fT=0.00100 fN=1 cpu0=114.95,49.76 cpu1=121.12,52.07 units=200 t=130.4
+[hotwashlt] recv path=p1 rate=500 w=1 n=57947 batches_ingest=59 batches_udp=0 min=0.004 p50=0.514 p95=0.978 max=1.040 ooo_src=0 ooo_glob=0 late10=0 bad=0 src=4:29044;5:28903
+[hotwashlt] win w=2 path=p2 rate=500 phase=on hcs=2 dur=60.014 frames=2965 maxdt=0.0220 hT=0.00000 hN=0 iT=0.01001 iN=118 fT=0.00000 fN=0 cpu0=122.22,52.37 cpu1=126.56,53.50 units=0 t=205.4
+[hotwashlt] sent w=2 path=p2 rate=500 src=5 gen=29989 fired=0 dur=60.001 sendN=60 sendT=0.04700 sendMax=0.00101 frames=2965 maxdt=0.0220 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=2 path=p2 rate=500 src=4 gen=29999 fired=0 dur=60.019 sendN=60 sendT=0.05399 sendMax=0.00201 frames=2968 maxdt=0.0220 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] win w=2 path=p2 rate=500 phase=off hcs=2 dur=20.013 frames=988 maxdt=0.0220 hT=0.00000 hN=0 iT=0.00000 iN=2 fT=0.00000 fN=0 cpu0=126.56,53.50 cpu1=127.99,53.87 units=0 t=225.5
+[hotwashlt] recv path=p2 rate=500 w=2 n=59988 batches_ingest=120 batches_udp=0 min=0.024 p50=0.534 p95=0.984 max=1.059 ooo_src=0 ooo_glob=29625 late10=0 bad=0 src=4:29999;5:29989
+[hotwashlt] win w=3 path=p3 rate=500 phase=on hcs=2 dur=60.012 frames=2965 maxdt=0.0210 hT=0.00000 hN=0 iT=0.00000 iN=0 fT=0.00000 fN=0 cpu0=128.69,54.05 cpu1=133.00,55.14 units=0 t=295.5
+[hotwashlt] sent w=3 path=p3 rate=500 src=5 gen=29994 fired=0 dur=60.010 sendN=60 sendT=0.05911 sendMax=0.00101 frames=2967 maxdt=0.0220 rs=60,12056,464,180,2613547,0 conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=3 path=p3 rate=500 src=4 gen=29994 fired=0 dur=60.011 sendN=60 sendT=0.06099 sendMax=0.00200 frames=2968 maxdt=0.0220 rs=60,12038,267,180,2613547,0 conn=connected 127.0.0.1:3290
+[hotwashlt] win w=3 path=p3 rate=500 phase=off hcs=2 dur=20.009 frames=988 maxdt=0.0210 hT=0.00000 hN=0 iT=0.00000 iN=0 fT=0.00000 fN=0 cpu0=133.00,55.14 cpu1=134.37,55.49 units=0 t=315.6
+[hotwashlt] recv path=p3 rate=500 w=3 n=59988 batches_ingest=0 batches_udp=360 min=-0.085 p50=0.404 p95=0.853 max=0.914 ooo_src=0 ooo_glob=29586 late10=0 bad=0 src=4:29994;5:29994
+[hotwashlt] recv path=none rate=0 w=0 n=0 batches_ingest=0 batches_udp=0 min=NaN p50=NaN p95=NaN max=NaN ooo_src=0 ooo_glob=0 late10=0 bad=0 src=
+[hotwashlt] all done

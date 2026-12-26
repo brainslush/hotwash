@@ -1,0 +1,12 @@
+onLoadName = "rec_check";
+class Header { gameType = Coop; minPlayers = 1; maxPlayers = 4; };
+// The recorder's check (tools/probes/rec_check.sh): CBA's mission settings file turns recording on.
+cba_settings_hasSettingsFile = 1;
+class CfgFunctions {
+    class ap {
+        class rec {
+            file = "functions";
+            class preInit { preInit = 1; };
+        };
+    };
+};

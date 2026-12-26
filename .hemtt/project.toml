@@ -1,0 +1,12 @@
+name = "hotwash"
+prefix = "hotwash"
+author = "hotwash"
+mainprefix = "z"
+
+[files]
+include = ["mod.cpp"]
+
+[version]
+major = 0
+minor = 1
+patch = 0

@@ -1,0 +1,550 @@
+#!/usr/bin/env bash
+# The recorder's check on a dedicated server (recorder milestone 1): the mission tools/probes/rec_check.VR
+# with CBA and the addon, then the run checked with DuckDB.
+# Usage: tools/probes/rec_check.sh [N=60] [MODE=rec] [MIN=10] [TIMEOUT=1800] [PLAYER=0|1] [PRESET=basic|advanced]
+#        [OFF=2] [HC=4] [BENCH=0|1] (load only) [MCMD=restart|missions] [NOEND=0|1] (mchange only)
+#   rec     N AI fighting, MIN minutes recorded (auto start through the mission's cba_settings.sqf,
+#           hotwash_enabled = true, hotwash_minPlayers = 0), then hotwash_fnc_stop. Checks: merged core.*.parquet
+#           in the run folder, core.s rows, every core.s unit in core.unit, and the scripted lean
+#           (switchMove "AadjPknlMstpSrasWrflDleft") as pose 2, lean 1 within 250 ms of its mark.
+#           The core records' cases (task 9, the mission's ap_cases): a man's join (one join, one
+#           leave row), a leader's death (one leader row), a captive (a side row civ), a marker
+#           made, moved and deleted with the text a,"b"<LF>ä (create, update, delete, the text
+#           unchanged), a polyline, the marker made before the start (the start scan), core.server
+#           rows 10 s +- 1 s apart, core.env rows, and three headless-client sessions (this script
+#           starts and stops the client when the mission asks): the first recorded as such (no
+#           core.player rows), the second and third with the client standing in for a player in
+#           a man (a take and a leave each). No player rows of a person without PLAYER=1.
+#           The SQF plugin demo (tools/probes/plugin_example/demo.sqf, copied into the mission,
+#           task 10): demo.ping one row a second, its u and g in core.unit and core.group, src
+#           and arrived null, one "[hotwash] unknown table demo.nope" line, its register after the
+#           first push and three malformed registers refused, two rows with an object refused
+#           with one line, demo in run.json's plugins.
+#   PLAYER=1 after the cases the mission waits up to 30 min for you: join, leave, rejoin (no mods
+#           needed: the server loads them as -serverMod). Checks: two take rows and one leave row
+#           with the same uid. The server is then reachable on the LAN (no loopback).
+#   mchange (review finding 1) N AI, the mission played twice in one server process: MIN (default
+#           2) minutes recorded, MCMD (restart, the default: "#restart"; missions: "#missions", an
+#           observation run, not a pass/fail check: the server then waits in the mission list,
+#           no second play, the script times out; its RPT shows whether Ended/MPEnded ran)
+#           through serverCommand (server.cfg's serverCommandPassword) without hotwash_fnc_stop, then
+#           the second play records MIN minutes and stops. NOEND=1 removes the recorder's Ended
+#           and MPEnded handlers before the command (a mission left without them). Checks: two run
+#           folders, both merged (no parts, no run.lock), the first ended "abandoned" (the
+#           extension's start) or "mission end" (Ended/MPEnded ran; with NOEND=1 only
+#           "abandoned"), which one printed; the second ended "stop", its t from its own mission
+#           time.
+#   ace     (task 11) server and headless client with -mod=@CBA;@ace (the addon as -serverMod on the
+#           server), the mission's cba_settings.sqf with ACE's medical preset
+#           tools/probes/capture_probe_presets/$PRESET.sqf (PRESET basic, the default, or advanced);
+#           N and MIN unused. The mission's ap_phaseAce cases, each with a mark of shooter s and
+#           victim v: acekill (a headless-client man shoots a server man dead), aceuncon (a server
+#           man wounds a headless-client man, who goes unconscious and is woken), acekillhc (that
+#           man killed through ACE, the server man as instigator). Checks: the ace.settings rows
+#           and the row ace_mode = PRESET; acekill: ace.wound rows of the victim, every one with
+#           the shooter and an ammo, ace.death instigator the shooter, core.kill killer and by the
+#           shooter; aceuncon: ace.wound rows of the victim with shooter and ammo null (a remote
+#           victim: the shooter is only in the owner's local event), ace.uncon on then off;
+#           acekillhc: ace.death instigator and core.kill killer and by the shooter; acereopen (a
+#           server man's wounds bandaged and reopened by script as ACE does): wound rows before
+#           its mark, none after; no wound rows more than 250 ms after a man's death; ace in
+#           run.json's plugins; the "[hotwash_ace] hash maps compare by content: true" line.
+#   load    (task 13, check 2 of design 7.3) N AI fight, every HC-th group made on the headless
+#           client (HC=4, a quarter; HC=0 none), 60 s warm-up, then minute windows: OFF (2) off,
+#           MIN (26) on, OFF off; the mission starts and stops the run itself (cba_settings.sqf
+#           hotwash_enabled off). Prints the "loadwin" lines, the server's and the headless client's
+#           RSS at the end of each window, the writer's part lines; BENCH=1 adds the mission's
+#           benches of the tick's pieces before the stop. Checks: recorder SQF (rec_ms) at most
+#           0.5 % of the on windows' time, also from core.server.rec_ms; on windows' mean frames
+#           at least the off windows' lowest (with each window's frames and the mission's own
+#           FiredMan count printed: the fight's trend makes the check alone inconclusive); every part span written in
+#           under 200 ms (the slowest file, and all of a span's files together); the server's
+#           RSS growth over the on windows under 50 MB; core.s, core.shot and core.hit per minute.
+#   acecost (task 11) the ace mods and PRESET, N AI fight for MIN minutes (no cases, no headless
+#           client). Prints the per-minute "acecost" lines (the plugin's wound poll: polls, ms,
+#           longest) beside the core's recwin lines. Checks: ace.wound rows, the poll's time under
+#           0.5 % of the recorded minutes.
+# Before it: mise run build-ext && mise run build-mod && mise run deploy (the mod $HOTWASH_MOD,
+# default @hotwash, in $ARMA_SERVER_DIR, default ~/arma3server); DuckDB from tools/dev/fetch_duckdb.sh
+# (fetched here when missing).
+# Server: -name=hotwashcheck, port 3402, BattlEye off, config, profile, output and runs (HOTWASH_RUNS) under
+# /tmp/hotwashcheck; the runs folder is emptied first. The server runs in a systemd user scope with
+# MemoryMax=$MEM_MAX (default 6G) and no swap, the headless client (-name=hotwashcheck_hc, at most
+# one at a time) in its own with $MEM_MAX_HC (default 3G); their peak memory is printed. The
+# mission is packed as mpmissions/rec_check.VR.pbo (a client gets a PBO, not a stale folder).
+# Exit 0 when every check passes.
+set -euo pipefail
+pos=()
+for a in "$@"; do
+  case "$a" in PLAYER=* | PRESET=* | OFF=* | HC=* | BENCH=* | MCMD=* | NOEND=*) export "${a?}" ;; *=*) echo "unknown argument $a" >&2; exit 2 ;; *) pos+=("$a") ;; esac
+done
+set -- "${pos[@]}"
+PLAYER=${PLAYER:-0}
+PRESET=${PRESET:-basic}
+OFF=${OFF:-2}
+HC=${HC:-4}
+BENCH=${BENCH:-0}
+MCMD=${MCMD:-restart}
+NOEND=${NOEND:-0}
+case "$MCMD" in restart | missions) ;; *) echo "MCMD $MCMD: restart or missions" >&2; exit 2 ;; esac
+N=${1:-60}
+MODE=${2:-rec}
+MIN=${3:-$(case "$MODE" in load) echo 26 ;; mchange) echo 2 ;; *) echo 10 ;; esac)}
+TIMEOUT=${4:-$([ "$PLAYER" = 1 ] && echo 4800 || ([ "$MODE" = load ] && echo $(((MIN + 2 * OFF) * 60 + 900)) || echo 1800))}
+MEM_MAX=${MEM_MAX:-6G}
+MEM_MAX_HC=${MEM_MAX_HC:-3G}
+D=/tmp/hotwashcheck
+OUT=$D/rec_check_${MODE}_$N.out
+[ "$MODE" = mchange ] && OUT=$D/rec_check_mchange_${N}_${MCMD}_noend$NOEND.out
+case "$MODE" in ace | acecost) OUT=$D/rec_check_${MODE}_${N}_$PRESET.out ;; load) OUT=$D/rec_check_load_${N}_hc${HC}.out ;; esac
+RUNS=$D/runs
+REPO=$(cd "$(dirname "$0")/../.." && pwd)
+SRV=${ARMA_SERVER_DIR:-$HOME/arma3server}
+MOD=${HOTWASH_MOD:-@hotwash}
+DUCKDB=$REPO/.local/duckdb/duckdb
+case "$MODE" in rec | ace | acecost | load | mchange) ;; *) echo "mode $MODE: rec, ace, acecost, load or mchange" >&2; exit 2 ;; esac
+ACE=0; case "$MODE" in ace | acecost) ACE=1 ;; esac
+case "$PRESET" in basic | advanced) ;; *) echo "preset $PRESET: basic or advanced" >&2; exit 2 ;; esac
+need=("$SRV/@CBA" "$SRV/$MOD/addons/hotwash_main.pbo" "$SRV/$MOD/hotwash_x64.so")
+[ "$ACE" = 1 ] && need+=("$SRV/@ace/addons" "$SRV/$MOD/addons/hotwash_ace.pbo")
+for f in "${need[@]}"; do
+  [ -e "$f" ] || { echo "missing $f (see the usage; @ace: tools/dev/get_ace.sh)" >&2; exit 1; }
+done
+# The mods: with ACE both machines load CBA and ACE, the server the addon besides.
+if [ "$ACE" = 1 ]; then SMODS=("-mod=@CBA;@ace" "-serverMod=$MOD"); HMODS=("-mod=@CBA;@ace"); else SMODS=("-serverMod=@CBA;$MOD"); HMODS=(); fi
+[ -x "$DUCKDB" ] || "$REPO/tools/dev/fetch_duckdb.sh"
+HCPAT='^\./arma3server_x64 -client -connect=127\.0\.0\.1 .* -name=hotwashcheck_hc '
+if pgrep -f '^\./arma3server_x64 -name=hotwashcheck ' > /dev/null || pgrep -f "$HCPAT" > /dev/null; then
+  echo "an hotwashcheck server or headless client runs already" >&2
+  exit 1
+fi
+
+# The load check wants a quiet machine: at least 8000 MB available and a 1-min load under 1,
+# waited for up to 10 min.
+if [ "$MODE" = load ]; then
+  w=0
+  while :; do
+    avail=$(awk '/^MemAvailable:/ { print int($2 / 1024) }' /proc/meminfo)
+    load1=$(cut -d' ' -f1 /proc/loadavg)
+    awk -v l="$load1" 'BEGIN { exit !(l < 1) }' && [ "$avail" -ge 8000 ] && break
+    [ "$w" -ge 600 ] && { echo "machine not quiet after 10 min: load $load1, $avail MB available" >&2; exit 1; }
+    sleep 10; w=$((w + 10))
+  done
+  echo "before the start: load $load1, $avail MB available"
+fi
+
+T=$(mktemp -d)
+trap 'rm -rf "$T"; pkill -f "$HCPAT" || true' EXIT
+m="$T/rec_check.VR"
+cp -r "$REPO/tools/probes/rec_check.VR" "$m"
+# The load check measures the core alone: no demo plugin; the mission starts the run itself.
+if [ "$MODE" = load ]; then
+  sed -i 's/^force hotwash_enabled = true;/force hotwash_enabled = false;/' "$m/cba_settings.sqf"
+else
+  cp "$REPO/tools/probes/plugin_example/demo.sqf" "$m/demo.sqf"
+fi
+CMDPW="cmd$RANDOM$RANDOM"
+printf 'ap_n = %s;\nap_mode = "%s";\nap_recMin = %s;\nap_player = %s;\nap_preset = "%s";\nap_off = %s;\nap_hcShare = %s;\nap_bench = %s;\nap_cmdPw = "%s";\nap_mcmd = "#%s";\nap_noEnd = %s;\n' \
+  "$N" "$MODE" "$MIN" "$([ "$PLAYER" = 1 ] && echo true || echo false)" "$([ "$ACE" = 1 ] && echo "$PRESET")" \
+  "$OFF" "$HC" "$([ "$BENCH" = 1 ] && echo true || echo false)" "$CMDPW" \
+  "$MCMD" "$([ "$NOEND" = 1 ] && echo true || echo false)" > "$m/config.sqf"
+[ "$ACE" = 1 ] && cat "$REPO/tools/probes/capture_probe_presets/$PRESET.sqf" >> "$m/cba_settings.sqf"
+rm -rf "$SRV/mpmissions/rec_check.VR" "$SRV/mpmissions/rec_check.VR.pbo"
+python3 -I "$REPO/tools/probes/pack_mission.py" "$m" "$SRV/mpmissions/rec_check.VR.pbo"
+rm -rf "$RUNS"
+mkdir -p "$D/profile" "$D/hc" "$RUNS"
+PASS="ac$RANDOM$RANDOM"
+cat > "$D/server.cfg" <<EOF
+hostname = "hotwash rec_check local";
+password = "$PASS";
+serverCommandPassword = "$CMDPW";
+maxPlayers = 4;
+$([ "$PLAYER" = 1 ] || echo 'loopback = true;')
+headlessClients[] = {"127.0.0.1"};
+localClient[] = {"127.0.0.1"};
+BattlEye = 0;
+verifySignatures = 0;
+persistent = 1;
+disableVoN = 1;
+class Missions { class RC { template = "rec_check.VR"; difficulty = "Regular"; }; };
+EOF
+# The server runs in its own user scope, memory capped ($MEM_MAX, no swap), so a runaway
+# server is killed by the kernel instead of starving the host; the scope's peak is printed at the end.
+unit="hotwashcheck-$$"
+(cd "$SRV" && nohup systemd-run --user --scope --quiet --unit="$unit" -p MemoryMax="$MEM_MAX" -p MemorySwapMax=0 \
+  env HOTWASH_RUNS="$RUNS" LD_LIBRARY_PATH="$PWD:$PWD/linux64" ./arma3server_x64 -name=hotwashcheck \
+  -config="$D/server.cfg" -profiles="$D/profile" -port=3402 -autoInit "${SMODS[@]}" \
+  > "$OUT" 2>&1 < /dev/null &)
+sleep 2
+cg="/sys/fs/cgroup$(systemctl --user show -p ControlGroup --value "$unit.scope" 2> /dev/null)"
+[ -r "$cg/memory.peak" ] || { echo "no scope $unit.scope (systemd-run --user failed?)" >&2; cat "$OUT" >&2; exit 1; }
+echo "server in $unit.scope, MemoryMax=$(systemctl --user show -p MemoryMax --value "$unit.scope")"
+echo "started ($MODE, $N men, $MIN min), output in $OUT, runs in $RUNS"
+if [ "$PLAYER" = 1 ]; then
+  echo "PLAYER=1: once the cases are done the mission waits for you (an '[ap] ... player waiting' line)."
+  echo "Join (no mods): Multiplayer > Direct Connect, password $PASS, then leave and rejoin:"
+  for ip in $(ip -4 -o addr show 2> /dev/null | awk '$2 != "lo" { sub("/.*", "", $4); print $4 }'); do echo "  $ip:3402"; done
+fi
+# The headless client: started on the mission's n-th "hc want start" line, stopped on its n-th
+# "hc want stop", each in its own memory-capped scope; one at a time.
+hc_n=0
+hc_on=0
+hc_peak=0
+hc_cg=""
+hc_stop() {
+  [ "$hc_on" = 1 ] || return 0
+  local p
+  p=$(cat "$hc_cg/memory.peak" 2> /dev/null || echo 0)
+  [ "$p" -gt "$hc_peak" ] && hc_peak=$p
+  pkill -f "$HCPAT" || true
+  hc_on=0
+  echo "  headless client $hc_n stopped (peak $((p / 1048576)) MB)"
+}
+hc_start() {
+  hc_n=$((hc_n + 1))
+  local u="hotwashcheck-hc-$$-$hc_n"
+  (cd "$SRV" && nohup systemd-run --user --scope --quiet --unit="$u" -p MemoryMax="$MEM_MAX_HC" -p MemorySwapMax=0 \
+    env LD_LIBRARY_PATH="$PWD:$PWD/linux64" ./arma3server_x64 -client -connect=127.0.0.1 -port=3402 \
+    -password="$PASS" -name=hotwashcheck_hc -profiles="$D/hc" -nosound ${HMODS[@]+"${HMODS[@]}"} \
+    > "$D/hc_$hc_n.out" 2>&1 < /dev/null &)
+  sleep 2
+  hc_cg="/sys/fs/cgroup$(systemctl --user show -p ControlGroup --value "$u.scope" 2> /dev/null)"
+  hc_on=1
+  echo "  headless client $hc_n started in $u.scope (MemoryMax $MEM_MAX_HC), output $D/hc_$hc_n.out"
+}
+t=0
+said=0
+# load: the server's and the headless client's RSS (MB) at the end of each window.
+wins=0
+rss() { local p; p=$(pgrep -f "$1" | head -n 1); [ -n "$p" ] && awk '/^VmRSS:/ { print int($2 / 1024) }' "/proc/$p/status" 2> /dev/null || echo 0; }
+rss_log=()
+until grep -q '\[ap\] [0-9.]* all done' "$OUT" 2> /dev/null || [ "$t" -ge "$TIMEOUT" ] || [ ! -r "$cg/memory.peak" ]; do
+  sleep 2; t=$((t + 2))
+  starts=$(grep -ac '\[ap\] [0-9.]* hc want start' "$OUT" || true)
+  stops=$(grep -ac '\[ap\] [0-9.]* hc want stop' "$OUT" || true)
+  if [ "$hc_on" = 1 ] && [ "$stops" -ge "$hc_n" ]; then hc_stop; fi
+  if [ "$hc_on" = 0 ] && [ "$starts" -gt "$hc_n" ]; then hc_start; fi
+  if [ "$said" = 0 ] && grep -q '\[ap\] [0-9.]* player waiting' "$OUT"; then
+    said=1
+    echo "  $(grep -a '\[ap\] [0-9.]* player waiting' "$OUT" | head -n 1 | tr -d '\r')"
+  fi
+  [ $((t % 60)) = 0 ] && [ -r "$cg/memory.current" ] && echo "  ${t} s: server memory $(($(cat "$cg/memory.current") / 1048576)) MB"
+  if [ "$MODE" = load ]; then
+    n=$(grep -ac '\[ap\] [0-9.]* loadwin' "$OUT" || true)
+    if [ "$n" -gt "$wins" ]; then
+      wins=$n
+      w=$(grep -a '\[ap\] [0-9.]* loadwin' "$OUT" | tail -n 1 | awk '{ for (i = 1; i < NF; i++) if ($i == "loadwin") { print $(i + 1) "_" $(i + 2); exit } }')
+      rss_log+=("$w $(rss '^\./arma3server_x64 -name=hotwashcheck ') $(rss "$HCPAT")")
+      echo "  window $w: server RSS ${rss_log[-1]#* }"
+    fi
+  fi
+done
+hc_stop
+peak=$(cat "$cg/memory.peak" 2> /dev/null || echo 0)
+pkill -f '^\./arma3server_x64 -name=hotwashcheck ' || true
+echo "server memory peak $((peak / 1048576)) MB (scope $unit.scope, MemoryMax $MEM_MAX)"
+echo "headless client sessions $hc_n, memory peak $((hc_peak / 1048576)) MB (MemoryMax $MEM_MAX_HC)"
+grep -q '\[ap\] [0-9.]* all done' "$OUT" || { echo "timed out after ${t} s"; exit 1; }
+echo "done after ${t} s"
+grep -a '\[hotwash\]\|\[ap\]' "$OUT" | grep -av '\[ap\] [0-9.]* recwin' || true
+grep -a '\[ap\] [0-9.]* recwin' "$OUT" || true
+fail=0
+check() { # check <name> <ok 0|1> <detail>
+  if [ "$2" = 1 ]; then echo "PASS $1: $3"; else echo "FAIL $1: $3"; fail=1; fi
+}
+errors=$(grep -ac 'Error in expression' "$OUT" || true)
+grep -a -A3 'Error in expression' "$OUT" | head -n 8 || true
+check "no script errors" "$([ "$errors" = 0 ] && echo 1 || echo 0)" "$errors 'Error in expression' lines in the RPT"
+
+if [ "$MODE" = mchange ]; then
+  q2() { (cd "$1" && "$DUCKDB" -no-agent -noheader -list -c "$2") || echo error; }
+  grep -a '\[ap\] [0-9.]* mchange\|\[hotwash\] .*\(abandoned\|stopped\|recording\|extension\)' "$OUT" | tr -d '\r' || true
+  mapfile -t rd < <(find "$RUNS" -mindepth 1 -maxdepth 1 -type d | sort)
+  check "two run folders" "$([ "${#rd[@]}" = 2 ] && echo 1 || echo 0)" "${#rd[@]} in $RUNS: ${rd[*]##*/}"
+  for r in "${rd[@]}"; do
+    echo "$r:"; ls -l "$r"
+    p=$(find "$r" -mindepth 2 -name 'part-*.parquet' | wc -l)
+    lk=$([ -e "$r/run.lock" ] && echo 1 || echo 0)
+    check "merged ${r##*/}" "$([ "$p" = 0 ] && [ "$lk" = 0 ] && [ -f "$r/core.end.parquet" ] && echo 1 || echo 0)" "$p parts left, run.lock left $lk"
+    echo "  rows: core.s $(q2 "$r" "select count(*) from 'core.s.parquet'"), t $(q2 "$r" "select min(t) || '..' || max(t) from 'core.s.parquet'"), t0 $(grep -o '"t0": [0-9]*' "$r/run.json"), end $(q2 "$r" "select string_agg(reason, ',') from 'core.end.parquet'")"
+  done
+  e1=$(q2 "${rd[0]:-/nonexistent}" "select string_agg(reason, ',') from 'core.end.parquet'")
+  e2=$(q2 "${rd[1]:-/nonexistent}" "select string_agg(reason, ',') from 'core.end.parquet'")
+  if [ "$NOEND" = 1 ]; then
+    check "first run ended abandoned (no end handlers)" "$([ "$e1" = abandoned ] && echo 1 || echo 0)" "$e1"
+  else
+    check "first run ended abandoned or mission end" "$(case "$e1" in abandoned | "mission end") echo 1 ;; *) echo 0 ;; esac)" "$e1"
+  fi
+  check "second run ended stop" "$([ "$e2" = stop ] && echo 1 || echo 0)" "$e2"
+  ended=$(grep -ac '\[hotwash\] stopped .* (mission end)' "$OUT" || true)
+  aband=$(grep -ac '\[hotwash\] .*: abandoned (a new start)' "$OUT" || true)
+  echo "finding: on #$MCMD (NOEND=$NOEND) Ended/MPEnded ran the stop $ended times; the extension ended $aband runs abandoned"
+  # The second run's mission time starts again near 0 (t is the mission's time).
+  s2=$(q2 "${rd[1]:-/nonexistent}" "select min(t) from 'core.s.parquet'")
+  check "second run's t from its own mission start" "$([ "$s2" -lt 120000 ] 2> /dev/null && echo 1 || echo 0)" "first core.s t $s2 ms"
+  exit $fail
+fi
+
+run=$(sed -n 's/.*\[ap\] [0-9.]* rec stopped \(.*\)$/\1/p' "$OUT" | tail -n 1 | tr -d '\r')
+[ -n "$run" ] && [ -d "$run" ] || { echo "FAIL no run folder in the 'rec stopped' line ($run)"; exit 1; }
+echo "run folder $run:"
+ls -l "$run"
+parts=$(find "$run" -mindepth 2 -name 'part-*.parquet' | wc -l)
+merged=$(find "$run" -maxdepth 1 -name 'core.*.parquet' | wc -l)
+check "merged core files" "$([ "$merged" -gt 0 ] && [ "$parts" = 0 ] && echo 1 || echo 0)" "$merged core.*.parquet, $parts parts left"
+
+# A failed query prints its error and gives "error" (its check fails, the others still run).
+q() { (cd "$run" && "$DUCKDB" -no-agent -noheader -list -c "$1") || echo error; }
+show() { (cd "$run" && "$DUCKDB" -no-agent -c "$1") || true; }
+echo "rows per table:"
+for f in "$run"/*.parquet; do
+  printf '  %-24s %s\n' "$(basename "$f")" "$(q "select count(*) from '$(basename "$f")'")"
+done
+
+if [ "$MODE" = load ]; then
+  grep -a '\[ap\] [0-9.]* \(load\|bench\|hc\)' "$OUT" | tr -d '\r' || true
+  grep -a '\[ap\] [0-9.]* loadwin' "$OUT" | tr -d '\r' || true
+  echo "RSS at the end of each window (window server_MB hc_MB):"
+  printf '  %s\n' "${rss_log[@]}"
+  # The on windows' recorder ms against their time; frames on against off.
+  read -r rms on_n < <(grep -a '\[ap\] [0-9.]* loadwin on ' "$OUT" | tr -d '\r' |
+    awk '{ for (i = 1; i < NF; i++) if ($i == "rec_ms") r += $(i + 1); n++ } END { print r + 0, n + 0 }')
+  pct=$(awk -v r="$rms" -v n="$on_n" 'BEGIN { printf "%.3f", (n > 0 ? r / (n * 60000) * 100 : 999) }')
+  check "recorder SQF at most 0.5 %" "$(awk -v x="$pct" 'BEGIN { print (x <= 0.5) ? 1 : 0 }')" "$rms ms in $on_n on minutes = $pct %"
+  srv=$(q "select round(sum(rec_ms) / ((max(t) - min(t) + 10000) / 100.0), 3) from 'core.server.parquet'")
+  echo "  core.server.rec_ms: $srv % of the rows' span"
+  read -r fmin fmax fon < <(grep -a '\[ap\] [0-9.]* loadwin' "$OUT" | tr -d '\r' |
+    awk '{ m = ""; f = 0; for (i = 1; i < NF; i++) { if ($i == "loadwin") m = $(i + 1); if ($i == "frames") f = $(i + 1) }
+           if (m == "off") { if (lo == "" || f < lo) lo = f; if (f > hi) hi = f } else { s += f; n++ } }
+         END { printf "%d %d %.1f\n", lo, hi, (n ? s / n : 0) }')
+  # The fight has its own trend (heaviest after the warm-up, lighter late), so this check alone
+  # does not show that no frames were lost: the table below puts each window's frames beside
+  # the mission's own shot count (fired, on or off) to compare windows of the same intensity.
+  echo "frames and fired (the mission's FiredMan count, on or off) per window:"
+  grep -a '\[ap\] [0-9.]* loadwin' "$OUT" | tr -d '\r' |
+    awk '{ for (i = 1; i < NF; i++) { if ($i == "loadwin") w = $(i + 1) "_" $(i + 2); if ($i == "frames") f = $(i + 1); if ($i == "fired") s = $(i + 1) }
+           printf "  %-6s frames %5d fired %5d\n", w, f, s }'
+  check "frames on at least the off windows' lowest (not a no-loss proof)" "$(awk -v a="$fon" -v lo="$fmin" 'BEGIN { print (a >= lo) ? 1 : 0 }')" \
+    "on mean $fon frames/min, off $fmin..$fmax"
+  read -r pslow pall pn < <(grep -a '\[hotwash\] .*: part [0-9]* written' "$OUT" | tr -d '\r' |
+    awk '{ for (i = 1; i < NF; i++) { if ($i == "rows," && $(i + 2) == "ms,") { a = $(i + 1); if (a > all) all = a }
+           if ($i == "slowest") { v = $(i + 2); if (v > sl) sl = v } } n++ } END { print sl + 0, all + 0, n + 0 }')
+  check "part writes under 200 ms" "$(awk -v a="$pall" -v n="$pn" 'BEGIN { print (n > 0 && a < 200) ? 1 : 0 }')" \
+    "$pn part spans, slowest file $pslow ms, slowest span (all files) $pall ms"
+  r0=""; r1=""
+  for e in "${rss_log[@]}"; do
+    set -- $e
+    [ "$1" = "off_$OFF" ] && r0=$2
+    [ "$1" = "on_$MIN" ] && r1=$2
+  done
+  check "server RSS growth over the on windows under 50 MB" "$([ -n "$r0" ] && [ -n "$r1" ] && [ $((r1 - r0)) -lt 50 ] && echo 1 || echo 0)" \
+    "${r0:-?} MB before the start, ${r1:-?} MB at the end of the on windows"
+  echo "per minute of the run (core.s samples, shots, hits, kills):"
+  show "with m as (select distinct (t // 60000) as minute from 'core.s.parquet')
+        select minute,
+          (select count(*) from 'core.s.parquet' s where s.t // 60000 = m.minute) as s,
+          (select count(*) from 'core.shot.parquet' s where s.t // 60000 = m.minute) as shots,
+          (select count(*) from 'core.hit.parquet' s where s.t // 60000 = m.minute) as hits,
+          (select count(*) from 'core.kill.parquet' s where s.t // 60000 = m.minute) as kills
+        from m order by minute"
+  echo "run.json:"
+  cat "$run/run.json"
+  echo
+  exit $fail
+fi
+
+if [ "$MODE" = acecost ]; then
+  grep -a '\[hotwash_ace\]' "$OUT" | tr -d '\r' || true
+  grep -a '\[ap\] [0-9.]* acecost' "$OUT" | tr -d '\r' || true
+  wn=$(q "select count(*) from 'ace.wound.parquet'")
+  dn=$(q "select count(*) from 'ace.death.parquet'")
+  check "ace.wound rows" "$([ "$wn" -gt 0 ] 2> /dev/null && echo 1 || echo 0)" "$wn wound rows, $dn deaths"
+  read -r pms mins men < <(grep -a '\[ap\] [0-9.]* acecost' "$OUT" | tr -d '\r' |
+    awk '{ for (i = 1; i < NF; i++) { if ($i == "poll_ms") p += $(i + 1); if ($i == "men") m = $(i + 1) } n++ } END { print p + 0, n + 0, m + 0 }')
+  pct=$(awk -v p="$pms" -v n="$mins" 'BEGIN { printf "%.3f", (n > 0 ? p / (n * 60000) * 100 : 999) }')
+  check "ace poll under 0.5 %" "$(awk -v x="$pct" 'BEGIN { print (x < 0.5) ? 1 : 0 }')" "$pms ms in $mins min = $pct % (men at the end $men)"
+  exit $fail
+fi
+
+if [ "$MODE" = ace ]; then
+  # A mark's field: am <mark text> <field>.
+  am() { q "select json_extract(fields, '\$.$2')::uinteger from 'core.mark.parquet' where text = '$1' order by t limit 1"; }
+  grep -a '\[hotwash_ace\]' "$OUT" | tr -d '\r' || true
+  echo "ace.settings (the plugin's own rows):"
+  show "select name, value from 'ace.settings.parquet' where name not like 'ace_medical%' order by name"
+  sn=$(q "select count(*) from 'ace.settings.parquet' where name like 'ace_medical%'")
+  check "ace.settings rows" "$([ "$sn" -ge 50 ] && echo 1 || echo 0)" "$sn ace_medical* settings"
+  mode=$(q "select value from 'ace.settings.parquet' where name = 'ace_mode'")
+  check "ace_mode $PRESET" "$([ "$mode" = "\"$PRESET\"" ] && echo 1 || echo 0)" "ace_mode $mode"
+  for c in acekill aceuncon acekillhc; do
+    echo "$c: shooter $(am $c s), victim $(am $c v)"
+  done
+  ks=$(am acekill s); kv=$(am acekill v); us=$(am aceuncon s); uv=$(am aceuncon v); hs=$(am acekillhc s); hv=$(am acekillhc v)
+  echo "ace.wound, ace.uncon, ace.death, core.kill of the victims:"
+  show "select t, unit, part, type, severity, shooter, ammo from 'ace.wound.parquet' where unit in (${kv:-0}, ${uv:-0}) order by t"
+  show "select t, unit, \"on\" from 'ace.uncon.parquet' where unit in (${kv:-0}, ${uv:-0}) order by t"
+  show "select t, unit, instigator, cause from 'ace.death.parquet' where unit in (${kv:-0}, ${uv:-0}) order by t"
+  show "select t, u, killer, \"by\" from 'core.kill.parquet' where u in (${kv:-0}, ${uv:-0}) order by t"
+  # acekill: a server victim, the shooter remote: ACE's local woundReceived on the server names him.
+  wn=$(q "select count(*) from 'ace.wound.parquet' where unit = ${kv:-0}")
+  wok=$(q "select count(*) from 'ace.wound.parquet' where unit = ${kv:-0} and shooter = ${ks:-0} and ammo is not null")
+  check "acekill: wounds with the shooter" "$([ "$wn" -ge 1 ] && [ "$wok" = "$wn" ] && echo 1 || echo 0)" "$wok of $wn wound rows of victim ${kv:-?} with shooter ${ks:-?} and an ammo"
+  di=$(q "select coalesce(string_agg(coalesce(instigator::varchar, 'null'), ','), 'none') from 'ace.death.parquet' where unit = ${kv:-0}")
+  kk=$(q "select coalesce(string_agg(killer || '/' || \"by\", ','), 'none') from 'core.kill.parquet' where u = ${kv:-0}")
+  check "acekill: ace.death instigator the shooter" "$([ "$di" = "${ks:-x}" ] && echo 1 || echo 0)" "instigator $di, shooter ${ks:-?}"
+  check "acekill: core.kill killer/by the shooter" "$([ "$kk" = "${ks:-x}/${ks:-x}" ] && echo 1 || echo 0)" "killer/by $kk"
+  rv=$(am acereopen v); rt=$(q "select t from 'core.mark.parquet' where text = 'acereopen'")
+  rb=$(q "select count(*) from 'ace.wound.parquet' where unit = ${rv:-0} and t < ${rt:-0}")
+  ra=$(q "select count(*) from 'ace.wound.parquet' where unit = ${rv:-0} and t >= ${rt:-0}")
+  check "acereopen: a reopened wound is no new wound" "$([ "$rb" -ge 1 ] && [ "$ra" = 0 ] && echo 1 || echo 0)" "man ${rv:-?}: $rb wound rows before the reopening, $ra after"
+  hm=$(grep -ac '\[hotwash_ace\] hash maps compare by content: true' "$OUT" || true)
+  check "hash maps compare by content" "$([ "$hm" = 1 ] && echo 1 || echo 0)" "$hm lines (fnc_wound's unchanged test)"
+  late=$(q "select count(*) from 'ace.wound.parquet' w join 'ace.death.parquet' d on w.unit = d.unit where w.t > d.t + 250")
+  check "no wounds of a corpse" "$([ "$late" = 0 ] && echo 1 || echo 0)" "$late wound rows more than 250 ms after the man's death"
+  # aceuncon: a remote victim: the wounds from the shared variable, no shooter or ammo.
+  rn=$(q "select count(*) from 'ace.wound.parquet' where unit = ${uv:-0}")
+  rnull=$(q "select count(*) from 'ace.wound.parquet' where unit = ${uv:-0} and shooter is null and ammo is null")
+  check "aceuncon: remote wounds, shooter and ammo null" "$([ "$rn" -ge 1 ] && [ "$rnull" = "$rn" ] && echo 1 || echo 0)" "$rnull of $rn wound rows of victim ${uv:-?} without shooter and ammo"
+  uo=$(q "select coalesce(string_agg(\"on\"::varchar, ',' order by t), 'none') from 'ace.uncon.parquet' where unit = ${uv:-0}")
+  check "aceuncon: uncon on, then off" "$(case "$uo" in true,false*) echo 1 ;; *) echo 0 ;; esac)" "$uo"
+  # acekillhc: a remote victim killed through ACE.
+  hi=$(q "select coalesce(string_agg(coalesce(instigator::varchar, 'null'), ','), 'none') from 'ace.death.parquet' where unit = ${hv:-0}")
+  hk=$(q "select coalesce(string_agg(killer || '/' || \"by\", ','), 'none') from 'core.kill.parquet' where u = ${hv:-0}")
+  check "acekillhc: ace.death instigator the shooter" "$([ "$hi" = "${hs:-x}" ] && echo 1 || echo 0)" "instigator $hi, shooter ${hs:-?}"
+  check "acekillhc: core.kill killer/by the shooter" "$([ "$hk" = "${hs:-x}/${hs:-x}" ] && echo 1 || echo 0)" "killer/by $hk"
+  bad=$(q "select (select count(*) from 'ace.wound.parquet' where unit not in (select u from 'core.unit.parquet'))
+           + (select count(*) from 'ace.death.parquet' where unit not in (select u from 'core.unit.parquet'))")
+  check "ace ids in core.unit" "$([ "$bad" = 0 ] && echo 1 || echo 0)" "$bad wound or death rows of a man not in core.unit"
+  aplug=$(grep -c '"name": "ace"' "$run/run.json" || true)
+  check "run.json lists ace" "$([ "$aplug" = 1 ] && echo 1 || echo 0)" "$aplug entries"
+  echo "run.json:"
+  cat "$run/run.json"
+  echo
+  exit $fail
+fi
+
+s=$(q "select count(*) from 'core.s.parquet'")
+check "core.s rows" "$([ "$s" -gt 0 ] && echo 1 || echo 0)" "$s"
+orphans=$(q "select count(*) from 'core.s.parquet' where u not in (select u from 'core.unit.parquet')")
+check "core.s units in core.unit" "$([ "$orphans" = 0 ] && echo 1 || echo 0)" "$orphans samples of men not in core.unit"
+
+echo "the lean mark and his samples round it:"
+show "with m as (select t, json_extract(fields, '\$.u')::uinteger as u from 'core.mark.parquet' where text = 'lean')
+      select s.t - m.t as dt_ms, s.u, s.p, s.l, s.o, round(s.x, 2) as x, round(s.y, 2) as y
+      from 'core.s.parquet' s join m on s.u = m.u where s.t between m.t - 15000 and m.t + 5000 order by s.t"
+lean=$(q "with m as (select t, json_extract(fields, '\$.u')::uinteger as u from 'core.mark.parquet' where text = 'lean')
+          select count(*) from 'core.s.parquet' s join m on s.u = m.u
+          where s.p = 2 and s.l = 1 and s.t >= m.t and s.t - m.t <= 250")
+check "lean within 250 ms" "$([ "$lean" -gt 0 ] && echo 1 || echo 0)" "$lean samples with pose 2, lean 1 in [mark, mark + 250 ms]"
+
+# The core records' cases (task 9). A mark's field: mk <mark text> <field>.
+mk() { q "select json_extract(fields, '\$.$2')::uinteger from 'core.mark.parquet' where text = '$1' order by t limit 1"; }
+mt() { q "select t from 'core.mark.parquet' where text = '$1' order by t limit 1"; }
+echo "core.member of the moved man and of the group whose leader died:"
+ju=$(mk join u); jf=$(mk join from); jt=$(mk join to); lg=$(mk leaderdeath g); lt=$(mt leaderdeath)
+show "select m.t - (select t from 'core.mark.parquet' where text = 'join') as dt_ms, m.* from 'core.member.parquet' m
+      where unit = ${ju:-0} or (\"group\" = ${lg:-0} and op = 'leader') order by t"
+jn=$(q "select count(*) from 'core.member.parquet' where unit = ${ju:-0} and op = 'join' and \"group\" = ${jt:-0}")
+jl=$(q "select count(*) from 'core.member.parquet' where unit = ${ju:-0} and op = 'leave' and \"group\" = ${jf:-0}")
+ja=$(q "select count(*) from 'core.member.parquet' where unit = ${ju:-0} and op in ('join', 'leave')")
+# A man's first group is in his core.unit row: no join row of his at the time of that row.
+jdup=$(q "select count(*) from 'core.member.parquet' m join 'core.unit.parquet' u on m.unit = u.u and m.t = u.t where m.op = 'join'")
+check "no join row at a man's unit row" "$([ "$jdup" = 0 ] && echo 1 || echo 0)" "$jdup join rows at the time of the man's core.unit row"
+check "join: one join, one leave" "$([ "$jn" = 1 ] && [ "$jl" = 1 ] && [ "$ja" = 2 ] && echo 1 || echo 0)" \
+  "man ${ju:-?} from group ${jf:-?} to ${jt:-?}: $jn join, $jl leave, $ja join/leave rows in all"
+ln=$(q "select count(*) from 'core.member.parquet' where op = 'leader' and \"group\" = ${lg:-0} and t >= ${lt:-0}")
+check "leader death: one leader row" "$([ "$ln" = 1 ] && echo 1 || echo 0)" "$ln leader rows of group ${lg:-?} after the death"
+cu=$(mk captive u)
+cs=$(q "select count(*) from 'core.side.parquet' where unit = ${cu:-0} and side = 'civ'")
+check "captive: a side row civ" "$([ "$cs" = 1 ] && echo 1 || echo 0)" "$cs rows for man ${cu:-?}"
+
+echo "core.marker:"
+show "select t, name, op, owner, channel, type, color, replace(text, chr(10), '<LF>') as text, shape,
+      size_x, size_y, dir, x, y, poly from 'core.marker.parquet' order by t"
+want="'a,\"b\"' || chr(10) || 'ä'"
+ops=$(q "select string_agg(op, ',' order by t) from 'core.marker.parquet' where name = 'ap_m1'")
+same=$(q "select count(*) from 'core.marker.parquet' where name = 'ap_m1' and text = $want")
+moved=$(q "select count(*) from 'core.marker.parquet' where name = 'ap_m1' and op = 'update' and x = 1300 and y = 1300")
+check "marker: create, update, delete" "$([ "$ops" = create,update,delete ] && [ "$moved" = 1 ] && echo 1 || echo 0)" "ops $ops, $moved update at the new position"
+check "marker: text unchanged" "$([ "$same" = 3 ] && echo 1 || echo 0)" "$same of 3 rows with the text a,\"b\"<LF>ä"
+pre=$(q "select count(*) from 'core.marker.parquet' where name = 'ap_pre' and op = 'create' and text = 'before the start' and owner is null and channel = 'script'")
+check "marker: the start scan" "$([ "$pre" = 1 ] && echo 1 || echo 0)" "$pre create rows of ap_pre (made before the start)"
+poly=$(q "select count(*) from 'core.marker.parquet' where name = 'ap_m2' and shape = 'POLYLINE' and len(poly) = 6")
+check "marker: polyline" "$([ "$poly" -ge 1 ] && echo 1 || echo 0)" "$poly rows of ap_m2 with 6 polyline values"
+
+echo "core.server (dt from the row before):"
+show "select t, t - lag(t) over (order by t) as dt_ms, fps, fps_min, units, groups, rec_ms from 'core.server.parquet' order by t"
+sn=$(q "select count(*) from 'core.server.parquet'")
+sbad=$(q "select count(*) from (select t - lag(t) over (order by t) as d from 'core.server.parquet') where abs(d - 10000) > 1000")
+check "core.server every 10 s +- 1 s" "$([ "$sn" -ge $((MIN * 6 - 1)) ] && [ "$sbad" = 0 ] && echo 1 || echo 0)" "$sn rows, $sbad gaps off by more than 1 s"
+en=$(q "select count(*) from 'core.env.parquet'")
+show "select t, t - lag(t) over (order by t) as dt_ms, overcast, rain, fog, wind_x, wind_y, sun_or_moon, daytime from 'core.env.parquet' order by t"
+check "core.env every 60 s" "$([ "$en" -ge "$MIN" ] && echo 1 || echo 0)" "$en rows"
+
+echo "core.player (headless-client sessions: the first as recorded, 2 and 3 standing in for a player):"
+show "select p.t, p.uid, p.name, p.unit, p.op from 'core.player.parquet' p order by t"
+grep -a '\[ap\] [0-9.]* hc session\|\[ap\] [0-9.]* \(dis\)\?connected' "$OUT" | tr -d '\r' || true
+h1=$(q "select count(*) from 'core.player.parquet' where uid like 'HC%' and t < (select min(t) from 'core.mark.parquet' where text = 'hcstand')")
+check "headless client 1: not a player" "$([ "$h1" = 0 ] && echo 1 || echo 0)" "$h1 player rows before the first stand-in"
+hok=$(q "with s as (select json_extract(fields, '\$.u')::uinteger as u, t from 'core.mark.parquet' where text = 'hcstand')
+         select count(*) from s where (select count(*) from 'core.player.parquet' p where p.uid like 'HC%' and p.unit = s.u and p.op = 'take' and p.t >= s.t) = 1
+                                and (select count(*) from 'core.player.parquet' p where p.uid like 'HC%' and p.unit = s.u and p.op = 'leave' and p.t >= s.t) = 1")
+hall=$(q "select count(*) from 'core.player.parquet' where uid like 'HC%'")
+check "headless client 2, 3 standing in: a take and a leave each" "$([ "$hok" = 2 ] && [ "$hall" = 4 ] && echo 1 || echo 0)" "$hok of 2 stand-ins with one take and one leave, $hall rows in all"
+huid=$(q "select count(distinct uid) from 'core.player.parquet' where uid like 'HC%'")
+echo "  the headless client's uid over sessions 2 and 3: $huid distinct"
+pp=$(q "select count(*) from 'core.player.parquet' where uid not like 'HC%'")
+if [ "$PLAYER" = 1 ]; then
+  pt=$(q "select count(*) from 'core.player.parquet' where uid not like 'HC%' and op = 'take'")
+  pl=$(q "select count(*) from 'core.player.parquet' where uid not like 'HC%' and op = 'leave'")
+  pu=$(q "select count(distinct uid) from 'core.player.parquet' where uid not like 'HC%'")
+  po=$(q "select string_agg(op, ',' order by t) from 'core.player.parquet' where uid not like 'HC%'")
+  check "player: join, leave, rejoin" "$([ "$pt" = 2 ] && [ "$pl" = 1 ] && [ "$pu" = 1 ] && [ "$po" = take,leave,take ] && echo 1 || echo 0)" \
+    "$pt take, $pl leave, $pu uid, in order $po"
+else
+  check "no person: no player rows" "$([ "$pp" = 0 ] && echo 1 || echo 0)" "$pp rows of uids not HC* (PLAYER=1 joins a person)"
+fi
+# A table without rows has no file.
+rn=0; [ -f "$run/core.respawn.parquet" ] && rn=$(q "select count(*) from 'core.respawn.parquet'")
+echo "core.respawn rows (AI do not respawn; only a player pass with respawn could give one): $rn"
+
+# The SQF plugin demo (tools/probes/plugin_example/demo.sqf, task 10).
+echo "demo.ping (the SQF plugin demo):"
+if [ -f "$run/demo.ping.parquet" ]; then
+  show "select count(*) as rows, count(u) as with_u, max(t) - min(t) as span_ms,
+        median(d) as median_gap_ms, max(d) as max_gap_ms
+        from (select *, t - lag(t) over (order by t) as d from 'demo.ping.parquet')"
+  dn=$(q "select count(*) from 'demo.ping.parquet'")
+  # one a second: rows - 1 within 5 % of the span in s (CBA's 1 s handler drifts by a frame)
+  dok=$(q "select abs((count(*) - 1) - (max(t) - min(t)) / 1000.0) <= greatest(2, 0.05 * (max(t) - min(t)) / 1000.0)
+           and median(d) between 950 and 1100
+           from (select t, t - lag(t) over (order by t) as d from 'demo.ping.parquet')")
+  check "demo.ping one row a second" "$([ "$dn" -ge $((MIN * 60 - 30)) ] && [ "$dok" = true ] && echo 1 || echo 0)" "$dn rows"
+  du=$(q "select count(u) from 'demo.ping.parquet'")
+  dbad=$(q "select count(*) from 'demo.ping.parquet' where (u is not null and u not in (select u from 'core.unit.parquet'))
+            or (g is not null and g not in (select g from 'core.group.parquet'))")
+  check "demo.ping ids in core.unit and core.group" "$([ "$du" -gt 0 ] && [ "$dbad" = 0 ] && echo 1 || echo 0)" "$du rows with a man, $dbad with an id the core does not have"
+  dnull=$(q "select count(*) from 'demo.ping.parquet' where src is not null or arrived is not null")
+  check "demo.ping src and arrived null" "$([ "$dnull" = 0 ] && echo 1 || echo 0)" "$dnull rows with either set"
+else
+  check "demo.ping merged" 0 "no demo.ping.parquet"
+fi
+nope=$(grep -ac '\[hotwash\] unknown table demo.nope' "$OUT" || true)
+check "unknown table logged once" "$([ "$nope" = 1 ] && echo 1 || echo 0)" "$nope '[hotwash] unknown table demo.nope' lines"
+late=$(grep -ac '\[demo\] late register false' "$OUT" || true)
+check "register refused after the first push" "$([ "$late" = 1 ] && echo 1 || echo 0)" "$late '[demo] late register false' lines"
+badr=$(grep -ac '\[demo\] bad registers \[false,false,false\]' "$OUT" || true)
+check "malformed registers refused" "$([ "$badr" = 1 ] && echo 1 || echo 0)" "$badr '[demo] bad registers [false,false,false]' lines"
+objr=$(grep -ac '\[demo\] object rows \[false,false\]' "$OUT" || true)
+objl=$(grep -ac '\[hotwash\] demo.ping: a row with a value' "$OUT" || true)
+check "rows with an object refused, logged once" "$([ "$objr" = 1 ] && [ "$objl" = 1 ] && echo 1 || echo 0)" "$objr '[demo] object rows [false,false]', $objl '[hotwash] demo.ping: a row with a value' lines"
+dplug=$(grep -c '"name": "demo"' "$run/run.json" || true)
+check "run.json lists demo" "$([ "$dplug" = 1 ] && echo 1 || echo 0)" "$dplug entries"
+
+echo "shots and their impacts:"
+show "select count(*) as shots, count(impact_x) as with_impact,
+      round(median(sqrt((impact_x - x)^2 + (impact_y - y)^2)), 1) as median_range_m from 'core.shot.parquet'"
+echo "run.json:"
+cat "$run/run.json"
+echo
+exit $fail

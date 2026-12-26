@@ -1,0 +1,17 @@
+# Throwaway: the return-path load test's extension (design 6.4, recorder milestone 1).
+# Excluded from the workspace (Cargo.toml `exclude`), so it never touches the real `extension/`.
+[package]
+name = "hotwash_lt"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "hotwash_lt"
+crate-type = ["cdylib"]
+
+[dependencies]
+arma-rs = "=1.13.0"
+
+[profile.release]
+debug = false

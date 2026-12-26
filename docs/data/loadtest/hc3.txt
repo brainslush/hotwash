@@ -1,0 +1,102 @@
+[hotwashlt] ext hotwash_lt 0.1.0 listen listening 3290
+[hotwashlt] bench records=5 bytes=436 str_us=10 p2_us=5 p2s_us=10 p2a_us=15 (second pass 0 15 10)
+[hotwashlt] bench records=50 bytes=4391 str_us=70 p2_us=10 p2s_us=85 p2a_us=80 (second pass 15 90 75)
+[hotwashlt] bench records=500 bytes=44391 str_us=695 p2_us=95 p2s_us=780 p2a_us=745 (second pass 115 775 740)
+[hotwashlt] bench handler_us=6.20 (FiredMan body, 20000 calls)
+[hotwashlt] waiting for hcs 3
+[hotwashlt] hcs [4,5,6] config on=300 off=120 paths=["p1","p2","p2s","p2a","p3"] rates=[5,50,500]
+[hotwashlt] shooters w=1 ready 3 of 3 units=3
+[hotwashlt] win w=1 path=p1 rate=5 phase=on hcs=3 dur=300.014 frames=14866 maxdt=0.0230 hT=0.08192 hN=4373 iT=0.00000 iN=0 fT=0.02299 fN=297 cpu0=15.79,11.84 cpu1=41.99,18.60 units=3 t=361.7
+[hotwashlt] sent w=1 path=p1 rate=5 src=5 gen=1499 fired=1375 dur=300.003 sendN=0 sendT=0.00000 sendMax=0.00000 frames=14845 maxdt=0.0230 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=1 path=p1 rate=5 src=4 gen=1499 fired=1499 dur=300.007 sendN=0 sendT=0.00000 sendMax=0.00000 frames=14887 maxdt=0.0230 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=1 path=p1 rate=5 src=6 gen=1499 fired=1499 dur=300.020 sendN=0 sendT=0.00000 sendMax=0.00000 frames=14866 maxdt=0.0230 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] win w=1 path=p1 rate=5 phase=off hcs=3 dur=120.010 frames=5949 maxdt=0.0220 hT=0.00000 hN=0 iT=0.00000 iN=0 fT=0.00000 fN=1 cpu0=41.99,18.60 cpu1=51.03,20.81 units=3 t=481.7
+[hotwashlt] recv path=p1 rate=5 w=1 n=4373 batches_ingest=298 batches_udp=0 min=0.000 p50=0.487 p95=0.948 max=1.056 ooo_src=0 ooo_glob=0 late10=0 bad=0 src=4:1499;5:1375;6:1499
+[hotwashlt] shooters w=2 ready 3 of 3 units=30
+[hotwashlt] win w=2 path=p1 rate=50 phase=on hcs=3 dur=300.004 frames=14850 maxdt=0.0250 hT=0.77979 hN=44568 iT=0.00000 iN=0 fT=0.08905 fN=297 cpu0=53.39,21.52 cpu1=126.07,38.91 units=30 t=806.8
+[hotwashlt] sent w=2 path=p1 rate=50 src=6 gen=14998 fired=14741 dur=299.999 sendN=0 sendT=0.00000 sendMax=0.00000 frames=14841 maxdt=0.0250 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=2 path=p1 rate=50 src=5 gen=14999 fired=14840 dur=300.008 sendN=0 sendT=0.00000 sendMax=0.00000 frames=14846 maxdt=0.0240 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=2 path=p1 rate=50 src=4 gen=14999 fired=14999 dur=300.007 sendN=0 sendT=0.00000 sendMax=0.00000 frames=14868 maxdt=0.0250 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] win w=2 path=p1 rate=50 phase=off hcs=3 dur=120.001 frames=5949 maxdt=0.0220 hT=0.00000 hN=12 iT=0.00000 iN=0 fT=0.00000 fN=1 cpu0=126.07,38.91 cpu1=138.15,42.53 units=30 t=926.8
+[hotwashlt] recv path=p1 rate=50 w=2 n=44580 batches_ingest=298 batches_udp=0 min=0.000 p50=0.502 p95=0.950 max=0.999 ooo_src=0 ooo_glob=0 late10=0 bad=0 src=4:14999;5:14840;6:14741
+[hotwashlt] shooters w=3 ready 3 of 3 units=300
+[hotwashlt] win w=3 path=p1 rate=500 phase=on hcs=3 dur=300.692 frames=5805 maxdt=0.1630 hT=6.60602 hN=332214 iT=0.00000 iN=0 fT=1.19189 fN=276 cpu0=147.01,45.79 cpu1=588.83,276.40 units=300 t=1253.7
+[hotwashlt] sent w=3 path=p1 rate=500 src=5 gen=150386 fired=114012 dur=300.806 sendN=0 sendT=0.00000 sendMax=0.00000 frames=2364 maxdt=0.2410 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=3 path=p1 rate=500 src=6 gen=150388 fired=103570 dur=300.810 sendN=0 sendT=0.00000 sendMax=0.00000 frames=2134 maxdt=0.2590 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=3 path=p1 rate=500 src=4 gen=150389 fired=115087 dur=300.832 sendN=0 sendT=0.00000 sendMax=0.00000 frames=2381 maxdt=0.2400 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] win w=3 path=p1 rate=500 phase=off hcs=3 dur=119.987 frames=5842 maxdt=0.1000 hT=0.01001 hN=455 iT=0.00000 iN=0 fT=0.00793 fN=2 cpu0=588.84,276.40 cpu1=717.41,319.88 units=300 t=1373.7
+[hotwashlt] recv path=p1 rate=500 w=3 n=332669 batches_ingest=278 batches_udp=0 min=0.010 p50=0.542 p95=1.023 max=1.181 ooo_src=0 ooo_glob=0 late10=0 bad=0 src=4:115087;5:114012;6:103570
+[hotwashlt] win w=4 path=p2 rate=5 phase=on hcs=3 dur=300.002 frames=14859 maxdt=0.0220 hT=0.00000 hN=0 iT=0.01086 iN=897 fT=0.00000 fN=0 cpu0=719.10,320.34 cpu1=741.19,325.63 units=0 t=1693.8
+[hotwashlt] sent w=4 path=p2 rate=5 src=6 gen=1499 fired=0 dur=300.014 sendN=300 sendT=0.00684 sendMax=0.00098 frames=14880 maxdt=0.0220 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=4 path=p2 rate=5 src=5 gen=1499 fired=0 dur=299.998 sendN=300 sendT=0.01184 sendMax=0.00110 frames=14838 maxdt=0.0220 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=4 path=p2 rate=5 src=4 gen=1499 fired=0 dur=300.003 sendN=300 sendT=0.01013 sendMax=0.00110 frames=14883 maxdt=0.0220 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] win w=4 path=p2 rate=5 phase=off hcs=3 dur=120.005 frames=5941 maxdt=0.0230 hT=0.00000 hN=0 iT=0.00000 iN=3 fT=0.00000 fN=0 cpu0=741.19,325.63 cpu1=750.03,327.73 units=0 t=1813.8
+[hotwashlt] recv path=p2 rate=5 w=4 n=4497 batches_ingest=900 batches_udp=0 min=0.043 p50=0.472 p95=0.883 max=0.973 ooo_src=0 ooo_glob=2576 late10=0 bad=0 src=4:1499;5:1499;6:1499
+[hotwashlt] win w=5 path=p2 rate=50 phase=on hcs=3 dur=300.012 frames=14858 maxdt=0.0220 hT=0.00000 hN=0 iT=0.01404 iN=897 fT=0.00000 fN=0 cpu0=751.14,327.99 cpu1=773.42,333.34 units=0 t=2128.8
+[hotwashlt] sent w=5 path=p2 rate=50 src=6 gen=14999 fired=0 dur=300.016 sendN=300 sendT=0.03979 sendMax=0.00122 frames=14877 maxdt=0.0210 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=5 path=p2 rate=50 src=5 gen=14999 fired=0 dur=300.000 sendN=300 sendT=0.03210 sendMax=0.00110 frames=14841 maxdt=0.0220 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=5 path=p2 rate=50 src=4 gen=14999 fired=0 dur=300.009 sendN=300 sendT=0.03760 sendMax=0.00122 frames=14885 maxdt=0.0220 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] win w=5 path=p2 rate=50 phase=off hcs=3 dur=120.002 frames=5943 maxdt=0.0210 hT=0.00000 hN=0 iT=0.00000 iN=3 fT=0.00000 fN=0 cpu0=773.42,333.34 cpu1=782.22,335.44 units=0 t=2248.8
+[hotwashlt] recv path=p2 rate=50 w=5 n=44997 batches_ingest=900 batches_udp=0 min=0.052 p50=0.561 p95=1.011 max=1.079 ooo_src=0 ooo_glob=29630 late10=0 bad=0 src=4:14999;5:14999;6:14999
+[hotwashlt] win w=6 path=p2 rate=500 phase=on hcs=3 dur=300.019 frames=14857 maxdt=0.0220 hT=0.00000 hN=0 iT=0.05957 iN=897 fT=0.00000 fN=0 cpu0=783.33,335.71 cpu1=806.65,341.47 units=0 t=2563.8
+[hotwashlt] sent w=6 path=p2 rate=500 src=6 gen=149995 fired=0 dur=300.012 sendN=300 sendT=0.26172 sendMax=0.00122 frames=14872 maxdt=0.0220 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=6 path=p2 rate=500 src=5 gen=149995 fired=0 dur=300.011 sendN=300 sendT=0.25928 sendMax=0.00122 frames=14850 maxdt=0.0220 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=6 path=p2 rate=500 src=4 gen=150002 fired=0 dur=300.026 sendN=300 sendT=0.26587 sendMax=0.00122 frames=14889 maxdt=0.0220 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] win w=6 path=p2 rate=500 phase=off hcs=3 dur=120.005 frames=5938 maxdt=0.0220 hT=0.00000 hN=0 iT=0.00000 iN=3 fT=0.00000 fN=0 cpu0=806.65,341.47 cpu1=815.40,343.56 units=0 t=2683.8
+[hotwashlt] recv path=p2 rate=500 w=6 n=449992 batches_ingest=900 batches_udp=0 min=0.602 p50=1.142 p95=1.591 max=1.943 ooo_src=0 ooo_glob=297588 late10=0 bad=0 src=4:150002;5:149995;6:149995
+[hotwashlt] win w=7 path=p2s rate=5 phase=on hcs=3 dur=300.017 frames=14857 maxdt=0.0210 hT=0.00000 hN=0 iT=0.02002 iN=897 fT=0.00000 fN=0 cpu0=816.52,343.83 cpu1=838.50,349.15 units=0 t=2998.9
+[hotwashlt] sent w=7 path=p2s rate=5 src=6 gen=1499 fired=0 dur=300.001 sendN=300 sendT=0.01733 sendMax=0.00122 frames=14882 maxdt=0.0220 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=7 path=p2s rate=5 src=5 gen=1499 fired=0 dur=299.997 sendN=300 sendT=0.00903 sendMax=0.00122 frames=14839 maxdt=0.0210 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=7 path=p2s rate=5 src=4 gen=1500 fired=0 dur=300.026 sendN=300 sendT=0.01050 sendMax=0.00122 frames=14881 maxdt=0.0220 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] win w=7 path=p2s rate=5 phase=off hcs=3 dur=120.014 frames=5943 maxdt=0.0210 hT=0.00000 hN=0 iT=0.00000 iN=3 fT=0.00000 fN=0 cpu0=838.50,349.15 cpu1=847.27,351.25 units=0 t=3118.9
+[hotwashlt] recv path=p2s rate=5 w=7 n=4498 batches_ingest=900 batches_udp=0 min=0.046 p50=0.464 p95=0.872 max=0.892 ooo_src=0 ooo_glob=2553 late10=0 bad=0 src=4:1500;5:1499;6:1499
+[hotwashlt] win w=8 path=p2s rate=50 phase=on hcs=3 dur=300.011 frames=14857 maxdt=0.0220 hT=0.00000 hN=0 iT=0.09131 iN=897 fT=0.00000 fN=0 cpu0=848.35,351.51 cpu1=870.69,356.98 units=0 t=3433.9
+[hotwashlt] sent w=8 path=p2s rate=50 src=6 gen=14998 fired=0 dur=299.998 sendN=300 sendT=0.03125 sendMax=0.00122 frames=14880 maxdt=0.0220 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=8 path=p2s rate=50 src=5 gen=14999 fired=0 dur=300.002 sendN=300 sendT=0.01196 sendMax=0.00122 frames=14846 maxdt=0.0220 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=8 path=p2s rate=50 src=4 gen=14999 fired=0 dur=300.004 sendN=300 sendT=0.02295 sendMax=0.00122 frames=14886 maxdt=0.0210 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] win w=8 path=p2s rate=50 phase=off hcs=3 dur=120.009 frames=5940 maxdt=0.0220 hT=0.00000 hN=0 iT=0.00000 iN=3 fT=0.00000 fN=0 cpu0=870.69,356.98 cpu1=879.41,359.08 units=0 t=3553.9
+[hotwashlt] recv path=p2s rate=50 w=8 n=44996 batches_ingest=900 batches_udp=0 min=0.045 p50=0.556 p95=1.006 max=1.076 ooo_src=0 ooo_glob=29600 late10=0 bad=0 src=4:14999;5:14999;6:14998
+[hotwashlt] win w=9 path=p2s rate=500 phase=on hcs=3 dur=300.008 frames=14855 maxdt=0.0260 hT=0.00000 hN=0 iT=0.79858 iN=897 fT=0.00000 fN=0 cpu0=880.50,359.35 cpu1=905.00,366.41 units=0 t=3868.9
+[hotwashlt] sent w=9 path=p2s rate=500 src=6 gen=149993 fired=0 dur=300.007 sendN=300 sendT=0.09131 sendMax=0.00122 frames=14871 maxdt=0.0220 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=9 path=p2s rate=500 src=4 gen=149996 fired=0 dur=300.014 sendN=300 sendT=0.12256 sendMax=0.00122 frames=14885 maxdt=0.0220 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=9 path=p2s rate=500 src=5 gen=149995 fired=0 dur=300.011 sendN=300 sendT=0.11719 sendMax=0.00122 frames=14844 maxdt=0.0230 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] win w=9 path=p2s rate=500 phase=off hcs=3 dur=120.011 frames=5942 maxdt=0.0250 hT=0.00000 hN=0 iT=0.00195 iN=3 fT=0.00000 fN=0 cpu0=905.00,366.41 cpu1=913.71,368.52 units=0 t=3988.9
+[hotwashlt] recv path=p2s rate=500 w=9 n=449984 batches_ingest=900 batches_udp=0 min=0.607 p50=1.144 p95=1.594 max=1.955 ooo_src=0 ooo_glob=297187 late10=0 bad=0 src=4:149996;5:149995;6:149993
+[hotwashlt] win w=10 path=p2a rate=5 phase=on hcs=3 dur=300.008 frames=14854 maxdt=0.0210 hT=0.00000 hN=0 iT=0.00879 iN=897 fT=0.00000 fN=0 cpu0=914.82,368.78 cpu1=936.71,374.11 units=0 t=4304.0
+[hotwashlt] sent w=10 path=p2a rate=5 src=5 gen=1499 fired=0 dur=300.016 sendN=300 sendT=0.00903 sendMax=0.00122 frames=14835 maxdt=0.0220 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=10 path=p2a rate=5 src=4 gen=1499 fired=0 dur=300.006 sendN=300 sendT=0.00732 sendMax=0.00146 frames=14878 maxdt=0.0220 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=10 path=p2a rate=5 src=6 gen=1499 fired=0 dur=300.013 sendN=300 sendT=0.01392 sendMax=0.00146 frames=14875 maxdt=0.0250 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] win w=10 path=p2a rate=5 phase=off hcs=3 dur=120.011 frames=5939 maxdt=0.0210 hT=0.00000 hN=0 iT=0.00000 iN=3 fT=0.00000 fN=0 cpu0=936.71,374.11 cpu1=945.39,376.22 units=0 t=4424.0
+[hotwashlt] recv path=p2a rate=5 w=10 n=4497 batches_ingest=900 batches_udp=0 min=0.049 p50=0.470 p95=0.878 max=0.893 ooo_src=0 ooo_glob=2592 late10=0 bad=0 src=4:1499;5:1499;6:1499
+[hotwashlt] win w=11 path=p2a rate=50 phase=on hcs=3 dur=300.001 frames=14849 maxdt=0.0220 hT=0.00000 hN=0 iT=0.08398 iN=897 fT=0.00000 fN=0 cpu0=946.47,376.48 cpu1=968.69,381.96 units=0 t=4739.0
+[hotwashlt] sent w=11 path=p2a rate=50 src=6 gen=14998 fired=0 dur=299.996 sendN=300 sendT=0.02002 sendMax=0.00146 frames=14866 maxdt=0.0220 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=11 path=p2a rate=50 src=5 gen=14998 fired=0 dur=299.995 sendN=300 sendT=0.01562 sendMax=0.00098 frames=14837 maxdt=0.0240 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=11 path=p2a rate=50 src=4 gen=14998 fired=0 dur=299.995 sendN=300 sendT=0.02197 sendMax=0.00146 frames=14872 maxdt=0.0220 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] win w=11 path=p2a rate=50 phase=off hcs=3 dur=120.012 frames=5944 maxdt=0.0210 hT=0.00000 hN=0 iT=0.00000 iN=3 fT=0.00000 fN=0 cpu0=968.69,381.96 cpu1=977.39,384.07 units=0 t=4859.0
+[hotwashlt] recv path=p2a rate=50 w=11 n=44994 batches_ingest=900 batches_udp=0 min=0.047 p50=0.558 p95=1.007 max=1.078 ooo_src=0 ooo_glob=29656 late10=0 bad=0 src=4:14998;5:14998;6:14998
+[hotwashlt] win w=12 path=p2a rate=500 phase=on hcs=3 dur=300.018 frames=14853 maxdt=0.0260 hT=0.00000 hN=0 iT=0.74414 iN=897 fT=0.00000 fN=0 cpu0=978.50,384.33 cpu1=1002.84,391.37 units=0 t=5174.0
+[hotwashlt] sent w=12 path=p2a rate=500 src=6 gen=149994 fired=0 dur=300.009 sendN=300 sendT=0.08594 sendMax=0.00146 frames=14868 maxdt=0.0220 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=12 path=p2a rate=500 src=5 gen=149994 fired=0 dur=300.010 sendN=300 sendT=0.10400 sendMax=0.00146 frames=14842 maxdt=0.0220 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=12 path=p2a rate=500 src=4 gen=150003 fired=0 dur=300.026 sendN=300 sendT=0.10742 sendMax=0.00146 frames=14888 maxdt=0.0220 rs= conn=connected 127.0.0.1:3290
+[hotwashlt] win w=12 path=p2a rate=500 phase=off hcs=3 dur=120.017 frames=5941 maxdt=0.0230 hT=0.00000 hN=0 iT=0.00195 iN=3 fT=0.00000 fN=0 cpu0=1002.84,391.37 cpu1=1011.56,393.50 units=0 t=5294.1
+[hotwashlt] recv path=p2a rate=500 w=12 n=449991 batches_ingest=900 batches_udp=0 min=0.591 p50=1.139 p95=1.590 max=1.955 ooo_src=0 ooo_glob=296783 late10=0 bad=0 src=4:150003;5:149994;6:149994
+[hotwashlt] win w=13 path=p3 rate=5 phase=on hcs=3 dur=300.010 frames=14855 maxdt=0.0220 hT=0.00000 hN=0 iT=0.00000 iN=0 fT=0.00000 fN=0 cpu0=1012.64,393.76 cpu1=1034.56,399.03 units=0 t=5609.1
+[hotwashlt] sent w=13 path=p3 rate=5 src=6 gen=1499 fired=0 dur=300.004 sendN=300 sendT=0.01758 sendMax=0.00098 frames=14877 maxdt=0.0240 rs=300,12560,135,300,131852,0 conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=13 path=p3 rate=5 src=5 gen=1499 fired=0 dur=300.013 sendN=300 sendT=0.01025 sendMax=0.00146 frames=14838 maxdt=0.0220 rs=300,13271,161,300,131852,0 conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=13 path=p3 rate=5 src=4 gen=1499 fired=0 dur=300.012 sendN=300 sendT=0.01465 sendMax=0.00098 frames=14874 maxdt=0.0220 rs=300,14133,151,300,131852,0 conn=connected 127.0.0.1:3290
+[hotwashlt] win w=13 path=p3 rate=5 phase=off hcs=3 dur=120.002 frames=5938 maxdt=0.0210 hT=0.00000 hN=0 iT=0.00000 iN=0 fT=0.00000 fN=0 cpu0=1034.56,399.03 cpu1=1043.25,401.15 units=0 t=5729.1
+[hotwashlt] recv path=p3 rate=5 w=13 n=4497 batches_ingest=0 batches_udp=900 min=-0.015 p50=0.392 p95=0.798 max=0.809 ooo_src=0 ooo_glob=2485 late10=0 bad=0 src=4:1499;5:1499;6:1499
+[hotwashlt] win w=14 path=p3 rate=50 phase=on hcs=3 dur=300.018 frames=14852 maxdt=0.0210 hT=0.00000 hN=0 iT=0.00000 iN=0 fT=0.00000 fN=0 cpu0=1044.33,401.41 cpu1=1066.37,406.67 units=0 t=6044.1
+[hotwashlt] sent w=14 path=p3 rate=50 src=6 gen=15000 fired=0 dur=300.026 sendN=300 sendT=0.04492 sendMax=0.00146 frames=14872 maxdt=0.0220 rs=300,23301,169,300,1331690,0 conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=14 path=p3 rate=50 src=5 gen=14999 fired=0 dur=300.012 sendN=300 sendT=0.03369 sendMax=0.00146 frames=14842 maxdt=0.0240 rs=300,20169,335,300,1331601,0 conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=14 path=p3 rate=50 src=4 gen=14999 fired=0 dur=300.011 sendN=300 sendT=0.04297 sendMax=0.00146 frames=14883 maxdt=0.0220 rs=300,20324,143,300,1331601,0 conn=connected 127.0.0.1:3290
+[hotwashlt] win w=14 path=p3 rate=50 phase=off hcs=3 dur=120.009 frames=5943 maxdt=0.0210 hT=0.00000 hN=0 iT=0.00000 iN=0 fT=0.00000 fN=0 cpu0=1066.37,406.67 cpu1=1075.08,408.79 units=0 t=6164.1
+[hotwashlt] recv path=p3 rate=50 w=14 n=44998 batches_ingest=0 batches_udp=900 min=-0.013 p50=0.488 p95=0.939 max=1.000 ooo_src=0 ooo_glob=29516 late10=0 bad=0 src=4:14999;5:14999;6:15000
+[hotwashlt] win w=15 path=p3 rate=500 phase=on hcs=3 dur=300.005 frames=14849 maxdt=0.0220 hT=0.00000 hN=0 iT=0.00000 iN=0 fT=0.00000 fN=0 cpu0=1076.19,409.06 cpu1=1098.29,414.34 units=0 t=6479.2
+[hotwashlt] sent w=15 path=p3 rate=500 src=6 gen=149989 fired=0 dur=300.000 sendN=300 sendT=0.29590 sendMax=0.00195 frames=14869 maxdt=0.0220 rs=300,59628,278,900,13463795,0 conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=15 path=p3 rate=500 src=4 gen=149982 fired=0 dur=299.987 sendN=300 sendT=0.29346 sendMax=0.00195 frames=14881 maxdt=0.0220 rs=300,58143,312,900,13463162,0 conn=connected 127.0.0.1:3290
+[hotwashlt] sent w=15 path=p3 rate=500 src=5 gen=149987 fired=0 dur=299.997 sendN=300 sendT=0.30029 sendMax=0.00195 frames=14842 maxdt=0.0220 rs=300,58572,364,900,13463613,0 conn=connected 127.0.0.1:3290
+[hotwashlt] win w=15 path=p3 rate=500 phase=off hcs=3 dur=120.018 frames=5939 maxdt=0.0210 hT=0.00000 hN=0 iT=0.00000 iN=0 fT=0.00000 fN=0 cpu0=1098.29,414.34 cpu1=1107.01,416.47 units=0 t=6599.2
+[hotwashlt] recv path=p3 rate=500 w=15 n=449958 batches_ingest=0 batches_udp=2700 min=-0.012 p50=0.488 p95=0.937 max=1.000 ooo_src=0 ooo_glob=295336 late10=0 bad=0 src=4:149982;5:149987;6:149989
+[hotwashlt] recv path=none rate=0 w=0 n=0 batches_ingest=0 batches_udp=0 min=NaN p50=NaN p95=NaN max=NaN ooo_src=0 ooo_glob=0 late10=0 bad=0 src=
+[hotwashlt] all done

@@ -1,0 +1,4 @@
+[profile.ci]
+retries = 1
+failure-output = "immediate-final"
+final-status-level = "flaky"

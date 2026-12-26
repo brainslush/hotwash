@@ -2,7 +2,7 @@
 
 Arma 3 after-action recording and replay: a CBA server addon with an arma-rs extension that records missions as Parquet runs, a web viewer with plugins, and a baker that turns terrains into map packs. One Rust workspace (monorepo). Design: `docs/superpowers/specs/2026-12-26-hotwash-design.md`.
 
-Status: setting up. The recorder code moves in through an issue; the viewer and baker crates follow.
+Status: the recorder is in (`crates/format`, `crates/writer`, `crates/extension`, `addons/`, `tools/`); the viewer and baker crates follow.
 
 ## Vocabulary
 - **Run**: one recorded mission, a folder of Parquet tables in format v1 (`docs/format.md` once moved in).
@@ -31,7 +31,7 @@ Status: setting up. The recorder code moves in through an issue; the viewer and 
 
 The SQF addon lives in `addons/` (HEMTT).
 
-## Dependency rules (enforced by `mise run check:arch` once it exists)
+## Dependency rules (enforced by `mise run check:arch`)
 - Recorder crates (`format`, `writer`, `extension`) never depend on viewer crates.
 - `view_core` has no I/O and no UI framework.
 - Plugins depend only on `plugin_api` and `format`.
@@ -67,11 +67,11 @@ Parse Parquet rows, uploads, map pack files, URLs and config this way.
 - **Review:** a reviewer checks new tests against these rules. `cargo-mutants` may be run by hand on one crate to find code no test catches; it is not part of the gate.
 
 ## The gate and workflow
-- **Definition of done: `mise run check` exits 0.** Today it runs `check:typos`, `check:gitleaks` and `check:private`. With the first crate it also gets `check:fmt`, `check:clippy` (pedantic, `-D warnings`), `check:clippy-wasm`, `check:test` (nextest), `check:deny`, `check:machete` and `check:arch` (xtask).
+- **Definition of done: `mise run check` exits 0.** It runs `check:fmt`, `check:clippy` (pedantic, `-D warnings`), `check:test` (nextest), `check:deny`, `check:machete`, `check:arch` (xtask), `check:typos`, `check:gitleaks` and `check:private`. `check:clippy-wasm` comes with the `web` crate.
 - Run cargo only through `mise run ...` or `mise exec -- ...`. The toolchain is pinned in `mise.toml` and `rust-toolchain.toml`.
-- Git hooks run through `hk` (typos, gitleaks, private names before commit). Do not bypass them.
+- Git hooks run through `hk` (fmt, clippy, typos, gitleaks, private names before commit). Do not bypass them.
 - Commits: short imperative subject, then a blank line and the trailer `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` when an agent wrote the change. Never push unless asked.
-- Lints (workspace-wide, once crates exist): `clippy::pedantic` warn, `unsafe_code` forbid, `unwrap_used` and `expect_used` denied outside tests.
+- Lints (workspace-wide): `clippy::pedantic` warn, `unsafe_code` forbid, `unwrap_used` and `expect_used` denied outside tests.
 - Builds: Windows DLL (extension, cargo-xwin), Windows exe (baker), Linux server, wasm (web). Each check task runs only where it applies.
 - Releases by prefixed tags: `recorder-vX.Y.Z` (PBO plus DLL), `viewer-vX.Y.Z` (container image), `bake-vX.Y.Z` (exe).
 - Performance budgets of the viewer are browser tests (Altis-sized data); a change that breaks a budget is not done.

@@ -1,0 +1,6 @@
+// Throwaway: the return-path load test (design 6.4). tools/loadtest/run.sh adds lt_config.sqf.
+onLoadName = "loadtest";
+author = "hotwash";
+class Header { gameType = Coop; minPlayers = 1; maxPlayers = 8; };
+disabledAI = 1;
+joinUnassigned = 0;

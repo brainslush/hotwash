@@ -1,0 +1,282 @@
+[cpi] init on server mode=vanilla ace=false clientOwner=2
+[cpe] MarkerCreated other server case=start t=1.33 n=1 marker=respawn_west channel=-1 owner=null local=true text= type=
+[cpx] begin hcjoin t=1.33
+[cpx] expect hcjoin PlayerConnected hc
+[cpe] PlayerConnected serverself server case=hcjoin t=1.41 n=1 uid= name=__SERVER__ jip=false owner=2
+[cpe] PlayerConnected hc server case=hcjoin t=20.35 n=1 uid=HC947908 name=headlessclient jip=true owner=4
+[cpi] init on hc mode=vanilla ace=false clientOwner=4
+[cpi] headless client owner 4
+[cpx] end hcjoin t=26.26
+[cpx] begin markers t=26.26
+[cpx] expect markers MarkerCreated server
+[cpx] expect markers MarkerCreated serverlocal
+[cpx] expect markers MarkerCreated hc
+[cpx] expect markers MarkerCreated hclocal
+[cpx] expect markers MarkerUpdated server
+[cpx] expect markers MarkerUpdated serverlocal
+[cpx] expect markers MarkerUpdated hc
+[cpx] expect markers MarkerUpdated hclocal
+[cpx] expect markers MarkerDeleted server
+[cpx] expect markers MarkerDeleted serverlocal
+[cpx] expect markers MarkerDeleted hc
+[cpx] expect markers MarkerDeleted hclocal
+[cpe] MarkerCreated server server case=markers t=27.26 n=1 marker=cp_m_server_g channel=-1 owner=null local=true text= type=
+[cpe] MarkerUpdated server server case=markers t=27.26 n=1 marker=cp_m_server_g local=true pos=[4000,4100,0] text=
+[cpe] MarkerCreated server hc case=markers t=27.81 n=1 marker=cp_m_server_g channel=-1 owner=null local=false text= type=
+[cpe] MarkerUpdated server hc case=markers t=27.81 n=1 marker=cp_m_server_g local=false pos=[4000,4100,0] text=
+[cpe] MarkerUpdated server server case=markers t=28.27 n=2 marker=cp_m_server_g local=true pos=[4020,4100,0] text=
+[cpe] MarkerUpdated server server case=markers t=28.27 n=3 marker=cp_m_server_g local=true pos=[4020,4100,0] text=moved
+[cpe] MarkerUpdated server hc case=markers t=28.83 n=2 marker=cp_m_server_g local=false pos=[4020,4100,0] text=
+[cpe] MarkerUpdated server hc case=markers t=28.83 n=3 marker=cp_m_server_g local=false pos=[4020,4100,0] text=moved
+[cpe] MarkerDeleted server server case=markers t=29.28 n=1 marker=cp_m_server_g local=true
+[cpe] MarkerDeleted server hc case=markers t=29.82 n=1 marker=cp_m_server_g local=false
+[cpe] MarkerCreated serverlocal server case=markers t=30.28 n=1 marker=cp_m_serverlocal_l channel=-1 owner=null local=true text= type=
+[cpe] MarkerUpdated serverlocal server case=markers t=30.29 n=1 marker=cp_m_serverlocal_l local=true pos=[4000,4100,0] text=
+[cpe] MarkerUpdated serverlocal server case=markers t=31.30 n=2 marker=cp_m_serverlocal_l local=true pos=[4020,4100,0] text=
+[cpe] MarkerDeleted serverlocal server case=markers t=32.31 n=1 marker=cp_m_serverlocal_l local=true
+[cpe] MarkerCreated hc server case=markers t=32.43 n=1 marker=cp_m_hc_g channel=-1 owner=null local=false text= type=
+[cpe] MarkerUpdated hc server case=markers t=32.43 n=1 marker=cp_m_hc_g local=false pos=[4000,4200,0] text=
+[cpe] MarkerCreated hc hc case=markers t=32.88 n=1 marker=cp_m_hc_g channel=-1 owner=null local=true text= type=
+[cpe] MarkerUpdated hc hc case=markers t=32.88 n=1 marker=cp_m_hc_g local=true pos=[4000,4200,0] text=
+[cpe] MarkerUpdated hc server case=markers t=33.41 n=2 marker=cp_m_hc_g local=false pos=[4020,4200,0] text=
+[cpe] MarkerUpdated hc server case=markers t=33.41 n=3 marker=cp_m_hc_g local=false pos=[4020,4200,0] text=moved
+[cpe] MarkerUpdated hc hc case=markers t=33.88 n=2 marker=cp_m_hc_g local=true pos=[4020,4200,0] text=
+[cpe] MarkerUpdated hc hc case=markers t=33.88 n=3 marker=cp_m_hc_g local=true pos=[4020,4200,0] text=moved
+[cpe] MarkerDeleted hc server case=markers t=34.42 n=1 marker=cp_m_hc_g local=false
+[cpe] MarkerDeleted hc hc case=markers t=34.88 n=1 marker=cp_m_hc_g local=true
+[cpe] MarkerCreated hclocal hc case=markers t=35.90 n=1 marker=cp_m_hclocal_l channel=-1 owner=null local=true text= type=
+[cpe] MarkerUpdated hclocal hc case=markers t=35.90 n=1 marker=cp_m_hclocal_l local=true pos=[4000,4200,0] text=
+[cpe] MarkerUpdated hclocal hc case=markers t=36.92 n=2 marker=cp_m_hclocal_l local=true pos=[4020,4200,0] text=
+[cpe] MarkerDeleted hclocal hc case=markers t=37.93 n=1 marker=cp_m_hclocal_l local=true
+[cpx] end markers t=42.31
+[cpx] begin join_server t=44.51
+[cpx] expect join_server UnitJoined server
+[cpx] expect join_server UnitLeft server
+[cpe] UnitLeft server server case=join_server t=45.52 n=1 group=gS2 unit=gS2_1
+[cpe] LeaderChanged server server case=join_server t=45.52 n=1 group=gS2 leader=gS2_2
+[cpe] UnitJoined server server case=join_server t=45.52 n=1 group=gS unit=gS2_1
+[cpe] UnitLeft server hc case=join_server t=46.07 n=1 group=gS2 unit=gS2_1
+[cpe] LeaderChanged server hc case=join_server t=46.07 n=1 group=gS2 leader=gS2_2
+[cpe] UnitJoined server hc case=join_server t=46.07 n=1 group=gS unit=gS2_1
+[cpx] end join_server t=49.54
+[cpx] begin select_server t=49.54
+[cpx] expect select_server LeaderChanged server
+[cpe] LeaderChanged server server case=select_server t=50.54 n=1 group=gS leader=gS_2
+[cpe] LeaderChanged server hc case=select_server t=51.08 n=1 group=gS leader=gS_2
+[cpx] end select_server t=54.54
+[cpx] begin leaderdeath_server t=54.54
+[cpx] expect leaderdeath_server LeaderChanged server
+[cpx] expect leaderdeath_server UnitLeft server
+[cpx] expect leaderdeath_server Killed server
+[cpx] expect leaderdeath_server MPKilled server
+[cpx] expect leaderdeath_server EntityKilled server
+[cpe] MPKilled server server case=leaderdeath_server t=55.55 n=1 unit=gS_2 killer=gS_2 instigator=null
+[cpe] EntityKilled server server case=leaderdeath_server t=55.55 n=1 unit=gS_2 killer=gS_2 instigator=null aceLastInstigator=null aceLastDamageSource=null aceCause=nil
+[cpe] Killed server server case=leaderdeath_server t=55.57 n=1 unit=gS_2 killer=gS_2 instigator=null
+[cpe] MPKilled server hc case=leaderdeath_server t=56.09 n=1 unit=gS_2 killer=gS_2 instigator=null
+[cpe] EntityKilled server hc case=leaderdeath_server t=56.09 n=1 unit=gS_2 killer=gS_2 instigator=null aceLastInstigator=null aceLastDamageSource=null aceCause=nil
+[cpe] UnitLeft server server case=leaderdeath_server t=85.88 n=1 group=gS unit=gS_2
+[cpe] LeaderChanged server server case=leaderdeath_server t=85.88 n=1 group=gS leader=gS_1
+[cpe] UnitLeft server hc case=leaderdeath_server t=86.42 n=1 group=gS unit=gS_2
+[cpe] LeaderChanged server hc case=leaderdeath_server t=86.42 n=1 group=gS leader=gS_1
+[cpi] leaderdeath_server new leader after 31 s: gS_1
+[cpx] end leaderdeath_server t=89.24
+[cpi] setGroupOwner gH -> 4 try 1: true, groupOwner now 4, men local on the server [false,false,false]
+[cpi] setGroupOwner gH2 -> 4 try 1: true, groupOwner now 2, men local on the server [false,true]
+[cpi] setGroupOwner gH2 -> 4 try 2: false, groupOwner now 2, men local on the server [false,true]
+[cpi] setGroupOwner gH2 -> 4 try 3: false, groupOwner now 2, men local on the server [false,true]
+[cpi] setGroupOwner gH2 -> 4 try 4: false, groupOwner now 2, men local on the server [false,true]
+[cpi] setGroupOwner gH2 -> 4 try 5: false, groupOwner now 2, men local on the server [false,true]
+[cpi] setGroupOwner gH2 -> 4 try 6: false, groupOwner now 2, men local on the server [false,true]
+[cpi] setGroupOwner gH2 -> 4 try 7: false, groupOwner now 2, men local on the server [false,true]
+[cpi] setGroupOwner gH2 -> 4 try 8: false, groupOwner now 2, men local on the server [false,true]
+[cpi] setGroupOwner gH2 -> 4 try 9: false, groupOwner now 4, men local on the server [false,false]
+[cpi] gH locality on server: [["gH_1",false,false],["gH_2",false,false],["gH_3",false,false],["gH2_1",false,false],["gH2_2",false,false]]
+[cpi] gH locality on hc: [["gH_1",true,true],["gH_2",true,true],["gH_3",true,true],["gH2_1",true,true],["gH2_2",true,true]]
+[cpx] begin join_hc t=105.40
+[cpx] expect join_hc UnitJoined hc
+[cpx] expect join_hc UnitLeft hc
+[cpe] UnitLeft hc server case=join_hc t=106.47 n=1 group=gH2 unit=gH2_1
+[cpe] LeaderChanged hc server case=join_hc t=106.47 n=1 group=gH2 leader=gH2_2
+[cpe] UnitJoined hc server case=join_hc t=106.47 n=1 group=gH unit=gH2_1
+[cpe] UnitLeft hc hc case=join_hc t=106.95 n=1 group=gH2 unit=gH2_1
+[cpe] LeaderChanged hc hc case=join_hc t=106.95 n=1 group=gH2 leader=gH2_2
+[cpe] UnitJoined hc hc case=join_hc t=106.95 n=1 group=gH unit=gH2_1
+[cpi] join_hc gH now ["gH_1","gH_2","gH_3","gH2_1"]
+[cpx] end join_hc t=110.43
+[cpx] begin join_hc_local t=110.43
+[cpx] expect join_hc_local UnitJoined hc
+[cpx] expect join_hc_local UnitLeft hc
+[cpe] UnitLeft hc server case=join_hc_local t=111.54 n=1 group=gH2 unit=gH2_2
+[cpe] UnitJoined hc server case=join_hc_local t=111.54 n=1 group=gH unit=gH2_2
+[cpe] UnitLeft hc hc case=join_hc_local t=112.01 n=1 group=gH2 unit=gH2_2
+[cpe] UnitJoined hc hc case=join_hc_local t=112.01 n=1 group=gH unit=gH2_2
+[cpi] join_hc_local gH now ["gH_1","gH_2","gH_3","gH2_1","gH2_2"]
+[cpx] end join_hc_local t=115.45
+[cpx] begin select_hc t=115.45
+[cpx] expect select_hc LeaderChanged hc
+[cpe] LeaderChanged hc server case=select_hc t=116.58 n=1 group=gH leader=gH_2
+[cpe] LeaderChanged hc hc case=select_hc t=117.04 n=1 group=gH leader=gH_2
+[cpx] end select_hc t=120.47
+[cpx] begin leaderdeath_hc t=120.47
+[cpx] expect leaderdeath_hc LeaderChanged hc
+[cpx] expect leaderdeath_hc UnitLeft hc
+[cpx] expect leaderdeath_hc Killed hc
+[cpx] expect leaderdeath_hc MPKilled hc
+[cpx] expect leaderdeath_hc EntityKilled hc
+[cpe] MPKilled hc server case=leaderdeath_hc t=121.53 n=1 unit=gH_2 killer=gH_2 instigator=null
+[cpe] EntityKilled hc server case=leaderdeath_hc t=121.53 n=1 unit=gH_2 killer=gH_2 instigator=null aceLastInstigator=null aceLastDamageSource=null aceCause=nil
+[cpe] MPKilled hc hc case=leaderdeath_hc t=122.00 n=1 unit=gH_2 killer=gH_2 instigator=null
+[cpe] EntityKilled hc hc case=leaderdeath_hc t=122.00 n=1 unit=gH_2 killer=gH_2 instigator=null aceLastInstigator=null aceLastDamageSource=null aceCause=nil
+[cpe] Killed hc hc case=leaderdeath_hc t=122.00 n=1 unit=gH_2 killer=gH_2 instigator=null
+[cpe] LeaderChanged hc server case=leaderdeath_hc t=123.03 n=1 group=gH leader=gH_1
+[cpi] leaderdeath_hc new leader after 2 s: gH_1
+[cpe] UnitLeft hc hc case=leaderdeath_hc t=123.50 n=1 group=gH unit=gH_2
+[cpe] LeaderChanged hc hc case=leaderdeath_hc t=123.50 n=1 group=gH leader=gH_1
+[cpe] UnitLeft hc server case=leaderdeath_hc t=123.05 n=1 group=gH unit=gH_2
+[cpx] end leaderdeath_hc t=126.04
+[cpi] gC seen on the server after 1 s: gC units [["gC_1",false],["gC_2",false]]
+[cpx] begin hcmade_join t=128.55
+[cpx] expect hcmade_join UnitJoined hcmade
+[cpx] expect hcmade_join UnitLeft hc
+[cpe] UnitLeft hc server case=hcmade_join t=129.64 n=1 group=gH unit=gH2_2
+[cpe] UnitJoined hcmade server case=hcmade_join t=129.64 n=1 group=gC unit=gH2_2
+[cpe] UnitLeft hc hc case=hcmade_join t=130.11 n=1 group=gH unit=gH2_2
+[cpe] UnitJoined hcmade hc case=hcmade_join t=130.11 n=1 group=gC unit=gH2_2
+[cpx] end hcmade_join t=133.58
+[cpx] begin leaderdeath_hcmade t=133.58
+[cpx] expect leaderdeath_hcmade LeaderChanged hcmade
+[cpx] expect leaderdeath_hcmade EntityKilled hc
+[cpx] expect leaderdeath_hcmade MPKilled hc
+[cpe] MPKilled hc server case=leaderdeath_hcmade t=134.68 n=1 unit=gC_1 killer=gC_1 instigator=null
+[cpe] EntityKilled hc server case=leaderdeath_hcmade t=134.68 n=1 unit=gC_1 killer=gC_1 instigator=null aceLastInstigator=null aceLastDamageSource=null aceCause=nil
+[cpe] MPKilled hc hc case=leaderdeath_hcmade t=135.15 n=1 unit=gC_1 killer=gC_1 instigator=null
+[cpe] EntityKilled hc hc case=leaderdeath_hcmade t=135.15 n=1 unit=gC_1 killer=gC_1 instigator=null aceLastInstigator=null aceLastDamageSource=null aceCause=nil
+[cpe] Killed hc hc case=leaderdeath_hcmade t=135.15 n=1 unit=gC_1 killer=gC_1 instigator=null
+[cpe] LeaderChanged hcmade server case=leaderdeath_hcmade t=145.52 n=1 group=gC leader=gC_2
+[cpe] UnitLeft hcmade hc case=leaderdeath_hcmade t=145.99 n=1 group=gC unit=gC_1
+[cpe] LeaderChanged hcmade hc case=leaderdeath_hcmade t=145.99 n=1 group=gC leader=gC_2
+[cpe] UnitLeft hcmade server case=leaderdeath_hcmade t=145.54 n=1 group=gC unit=gC_1
+[cpx] end leaderdeath_hcmade t=148.62
+[cpi] setGroupOwner gA -> 4 try 1: false, groupOwner now 2, men local on the server [true]
+[cpi] setGroupOwner gA -> 4 try 2: true, groupOwner now 2, men local on the server [false]
+[cpi] setGroupOwner gA -> 4 try 3: false, groupOwner now 2, men local on the server [false]
+[cpi] setGroupOwner gA -> 4 try 4: false, groupOwner now 2, men local on the server [false]
+[cpi] setGroupOwner gA -> 4 try 5: false, groupOwner now 2, men local on the server [false]
+[cpi] setGroupOwner gA -> 4 try 6: false, groupOwner now 2, men local on the server [false]
+[cpi] setGroupOwner gA -> 4 try 7: false, groupOwner now 2, men local on the server [false]
+[cpi] setGroupOwner gA -> 4 try 8: false, groupOwner now 2, men local on the server [false]
+[cpi] setGroupOwner gA -> 4 try 9: false, groupOwner now 2, men local on the server [false]
+[cpi] setGroupOwner gA -> 4 try 10: false, groupOwner now 4, men local on the server [false]
+[cpx] begin fire_hc_to_server t=160.77
+[cpx] expect fire_hc_to_server FiredMan hc
+[cpx] expect fire_hc_to_server Fired hc
+[cpx] expect fire_hc_to_server ProjHitPart hc
+[cpx] expect fire_hc_to_server ProjDeleted hc
+[cpx] expect fire_hc_to_server Hit server
+[cpx] expect fire_hc_to_server MPHit server
+[cpx] expect fire_hc_to_server Killed server
+[cpx] expect fire_hc_to_server MPKilled server
+[cpx] expect fire_hc_to_server EntityKilled server
+[cpe] FiredMan hc server case=fire_hc_to_server t=161.37 n=1 unit=gA_1 weapon=arifle_MX_ACO_pointer_F ammo=B_65x39_Caseless projNull=false
+[cpe] Fired hc server case=fire_hc_to_server t=161.37 n=1 unit=gA_1 ammo=B_65x39_Caseless
+[cpe] FiredMan hc hc case=fire_hc_to_server t=161.83 n=1 unit=gA_1 weapon=arifle_MX_ACO_pointer_F ammo=B_65x39_Caseless projNull=false
+[cpe] Fired hc hc case=fire_hc_to_server t=161.83 n=1 unit=gA_1 ammo=B_65x39_Caseless
+[cpe] ProjHitPart hc server case=fire_hc_to_server t=161.46 n=1 hit=null pos=[5001,5069,5]
+[cpe] ProjHitPart hc hc case=fire_hc_to_server t=161.91 n=1 hit=null pos=[5001,5069,5]
+[cpe] ProjDeleted hc server case=fire_hc_to_server t=161.48 n=1 pos=[5001,5069,5]
+[cpe] FiredMan hc server case=fire_hc_to_server t=161.78 n=2 unit=gA_1 weapon=arifle_MX_ACO_pointer_F ammo=B_65x39_Caseless projNull=false
+[cpe] Fired hc server case=fire_hc_to_server t=161.78 n=2 unit=gA_1 ammo=B_65x39_Caseless
+[cpe] FiredMan hc hc case=fire_hc_to_server t=162.23 n=2 unit=gA_1 weapon=arifle_MX_ACO_pointer_F ammo=B_65x39_Caseless projNull=false
+[cpe] Fired hc hc case=fire_hc_to_server t=162.23 n=2 unit=gA_1 ammo=B_65x39_Caseless
+[cpe] MPHit server server case=fire_hc_to_server t=161.82 n=1 unit=gT_1 causedBy=gA_1 instigator=gA_1 dmg=0.33
+[cpe] Hit server server case=fire_hc_to_server t=161.82 n=1 unit=gT_1 source=gA_1 instigator=gA_1 dmg=0.33
+[cpe] ProjHitPart hc server case=fire_hc_to_server t=161.82 n=2 hit=gT_1 pos=[5003,5040,6]
+[cpe] ProjHitPart hc hc case=fire_hc_to_server t=162.27 n=2 hit=gT_1 pos=[5003,5040,6]
+[cpe] ProjDeleted hc server case=fire_hc_to_server t=161.84 n=2 pos=[5003,5040,6]
+[cpe] ProjDeleted hc hc case=fire_hc_to_server t=162.29 n=1 pos=[5003,5040,6]
+[cpe] MPHit server hc case=fire_hc_to_server t=162.37 n=1 unit=gT_1 causedBy=gA_1 instigator=gA_1 dmg=0.33
+[cpe] FiredMan hc server case=fire_hc_to_server t=161.98 n=3 unit=gA_1 weapon=arifle_MX_ACO_pointer_F ammo=B_65x39_Caseless projNull=false
+[cpe] Fired hc server case=fire_hc_to_server t=161.98 n=3 unit=gA_1 ammo=B_65x39_Caseless
+[cpe] FiredMan hc hc case=fire_hc_to_server t=162.43 n=3 unit=gA_1 weapon=arifle_MX_ACO_pointer_F ammo=B_65x39_Caseless projNull=false
+[cpe] Fired hc hc case=fire_hc_to_server t=162.43 n=3 unit=gA_1 ammo=B_65x39_Caseless
+[cpe] MPHit server server case=fire_hc_to_server t=162.02 n=2 unit=gT_1 causedBy=gA_1 instigator=gA_1 dmg=0.32
+[cpe] Hit server server case=fire_hc_to_server t=162.02 n=2 unit=gT_1 source=gA_1 instigator=gA_1 dmg=0.32
+[cpe] ProjHitPart hc server case=fire_hc_to_server t=162.02 n=3 hit=gT_1 pos=[5003,5040,6]
+[cpe] ProjHitPart hc hc case=fire_hc_to_server t=162.47 n=3 hit=gT_1 pos=[5003,5040,6]
+[cpe] MPHit server hc case=fire_hc_to_server t=162.57 n=2 unit=gT_1 causedBy=gA_1 instigator=gA_1 dmg=0.32
+[cpe] MPHit server server case=fire_hc_to_server t=162.43 n=3 unit=gT_1 causedBy=gA_1 instigator=gA_1 dmg=0.33
+[cpe] Hit server server case=fire_hc_to_server t=162.43 n=3 unit=gT_1 source=gA_1 instigator=gA_1 dmg=0.33
+[cpe] MPHit server hc case=fire_hc_to_server t=162.96 n=3 unit=gT_1 causedBy=gA_1 instigator=gA_1 dmg=0.33
+[cpe] MPKilled server server case=fire_hc_to_server t=162.63 n=1 unit=gT_1 killer=gA_1 instigator=gA_1
+[cpe] EntityKilled server server case=fire_hc_to_server t=162.63 n=1 unit=gT_1 killer=gA_1 instigator=gA_1 aceLastInstigator=null aceLastDamageSource=null aceCause=nil
+[cpe] Killed server server case=fire_hc_to_server t=162.63 n=1 unit=gT_1 killer=gA_1 instigator=gA_1
+[cpe] MPKilled server hc case=fire_hc_to_server t=163.18 n=1 unit=gT_1 killer=gA_1 instigator=gA_1
+[cpe] EntityKilled server hc case=fire_hc_to_server t=163.18 n=1 unit=gT_1 killer=gA_1 instigator=gA_1 aceLastInstigator=null aceLastDamageSource=null aceCause=nil
+[cpe] ProjDeleted hc hc case=fire_hc_to_server t=163.24 n=2 pos=[4997,5369,5]
+[cpx] end fire_hc_to_server t=166.83
+[cpe] ProjDeleted hc hc case=setup_after_fire_hc_to_server t=167.84 n=1 pos=[4976,6602,83]
+[cpi] setGroupOwner gU -> 4 try 1: false, groupOwner now 2, men local on the server [true]
+[cpe] ProjDeleted hc server case=setup_after_fire_hc_to_server t=168.00 n=1 pos=[5007,6134,110]
+[cpi] setGroupOwner gU -> 4 try 2: true, groupOwner now 2, men local on the server [false]
+[cpi] setGroupOwner gU -> 4 try 3: false, groupOwner now 2, men local on the server [false]
+[cpi] setGroupOwner gU -> 4 try 4: false, groupOwner now 2, men local on the server [false]
+[cpi] setGroupOwner gU -> 4 try 5: false, groupOwner now 2, men local on the server [false]
+[cpi] setGroupOwner gU -> 4 try 6: false, groupOwner now 2, men local on the server [false]
+[cpi] setGroupOwner gU -> 4 try 7: false, groupOwner now 4, men local on the server [false]
+[cpx] begin fire_server_to_hc t=175.91
+[cpx] expect fire_server_to_hc FiredMan server
+[cpx] expect fire_server_to_hc Fired server
+[cpx] expect fire_server_to_hc ProjHitPart server
+[cpx] expect fire_server_to_hc ProjDeleted server
+[cpx] expect fire_server_to_hc Hit hc
+[cpx] expect fire_server_to_hc MPHit hc
+[cpx] expect fire_server_to_hc Killed hc
+[cpx] expect fire_server_to_hc MPKilled hc
+[cpx] expect fire_server_to_hc EntityKilled hc
+[cpe] FiredMan server server case=fire_server_to_hc t=176.54 n=1 unit=gB_1 weapon=arifle_MX_ACO_pointer_F ammo=B_65x39_Caseless projNull=false
+[cpe] Fired server server case=fire_server_to_hc t=176.54 n=1 unit=gB_1 ammo=B_65x39_Caseless
+[cpe] FiredMan server hc case=fire_server_to_hc t=177.09 n=1 unit=gB_1 weapon=arifle_MX_ACO_pointer_F ammo=B_65x39_Caseless projNull=false
+[cpe] Fired server hc case=fire_server_to_hc t=177.09 n=1 unit=gB_1 ammo=B_65x39_Caseless
+[cpe] ProjHitPart server server case=fire_server_to_hc t=176.78 n=1 hit=null pos=[5000,5483,5]
+[cpe] ProjDeleted server server case=fire_server_to_hc t=176.80 n=1 pos=[5000,5483,5]
+[cpe] ProjHitPart server hc case=fire_server_to_hc t=177.33 n=1 hit=null pos=[5000,5483,5]
+[cpe] ProjDeleted server hc case=fire_server_to_hc t=177.35 n=1 pos=[5000,5483,5]
+[cpe] FiredMan server server case=fire_server_to_hc t=176.92 n=2 unit=gB_1 weapon=arifle_MX_ACO_pointer_F ammo=B_65x39_Caseless projNull=false
+[cpe] Fired server server case=fire_server_to_hc t=176.92 n=2 unit=gB_1 ammo=B_65x39_Caseless
+[cpe] ProjHitPart server server case=fire_server_to_hc t=176.96 n=2 hit=gU_1 pos=[5003,5340,6]
+[cpe] ProjDeleted server server case=fire_server_to_hc t=176.98 n=2 pos=[5003,5340,6]
+[cpe] FiredMan server hc case=fire_server_to_hc t=177.45 n=2 unit=gB_1 weapon=arifle_MX_ACO_pointer_F ammo=B_65x39_Caseless projNull=false
+[cpe] Fired server hc case=fire_server_to_hc t=177.45 n=2 unit=gB_1 ammo=B_65x39_Caseless
+[cpe] MPHit hc server case=fire_server_to_hc t=177.04 n=1 unit=gU_1 causedBy=gB_1 instigator=gB_1 dmg=0.33
+[cpe] MPHit hc hc case=fire_server_to_hc t=177.50 n=1 unit=gU_1 causedBy=gB_1 instigator=gB_1 dmg=0.33
+[cpe] Hit hc hc case=fire_server_to_hc t=177.50 n=1 unit=gU_1 source=gB_1 instigator=gB_1 dmg=0.33
+[cpe] ProjHitPart server hc case=fire_server_to_hc t=177.50 n=2 hit=gU_1 pos=[5003,5340,6]
+[cpe] ProjDeleted server hc case=fire_server_to_hc t=177.52 n=2 pos=[5003,5340,6]
+[cpe] FiredMan server server case=fire_server_to_hc t=177.32 n=3 unit=gB_1 weapon=arifle_MX_ACO_pointer_F ammo=B_65x39_Caseless projNull=false
+[cpe] Fired server server case=fire_server_to_hc t=177.32 n=3 unit=gB_1 ammo=B_65x39_Caseless
+[cpe] FiredMan server hc case=fire_server_to_hc t=177.88 n=3 unit=gB_1 weapon=arifle_MX_ACO_pointer_F ammo=B_65x39_Caseless projNull=false
+[cpe] Fired server hc case=fire_server_to_hc t=177.88 n=3 unit=gB_1 ammo=B_65x39_Caseless
+[cpe] MPHit hc server case=fire_server_to_hc t=177.87 n=2 unit=gU_1 causedBy=gB_1 instigator=gB_1 dmg=0.54
+[cpe] MPHit hc hc case=fire_server_to_hc t=178.33 n=2 unit=gU_1 causedBy=gB_1 instigator=gB_1 dmg=0.54
+[cpe] Hit hc hc case=fire_server_to_hc t=178.33 n=2 unit=gU_1 source=gB_1 instigator=gB_1 dmg=0.54
+[cpe] ProjHitPart server server case=fire_server_to_hc t=177.95 n=3 hit=null pos=[5004,5728,5]
+[cpe] ProjDeleted server server case=fire_server_to_hc t=177.97 n=3 pos=[5004,5728,5]
+[cpe] ProjHitPart server hc case=fire_server_to_hc t=178.55 n=3 hit=null pos=[5005,5749,5]
+[cpe] ProjDeleted server hc case=fire_server_to_hc t=178.57 n=3 pos=[5005,5749,5]
+[cpe] MPHit hc server case=fire_server_to_hc t=178.84 n=3 unit=gU_1 causedBy=gB_1 instigator=gB_1 dmg=0.46
+[cpe] MPKilled hc server case=fire_server_to_hc t=178.84 n=1 unit=gU_1 killer=gB_1 instigator=gB_1
+[cpe] EntityKilled hc server case=fire_server_to_hc t=178.84 n=1 unit=gU_1 killer=gB_1 instigator=gB_1 aceLastInstigator=null aceLastDamageSource=null aceCause=nil
+[cpe] MPHit hc hc case=fire_server_to_hc t=179.30 n=3 unit=gU_1 causedBy=gB_1 instigator=gB_1 dmg=0.46
+[cpe] MPKilled hc hc case=fire_server_to_hc t=179.30 n=1 unit=gU_1 killer=gB_1 instigator=gB_1
+[cpe] EntityKilled hc hc case=fire_server_to_hc t=179.30 n=1 unit=gU_1 killer=gB_1 instigator=gB_1 aceLastInstigator=null aceLastDamageSource=null aceCause=nil
+[cpe] Hit hc hc case=fire_server_to_hc t=179.30 n=3 unit=gU_1 source=gB_1 instigator=gB_1 dmg=0.46
+[cpe] Killed hc hc case=fire_server_to_hc t=179.30 n=1 unit=gU_1 killer=gB_1 instigator=gB_1
+[cpx] end fire_server_to_hc t=183.01
+[cpx] begin hcleave t=183.01
+[cpx] expect hcleave PlayerDisconnected hc
+[cpx] request hc-stop
+[cpe] UnitLeft server server case=hcleave t=193.50 n=1 group=gT unit=gT_1
+[cpe] PlayerDisconnected hc server case=hcleave t=200.73 n=1 uid=HC947908 name=headlessclient jip=true owner=4
+[cpx] end hcleave t=204.56
+[cpx] all done

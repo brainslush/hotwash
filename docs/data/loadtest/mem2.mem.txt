@@ -1,0 +1,9 @@
+scope /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/hotwashlt-run-2704.scope memory.max 6442450944 memory.swap.max 0
+01:16:18 scope cur=2536 peak=2536 hotwashlt=985/996 hotwashlt_hc1=926/926 hotwashlt_hc2=689/689
+01:17:18 scope cur=3086 peak=3087 hotwashlt=1043/1043 hotwashlt_hc1=1056/1056 hotwashlt_hc2=1059/1059
+01:18:18 scope cur=3082 peak=3089 hotwashlt=1040/1043 hotwashlt_hc1=1055/1056 hotwashlt_hc2=1057/1059
+01:19:18 scope cur=3082 peak=3089 hotwashlt=1041/1043 hotwashlt_hc1=1055/1056 hotwashlt_hc2=1057/1059
+01:20:18 scope cur=3083 peak=3089 hotwashlt=1041/1043 hotwashlt_hc1=1055/1056 hotwashlt_hc2=1058/1059
+01:21:18 scope cur=3083 peak=3089 hotwashlt=1041/1043 hotwashlt_hc1=1055/1056 hotwashlt_hc2=1058/1059
+01:21:19 scope cur=3083 peak=3089 hotwashlt=1041/1043 hotwashlt_hc1=1055/1056 hotwashlt_hc2=1058/1059
+oom events: oom_kill 0

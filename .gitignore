@@ -8,3 +8,14 @@ mise.local.toml
 /.hemttout
 /include
 /.local
+*.pbo
+*.dll
+*.so
+.hemttout/
+addons/main/script_build.hpp
+include/
+.hemttprivatekey
+*.biprivatekey
+.env
+.local/
+/dist/
