@@ -63,7 +63,7 @@ Parse Parquet rows, uploads, map pack files, URLs and config this way.
 ## Tests
 - **What to test:** our own decisions only: parsers, rules, format contracts, the playback model. Do not test what a dependency already does (serde, parquet, arrow, axum, Leptos, std). A round trip is tested only for our own formats.
 - **How many:** one test per rule, named after the rule. Before adding a test, search the tests for that rule; add a case to an existing table test or proptest instead of writing a near-copy. Test through the crate's public API, not private helpers. A test that repeats another one at a different layer is deleted.
-- **When to run:** while working, `mise run test:changed` (the changed crates and the crates that depend on them). Until that task exists: `mise exec -- cargo nextest run -p <crate>`. `mise run check` runs once, before handing work back or committing. Subagents run only `test:changed`; the agent that coordinates runs the full gate, once. hk runs the fast checks, not the tests.
+- **When to run:** while working, `mise run test:changed` (the crates changed since `main`, committed or not, and the crates that depend on them; extra arguments go to nextest). `mise run check` runs once, before handing work back or committing. Subagents run only `test:changed`; the agent that coordinates runs the full gate, once. hk runs the fast checks, not the tests.
 - **Review:** a reviewer checks new tests against these rules. `cargo-mutants` may be run by hand on one crate to find code no test catches; it is not part of the gate.
 
 ## The gate and workflow

@@ -77,6 +77,10 @@ run = "cargo machete"
 description = "Check the architecture dependency rules"
 run = "cargo run -q --locked -p xtask -- arch-check"
 
+[tasks."test:changed"]
+description = "Test the crates changed since main and the crates depending on them"
+run = "cargo run -q --locked -p xtask -- test-changed"
+
 [tasks."check:typos"]
 description = "Check spelling"
 run = "typos"
