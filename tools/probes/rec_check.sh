@@ -2,7 +2,7 @@
 # The recorder's check on a dedicated server (recorder milestone 1): the mission tools/probes/rec_check.VR
 # with CBA and the addon, then the run checked with DuckDB.
 # Usage: tools/probes/rec_check.sh [N=60] [MODE=rec] [MIN=10] [TIMEOUT=1800] [PLAYER=0|1] [PRESET=basic|advanced]
-#        [OFF=2] [HC=4] [BENCH=0|1] (load only) [MCMD=restart|missions] [NOEND=0|1] (mchange only)
+#        [OFF=2] [HC=4] [HCMOD=0|1] [BENCH=0|1] (load only) [MCMD=restart|missions] [NOEND=0|1] (mchange only)
 #   rec     N AI fighting, MIN minutes recorded (auto start through the mission's cba_settings.sqf,
 #           hotwash_enabled = true, hotwash_minPlayers = 0), then hotwash_fnc_stop. Checks: merged core.*.parquet
 #           in the run folder, core.s rows, every core.s unit in core.unit, and the scripted lean
@@ -65,7 +65,8 @@
 #           swapped and wounded again, two killed. Checks: who wrote each ace.wound row, its
 #           shooter and ammo (A's as the server's own, B's null), no row at a change of owner.
 #   load    (task 13, check 2 of design 7.3) N AI fight, every HC-th group made on the headless
-#           client (HC=4, a quarter; HC=0 none), 60 s warm-up, then minute windows: OFF (2) off,
+#           client (HC=4, a quarter; HC=1 all; HC=0 none; HCMOD=1: with the mod, so it records
+#           its own men), 60 s warm-up, then minute windows: OFF (2) off,
 #           MIN (26) on, OFF off; the mission starts and stops the run itself (cba_settings.sqf
 #           hotwash_enabled off). Prints the "loadwin" lines, the server's and the headless client's
 #           RSS at the end of each window, the writer's part lines; BENCH=1 adds the mission's
@@ -91,13 +92,14 @@
 set -euo pipefail
 pos=()
 for a in "$@"; do
-  case "$a" in PLAYER=* | PRESET=* | OFF=* | HC=* | BENCH=* | MCMD=* | NOEND=* | PROTO=* | ACE=* | BLOCK=*) export "${a?}" ;; *=*) echo "unknown argument $a" >&2; exit 2 ;; *) pos+=("$a") ;; esac
+  case "$a" in PLAYER=* | PRESET=* | OFF=* | HC=* | BENCH=* | HCMOD=* | MCMD=* | NOEND=* | PROTO=* | ACE=* | BLOCK=*) export "${a?}" ;; *=*) echo "unknown argument $a" >&2; exit 2 ;; *) pos+=("$a") ;; esac
 done
 set -- "${pos[@]}"
 PLAYER=${PLAYER:-0}
 PRESET=${PRESET:-basic}
 OFF=${OFF:-2}
 HC=${HC:-4}
+HCMOD=${HCMOD:-0}
 BENCH=${BENCH:-0}
 MCMD=${MCMD:-restart}
 NOEND=${NOEND:-0}
@@ -115,7 +117,7 @@ MEM_MAX_HC=${MEM_MAX_HC:-3G}
 D=/tmp/hotwashcheck
 OUT=$D/rec_check_${MODE}_$N.out
 [ "$MODE" = mchange ] && OUT=$D/rec_check_mchange_${N}_${MCMD}_noend$NOEND.out
-case "$MODE" in ace | acecost) OUT=$D/rec_check_${MODE}_${N}_$PRESET.out ;; load) OUT=$D/rec_check_load_${N}_hc${HC}.out ;; esac
+case "$MODE" in ace | acecost) OUT=$D/rec_check_${MODE}_${N}_$PRESET.out ;; load) OUT=$D/rec_check_load_${N}_hc${HC}_mod$HCMOD.out ;; esac
 RUNS=$D/runs
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 SRV=${ARMA_SERVER_DIR:-$HOME/arma3server}
@@ -131,6 +133,7 @@ for f in "${need[@]}"; do
 done
 # The mods: with ACE both machines load CBA and ACE, the server the addon besides.
 if [ "$ACE" = 1 ]; then SMODS=("-mod=@CBA;@ace" "-serverMod=$MOD"); HMODS=("-mod=@CBA;@ace"); else SMODS=("-serverMod=@CBA;$MOD"); HMODS=(); fi
+[ "$MODE" = load ] && [ "$HCMOD" = 1 ] && HMODS=("-mod=@CBA;$MOD")
 [ -x "$DUCKDB" ] || "$REPO/tools/dev/fetch_duckdb.sh"
 HCPAT='^\./arma3server_x64 -client -connect=127\.0\.0\.1 .* -name=hotwashcheck_hc[AB]? '
 HCPAT_A=${HCPAT/\[AB\]\?/A}
@@ -502,6 +505,24 @@ if [ "$MODE" = load ]; then
   done
   check "server RSS growth over the on windows under 50 MB" "$([ -n "$r0" ] && [ -n "$r1" ] && [ $((r1 - r0)) -lt 50 ] && echo 1 || echo 0)" \
     "${r0:-?} MB before the start, ${r1:-?} MB at the end of the on windows"
+  # What each machine counted of its own men's shots and hits against the run's rows, between the
+  # marks. They do not fall into one frame, so a few at the edges may differ.
+  grep -a '\[ap\] [0-9.]* hcwin' "$OUT" | tr -d '\r' || true
+  while read -r m fired hit; do
+    want="src is null"; [ "$m" != 2 ] && [ "$HCMOD" = 1 ] && want="src = $m"
+    span="t between (select min(t) from 'core.mark.parquet' where text = 'own_on') and (select min(t) from 'core.mark.parquet' where text = 'own_off')"
+    s=$(q "select count(*) from 'core.shot.parquet' where $want and $span")
+    h=$(q "select count(*) from 'core.hit.parquet' where $want and $span")
+    echo "  machine $m: $s rows of $fired shots, $h rows of $hit hits"
+    # Without the mod the server records the others' men too, as far as it sees them.
+    [ "$HCMOD" = 1 ] || continue
+    check "machine $m: its shots and hits, 0.5 % and 5 rows apart at most" "$(awk -v s="$s" -v f="$fired" -v h="$h" -v i="$hit" \
+      'function d(a, b) { return (a > b ? a - b : b - a) <= 5 + b * 0.005 } BEGIN { print (d(s, f) && d(h, i)) ? 1 : 0 }')" "$s of $fired, $h of $hit"
+  done < <(sed -n 's/.*\[ap\] [0-9.]* own \([0-9]*\) fired \([0-9]*\) hit \([0-9]*\).*/\1 \2 \3/p' "$OUT")
+  if [ "$HCMOD" = 1 ]; then
+    show "select op, t from 'core.client.parquet' order by t"
+    show "select count(*) as rows, median(arrived - t) as median_ms, quantile_cont(arrived - t, 0.99) as p99_ms, max(arrived - t) as max_ms from 'core.shot.parquet' where src is not null"
+  fi
   echo "per minute of the run (core.s samples, shots, hits, kills):"
   show "with m as (select distinct (t // 60000) as minute from 'core.s.parquet')
         select minute,

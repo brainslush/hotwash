@@ -720,6 +720,27 @@ ap_phaseClient = {
 };
 
 // ---- ap_mode "load"
+// The mission's own count of the shots and hits of the fighting men, on the machine that owns
+// them (the server and the headless client): what the run must hold of each ("own" lines).
+ap_own = {
+    ap_ownN = [0, 0];
+    ap_ownF = diag_frameNo;
+    addMissionEventHandler ["EachFrame", {
+        {
+            _x setVariable ["ap_owned", true];
+            _x addEventHandler ["FiredMan", { if (local (_this select 0)) then { ap_ownN set [0, (ap_ownN select 0) + 1] } }];
+            _x addEventHandler ["Hit", { if (local (_this select 0)) then { ap_ownN set [1, (ap_ownN select 1) + 1] } }];
+        } forEach (allUnits select { _x getVariable ["ap_fight", false] && { !(_x getVariable ["ap_owned", false]) } });
+    }];
+};
+ap_ownStart = { ap_ownN = [0, 0] };
+ap_ownStop = { ["own", clientOwner, "fired", ap_ownN select 0, "hit", ap_ownN select 1] remoteExecCall ["ap_log", 2] };
+// The headless client's frames since its last line, at the end of a window.
+ap_hcWin = {
+    ["hcwin", _this select 0, _this select 1, "frames", diag_frameNo - ap_ownF, "men", { local _x } count allUnits,
+        "fps", round (diag_fps * 10) / 10, "fpsmin", round (diag_fpsMin * 10) / 10] remoteExecCall ["ap_log", 2];
+    ap_ownF = diag_frameNo;
+};
 ap_loadWin = {
     params ["_mode", "_i"];
     private _zero = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
@@ -745,6 +766,7 @@ ap_loadWin = {
         "shots", (missionNamespace getVariable ["hotwash_shotN", 0]) - _s0, "fired", ap_firedN - _fired0,
         "alive", count _alive, "local", { local _x } count _alive, "groups", count allGroups,
         "fps", round (diag_fps * 10) / 10] call ap_log;
+    if (ap_hcId > 2) then { [_mode, _i] remoteExecCall ["ap_hcWin", ap_hcId] };
 };
 // Benches: each code run _k times in one unscheduled block, ms per run.
 ap_benchOne = {
@@ -813,6 +835,8 @@ ap_phaseLoad = {
         if (!isNil "ap_hc" && { !isNull ap_hc } && { owner ap_hc > 2 }) then { ap_hcId = owner ap_hc };
         ["hc", "session", 1, "in", "owner", ap_hcId] call ap_log;
     };
+    { publicVariable _x } forEach ["ap_own", "ap_ownStart", "ap_ownStop", "ap_hcWin"];
+    [] remoteExecCall ["ap_own", 0];
     for "_i" from 1 to (ap_n / 12) do { [0] call ap_spawn; [1] call ap_spawn };
     ap_fight = true;
     [] spawn ap_keepUp;
@@ -823,9 +847,19 @@ ap_phaseLoad = {
     (_vg addWaypoint [[2500, 2500, 0], 0]) setWaypointType "CYCLE";
     sleep ap_warm;
     ["load", "warm", "alive", count (call ap_alive), "local", { local _x } count (call ap_alive)] call ap_log;
+    if (ap_hcId > 2) then { ["warm", 0] remoteExecCall ["ap_hcWin", ap_hcId] };
     for "_i" from 1 to ap_off do { ["off", _i] call ap_loadWin };
     private _path = [] call hotwash_fnc_start;
     ["rec", "started", _path] call ap_log;
+    // Both machines count from 15 s after the start to 15 s before the end, between two marks.
+    [] spawn {
+        sleep 15;
+        ["own_on", []] call hotwash_fnc_mark;
+        [] remoteExecCall ["ap_ownStart", 0];
+        sleep (ap_recMin * 60 - 30);
+        ["own_off", []] call hotwash_fnc_mark;
+        [] remoteExecCall ["ap_ownStop", 0];
+    };
     for "_i" from 1 to ap_recMin do { ["on", _i] call ap_loadWin };
     if (ap_bench) then { call ap_benches };
     private _cost = +hotwash_cost;
