@@ -73,6 +73,10 @@ run = "cargo fmt --all --check"
 description = "Lint with clippy, warnings are errors"
 run = "cargo clippy --workspace --all-targets --locked -- -D warnings"
 
+[tasks."check:clippy-wasm"]
+description = "Lint the parts that are built only for the browser"
+run = "cargo clippy -p hotwash_plugin_api --lib --test example_plugin --target wasm32-unknown-unknown --locked -- -D warnings"
+
 [tasks."check:test"]
 description = "Run the tests with nextest"
 run = "cargo nextest run --workspace --locked --no-tests=pass --profile ci"

@@ -2,7 +2,7 @@
 
 Arma 3 after-action recording and replay: a CBA server addon with an arma-rs extension that records missions as Parquet runs, a web viewer with plugins, and a baker that turns terrains into map packs. One Rust workspace (monorepo). Design (local, not in git): `docs/superpowers/specs/2026-12-26-hotwash-design.md`.
 
-Status: the recorder is in (`crates/format`, `crates/writer`, `crates/extension`, `addons/`, `tools/`) and so is the baker (`crates/baker`); the viewer crates follow.
+Status: the recorder is in (`crates/format`, `crates/writer`, `crates/extension`, `addons/`, `tools/`) and so is the baker (`crates/baker`). Of the viewer, the interfaces `view_core` and `plugin_api` are in; the other viewer crates come with their issues.
 
 ## Vocabulary
 - **Run**: one recorded mission, a folder of Parquet tables in format v1 (`docs/format.md` once moved in).
@@ -11,7 +11,8 @@ Status: the recorder is in (`crates/format`, `crates/writer`, `crates/extension`
 - **Map pack**: baked terrain data, shared with other tools. The format is defined in `arma-terrain` (`docs/mappack.md` there).
 - **Companion tool**: a private project that uses hotwash crates and has its own viewer build. Never named here.
 
-## Crate layout (planned)
+## Crate layout
+`store`, `server`, `web`, `plugin_core`, `plugin_ace` and `app` do not exist yet.
 | Crate | Owns |
 |---|---|
 | `format` | run format v1: tables, columns, versions |
@@ -30,13 +31,30 @@ Status: the recorder is in (`crates/format`, `crates/writer`, `crates/extension`
 
 The SQF addon lives in `addons/` (HEMTT).
 
+## Interfaces
+| Interface | State | Issue |
+|---|---|---|
+| Playback: `view_core` | settled | #12 |
+| Viewer plugins: `plugin_api`, `docs/plugins.md` | settled | #12 |
+| Uploads, runs and map packs on disk: `store` | not designed yet | #13 |
+| HTTP API: `server`, `docs/api.md` | not designed yet | #14 |
+| Page, timeline, URL: `web` | not designed yet | #15 |
+| Drawing: `web::render`, further layers, the map | not designed yet | #16 |
+| Core plugin, table inspector: `plugin_core` | not designed yet | #17 |
+| ACE plugin: `plugin_ace` | not designed yet | #18 |
+
+- **Not designed yet:** propose the interface to the owner and wait for approval before writing code. Do not attach to whatever is there because it is there, and do not add an empty crate for later. With the code, set the row to settled.
+- **Settled:** a change needs the owner's approval too, and changes its doc and tests with it.
+- A reviewer checks both.
+
 ## Dependency rules (enforced by `mise run check:arch`)
 - Recorder crates (`format`, `writer`, `extension`) never depend on viewer crates.
 - `view_core` has no I/O and no UI framework.
-- Plugins depend only on `plugin_api` and `format`.
-- Only `web::render` touches deck.gl.
-- Only `baker` depends on the `arma-terrain` readers; `server` reads map packs through its `arma_terrain_pack` crate.
-- Adding a workspace crate requires adding it to the rules table in xtask and to this file.
+- Plugins depend only on `plugin_api` and `format`, on `serde_json` for Json columns, and on `leptos` directly if they have a panel (its `view!` macro needs that), for `wasm32` only.
+- Only `web::render` touches deck.gl. The check looks in every other Rust, JavaScript, TypeScript and HTML file for its package names and for Rust that binds JavaScript.
+- Outside libraries are checked as well: `view_core`, `plugin_api` and the plugins may use only the listed ones, `store`, `server` and `web` not some others.
+- Only `baker` depends on the `arma-terrain` readers; `store` and `server` read map packs through its `arma_terrain_pack` crate.
+- The rules table already has a row for every planned crate. Adding any other workspace crate requires adding it to the rules table in xtask and to this file.
 
 ## Contracts
 `docs/format.md`, `docs/api.md` and `docs/plugins.md` are contracts with tests. A change to a contract changes its doc and its tests in the same PR.
@@ -66,7 +84,7 @@ Parse Parquet rows, uploads, map pack files, URLs and config this way.
 - **Review:** a reviewer checks new tests against these rules. `cargo-mutants` may be run by hand on one crate to find code no test catches; it is not part of the gate.
 
 ## The gate and workflow
-- **Definition of done: `mise run check` exits 0.** It runs `check:fmt`, `check:clippy` (pedantic, `-D warnings`), `check:test` (nextest), `check:deny`, `check:machete`, `check:arch` (xtask), `check:typos`, `check:gitleaks` and `check:private`. `check:clippy-wasm` comes with the `web` crate.
+- **Definition of done: `mise run check` exits 0.** It runs `check:fmt`, `check:clippy` (pedantic, `-D warnings`), `check:test` (nextest), `check:deny`, `check:machete`, `check:arch` (xtask), `check:typos`, `check:gitleaks` and `check:private`, and `check:clippy-wasm` for the code built only for the browser (now `plugin_api`; `web` joins it).
 - Run cargo only through `mise run ...` or `mise exec -- ...`. The toolchain is pinned in `mise.toml` and `rust-toolchain.toml`.
 - Git hooks run through `hk` (fmt, clippy, typos, gitleaks, private names before commit). Do not bypass them.
 - Commits: short imperative subject, then a blank line and the trailer `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` when an agent wrote the change. Never push unless asked.

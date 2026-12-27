@@ -7,6 +7,9 @@ ignore = [
     # `derivative` is unmaintained, informational only, with no successor release.
     # arma-file-formats uses it for derives, so it runs only while compiling.
     { id = "RUSTSEC-2024-0388", reason = "unmaintained, build time only, pulled in by arma-file-formats" },
+    # `paste` is unmaintained, informational only, with no successor release. leptos uses it for
+    # its macros, so it runs only while compiling. Revisit with the next leptos.
+    { id = "RUSTSEC-2024-0436", reason = "unmaintained, build time only, pulled in by leptos" },
 ]
 
 [licenses]

@@ -6,6 +6,7 @@ mod changed;
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::{Command, ExitCode};
 
+use arch::Links;
 use changed::Selection;
 
 fn main() -> ExitCode {
@@ -25,7 +26,8 @@ fn main() -> ExitCode {
 }
 
 fn arch_check() -> Result<ExitCode, String> {
-    let found = arch::violations(&workspace()?.links);
+    let mut found = arch::violations(&workspace()?.links);
+    found.extend(arch::renderer_leaks(&source_files()?));
     for v in &found {
         eprintln!("{v}");
     }
@@ -34,6 +36,42 @@ fn arch_check() -> Result<ExitCode, String> {
     } else {
         ExitCode::FAILURE
     })
+}
+
+/// The tracked and new files that could name a JavaScript package, as (path, text); this tool,
+/// which names them in its rules, left out.
+fn source_files() -> Result<Vec<(String, String)>, String> {
+    let root = git(&["rev-parse", "--show-toplevel"])?;
+    let root = std::path::Path::new(root.trim());
+    let list = git(&[
+        "-C",
+        &root.to_string_lossy(),
+        "ls-files",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+        "--",
+        "*.rs",
+        "*.js",
+        "*.jsx",
+        "*.mjs",
+        "*.cjs",
+        "*.ts",
+        "*.tsx",
+        "*.mts",
+        "*.html",
+        "*package.json",
+    ])?;
+    let mut files = Vec::new();
+    for path in list.lines().filter(|p| !p.starts_with("xtask/")) {
+        match std::fs::read_to_string(root.join(path)) {
+            Ok(text) => files.push((path.to_owned(), text)),
+            // Deleted but not yet committed.
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(format!("{path}: {e}")),
+        }
+    }
+    Ok(files)
 }
 
 /// Runs nextest for the crates changed since the fork point with `main` and their dependents.
@@ -110,9 +148,10 @@ fn cargo() -> String {
 
 /// The workspace crates as `cargo metadata` sees them.
 struct Workspace {
-    /// Each crate's normal and build dependencies on other workspace crates.
-    links: BTreeMap<String, BTreeSet<String>>,
-    /// The same with dev dependencies: what a crate's tests build against.
+    /// Each crate's normal and build dependencies.
+    links: BTreeMap<String, Links>,
+    /// Its dependencies on other workspace crates, dev dependencies included: what its tests
+    /// build against.
     test_links: BTreeMap<String, BTreeSet<String>>,
     /// Each crate's folder, relative to the workspace root.
     dirs: BTreeMap<String, String>,
@@ -152,16 +191,29 @@ fn workspace() -> Result<Workspace, String> {
             .into_iter()
             .flatten()
             .filter_map(|d| Some((d["name"].as_str()?, d["kind"].as_str() == Some("dev"))))
-            .filter(|(d, _)| names.contains(d))
             .collect();
-        let pick = |dev: bool| {
+        let pick = |dev: bool, own: bool| {
             deps.iter()
-                .filter(|(_, is_dev)| dev || !is_dev)
+                .filter(|(d, is_dev)| (dev || !is_dev) && names.contains(d) == own)
                 .map(|(d, _)| (*d).to_owned())
                 .collect()
         };
-        ws.links.insert(name.to_owned(), pick(false));
-        ws.test_links.insert(name.to_owned(), pick(true));
+        let links = Links {
+            own: pick(false, true),
+            outside: pick(false, false),
+            native: p["dependencies"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|d| d["kind"].as_str() != Some("dev"))
+                .filter(|d| d["target"].as_str() != Some("cfg(target_arch = \"wasm32\")"))
+                .filter_map(|d| d["name"].as_str())
+                .filter(|d| !names.contains(d))
+                .map(str::to_owned)
+                .collect(),
+        };
+        ws.links.insert(name.to_owned(), links);
+        ws.test_links.insert(name.to_owned(), pick(true, true));
         let manifest = p["manifest_path"]
             .as_str()
             .ok_or("cargo metadata: a package without a manifest")?;

@@ -1,5 +1,8 @@
 # Plugins
 
+On the recorder's side a plugin adds tables to a run; on the viewer's side one shows them. This
+first part is the recorder's, [the second](#viewer-plugins) the viewer's.
+
 A plugin adds its own tables to a run (design 5.1). There are two ways in, with one set of
 rules: an SQF plugin hands its rows to the core through `hotwash_fnc_record`; a native plugin (an
 extension of its own) writes its tables itself with the `hotwash_writer` crate.
@@ -193,3 +196,153 @@ When a plugin is late (parts written after the core's `finish` began):
 
 A crash of the server leaves both writers' parts; `recover` merges them all and writes the
 `core.end` row `crash`.
+
+## Viewer plugins
+
+A viewer plugin is a Rust crate on `hotwash_plugin_api`, compiled into a viewer build. It says
+which tables it reads, makes scenes of them, and may have a panel in the browser and tables it
+works out on the server. The core tables are shown by a plugin like any other.
+
+**Tables it reads** (`Plugin::reads`). Each `Read` names a table, the major version the plugin
+knows and the lowest minor that has all its columns, whether the plugin works without it (`Must`,
+`May`), and how much a scene gets: `Whole` for small tables, or `Window`: the rows of the scene's
+time window and some before it. That lead is a fixed time for things that show for a while
+(`Lead::Ms`), or `Lead::SampleGap` for samples, so that everyone still there has one.
+
+**On or off** (`activate`). A table has the version its plugin has in `run.json`. A viewer plugin is
+on for a run that lists the plugin of every `Must` table in a version it knows. Otherwise it is off
+and says why; the others go on. A `May` table whose plugin is not listed or in an unknown version is
+not loaded. A table without rows has no file; the plugin gets it empty and stays on.
+
+**Scenes.** `Plugin::scene` makes one time window's rows into a `Scene`, which never changes and is
+dropped with its window. `Scene::layers` is asked for every picture, so work belongs into
+`scene`, not there. Places come from `view_core` (`Track::at`), which `plugin_api` passes on.
+
+**Columns** are read by name and type: `numbers`, `flags`, `texts`, `lists`. A Json column is text; a
+plugin may use `serde_json` for it.
+
+**Layers** are plain numbers: east, north and height in metres, colours as red, green, blue, alpha.
+There are points and lines. No renderer type appears, and a plugin never calls the renderer.
+
+**Browser and server.** One crate serves both, split by `#[cfg(target_arch = "wasm32")]`: `panel` is
+built only for the browser, `derive` only for the server. A derived table is named
+`<plugin>.<kind>`, is listed in `derived` and may not have the name of a recorded one.
+
+**Dependencies.** `hotwash_plugin_api` and `hotwash_format`; with a panel also `leptos`, for
+`wasm32` only and in the version `plugin_api` pins, since its `view!` macro does not work through a re-export:
+
+```toml
+[dependencies]
+hotwash_plugin_api = { git = "https://github.com/brainslush/hotwash" }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+leptos = { version = "=0.8.23", features = ["csr"] }
+```
+
+**Not designed yet:** how a build lists its plugins, once for both sides, also in a project of its own
+(#15); more kinds of layer (#16); timeline marks and the table inspector (#17).
+
+### Example
+
+Tested in `crates/plugin_api/tests/example_plugin.rs`.
+
+```rust
+/// Shows each ping for two seconds.
+struct Pings;
+
+const SHOWN_MS: u32 = 2000;
+
+impl Plugin for Pings {
+    fn name(&self) -> &'static str {
+        "demo"
+    }
+
+    fn reads(&self) -> &'static [Read] {
+        &[
+            Read {
+                table: "demo.ping",
+                major: 1,
+                min_minor: 0,
+                need: Need::Must,
+                load: Load::Window(Lead::Ms(SHOWN_MS)),
+            },
+            Read {
+                table: "demo.per_minute",
+                major: 1,
+                min_minor: 0,
+                need: Need::May,
+                load: Load::Whole,
+            },
+        ]
+    }
+
+    fn derived(&self) -> &'static [&'static str] {
+        &["demo.per_minute"]
+    }
+
+    fn scene(&self, tables: &Tables, _: SampleGap) -> Result<Box<dyn Scene>, TableError> {
+        let mut pings = Vec::new();
+        for batch in tables.table("demo.ping")?.batches() {
+            let t = batch.numbers::<Int64Type>("t")?;
+            let x = batch.numbers::<Float32Type>("x")?;
+            let y = batch.numbers::<Float32Type>("y")?;
+            pings.extend((0..batch.rows()).map(|i| (t.value(i), [x.value(i), y.value(i), 0.0])));
+        }
+        Ok(Box::new(PingScene { pings }))
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn panel(
+        &self,
+        _whole: &Tables,
+        t: leptos::prelude::ReadSignal<MissionTime>,
+    ) -> Option<leptos::prelude::AnyView> {
+        use leptos::prelude::*;
+        Some(view! { <p>"Second " {move || t.get().ms() / 1000}</p> }.into_any())
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn derive(
+        &self,
+        table: &str,
+        run: &dyn hotwash_plugin_api::RunRead,
+    ) -> Result<RecordBatch, hotwash_plugin_api::DeriveError> {
+        use hotwash_plugin_api::DeriveError;
+        let mut minutes: Vec<i64> = Vec::new();
+        let mut pings = Tables::default();
+        pings.insert("demo.ping".into(), run.columns("demo.ping", &["t"])?);
+        for batch in pings.table("demo.ping")?.batches() {
+            for t in batch.numbers::<Int64Type>("t")?.values() {
+                let minute =
+                    usize::try_from(t / 60_000).map_err(|e| DeriveError::failed(table, e))?;
+                if minutes.len() <= minute {
+                    minutes.resize(minute + 1, 0);
+                }
+                minutes[minute] += 1;
+            }
+        }
+        let count: ArrayRef = Arc::new(Int64Array::from(minutes));
+        RecordBatch::try_from_iter([("pings", count)]).map_err(|e| DeriveError::failed(table, e))
+    }
+}
+
+/// One window's pings: when and where.
+struct PingScene {
+    pings: Vec<(i64, [f32; 3])>,
+}
+
+impl Scene for PingScene {
+    fn layers(&self, t: MissionTime) -> Vec<Layer> {
+        let shown = self
+            .pings
+            .iter()
+            .filter(|(at, _)| (0..i64::from(SHOWN_MS)).contains(&(t.ms() - at)));
+        let places: Vec<[f32; 3]> = shown.map(|(_, place)| *place).collect();
+        let colours = vec![[255, 200, 40, 255]; places.len()];
+        Points::new("pings", places, colours, 5.0)
+            .map(Layer::Points)
+            .into_iter()
+            .collect()
+    }
+}
+```
