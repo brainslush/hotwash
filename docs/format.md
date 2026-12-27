@@ -397,8 +397,16 @@ A unit respawns.
 ### core.owner
 
 Which machine owns a man: when he is first seen, and when the server's poll (once a second) finds
-another owner. A man's shots, hits and wounds are complete while his machine is 2 (the server) or a
+another owner, or at his death. A man's shots, hits and wounds are complete while his machine is 2 (the server) or a
 machine that is `on` in `core.client`; otherwise they are what the server saw.
+
+"Complete" has these limits:
+- around a change of owner (`t` is up to a second late) and within a second of an `on` or `off`,
+  single events can be missing or there twice;
+- when a client crashes or leaves, its last second is missing (its `off` is at its last message) and
+  the shots of the last 15 s whose projectile had not ended; the same at the run's end;
+- a shot's impact is null when nobody saw it: the projectile ended in the air, or was still there
+  after 15 s on a client (a placed mine), or at the run's end.
 
 | name | type | nullable | unit | meaning |
 |---|---|---|---|---|
@@ -414,7 +422,7 @@ A client with the mod starts or stops recording its own men's shots, hits and wo
 
 | name | type | nullable | unit | meaning |
 |---|---|---|---|---|
-| t | I64 | no | ms | Mission time (`time`), milliseconds: for `on` the agreed start, for `off` its last message. |
+| t | I64 | no | ms | Mission time (`time`), milliseconds: for `on` the agreed start, for `off` its last message (1 ms after the `on` when none came). |
 | machine | U32 | no | machine id | The client's machine id, as `src` in its rows. |
 | uid | Str | no |  | Its player's `getPlayerUID` (Steam ID), `HC<n>` for a headless client. |
 | version | Str | no |  | The addon's version on that machine. |
@@ -548,4 +556,5 @@ server's SQF: `[record, ...]`, each `t` already in the server's mission time.
   `on` at `t`. It waits up to 10 s of mission time after its arrival for that and for its shooter;
   then an unknown shooter becomes 0 (null in ace.wound) and any other incomplete row is dropped.
   At most 5000 rows of one machine wait.
-- `status` counts per machine under `clients`: `rows`, `dropped`, `clamped`, `clamp_max_ms`.
+- `status` counts per machine under `clients`: `rows` written, `dropped` (also a row its table
+  refuses, which counts as `bad` too), `clamped`, `clamp_max_ms`.

@@ -8,6 +8,7 @@ hotwash_clRec = false;      // this machine records
 hotwash_clFrom = 1e11;      // from this mission time on, s
 hotwash_clOffset = 0;       // mission time minus diag_tickTime
 hotwash_clClock = [];       // [diag_tickTime, round trip, offset] of the last 60 s
+hotwash_clDeaf = 0;         // switched off in a row without the server hearing a row message
 hotwash_clGen = 0;          // counts announcements: an older one's timers do nothing
 ["CAManBase", "FiredMan", {
     if (CLIENT_OWNS((_this select 0))) then {

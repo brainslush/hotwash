@@ -57,7 +57,10 @@
 #           men, A's rows with src A and seldom cut in time, B's at most its count and without src;
 #           who is complete by core.owner and core.client; the second run alone; the off row after
 #           A's death and its men's shots recorded by the server. PROTO=0: A says another protocol
-#           number, so it is refused and the server records its men. ACE=1: ACE (PRESET) on all three
+#           number, so it is refused and the server records its men. BLOCK=1: A's hello
+#           arrives but its rows never do, as with a mission whose CfgRemoteExec leaves
+#           hotwash_fnc_clientData out (a headless client's own calls are not held back by one):
+#           A gives up after three tries. ACE=1: ACE (PRESET) on all three
 #           machines instead of the fire: a man of each wounded through ACE, the server's and A's
 #           swapped and wounded again, two killed. Checks: who wrote each ace.wound row, its
 #           shooter and ammo (A's as the server's own, B's null), no row at a change of owner.
@@ -88,7 +91,7 @@
 set -euo pipefail
 pos=()
 for a in "$@"; do
-  case "$a" in PLAYER=* | PRESET=* | OFF=* | HC=* | BENCH=* | MCMD=* | NOEND=* | PROTO=* | ACE=*) export "${a?}" ;; *=*) echo "unknown argument $a" >&2; exit 2 ;; *) pos+=("$a") ;; esac
+  case "$a" in PLAYER=* | PRESET=* | OFF=* | HC=* | BENCH=* | MCMD=* | NOEND=* | PROTO=* | ACE=* | BLOCK=*) export "${a?}" ;; *=*) echo "unknown argument $a" >&2; exit 2 ;; *) pos+=("$a") ;; esac
 done
 set -- "${pos[@]}"
 PLAYER=${PLAYER:-0}
@@ -99,6 +102,9 @@ BENCH=${BENCH:-0}
 MCMD=${MCMD:-restart}
 NOEND=${NOEND:-0}
 PROTO=${PROTO:-}
+BLOCK=${BLOCK:-0}
+# client: A does not record (refused, or its rows blocked).
+FALLBACK=$PROTO; [ "$BLOCK" = 1 ] && FALLBACK=1
 case "$MCMD" in restart | missions) ;; *) echo "MCMD $MCMD: restart or missions" >&2; exit 2 ;; esac
 N=${1:-60}
 MODE=${2:-rec}
@@ -164,6 +170,7 @@ printf 'ap_n = %s;\nap_mode = "%s";\nap_recMin = %s;\nap_player = %s;\nap_preset
   "$MCMD" "$([ "$NOEND" = 1 ] && echo true || echo false)" > "$m/config.sqf"
 # Read on every machine; only a client's hello uses it.
 [ -n "$PROTO" ] && echo "hotwash_protocolTest = $PROTO;" >> "$m/config.sqf"
+[ "$BLOCK" = 1 ] && echo 'ap_block = true;' >> "$m/config.sqf"
 [ "$ACE" = 1 ] && cat "$REPO/tools/probes/capture_probe_presets/$PRESET.sqf" >> "$m/cba_settings.sqf"
 rm -rf "$SRV/mpmissions/rec_check.VR" "$SRV/mpmissions/rec_check.VR.pbo"
 python3 -I "$REPO/tools/probes/pack_mission.py" "$m" "$SRV/mpmissions/rec_check.VR.pbo"
@@ -381,12 +388,12 @@ if [ "$MODE" = client ]; then
     r=${rd[0]}; [ "$round" = one ] || r=${rd[1]}
     s=$(rows "$r" core.shot "$round" "$shooters")
     h=$(rows "$r" core.hit "$round" "$targets")
-    want="src is null"; [ "$who" = A ] && [ "$machine" = "$A" ] && [ -z "$PROTO" ] && want="src = $A and arrived >= t"
+    want="src is null"; [ "$who" = A ] && [ "$machine" = "$A" ] && [ -z "$FALLBACK" ] && want="src = $A and arrived >= t"
     s2=$(rows "$r" core.shot "$round" "$shooters" "and $want")
     h2=$(rows "$r" core.hit "$round" "$targets" "and $want")
     i=$(rows "$r" core.shot "$round" "$shooters" "and impact_x is not null")
     inc=$(incomplete "$r" "$round" "$shooters,$targets")
-    if [ "$who" = B ] || { [ "$who" = A ] && [ -n "$PROTO" ] && [ "$machine" != 2 ]; }; then
+    if [ "$who" = B ] || { [ "$who" = A ] && [ -n "$FALLBACK" ] && [ "$machine" != 2 ]; }; then
       check "$round $who: at most what it fired" "$([ "$fired" -gt 50 ] && [ "$s" -le "$fired" ] && [ "$h" -le "$hit" ] && echo 1 || echo 0)" "$s of $fired shots, $h of $hit hits"
       check "$round $who: not complete" "$([ "$inc" = 8 ] && echo 1 || echo 0)" "$inc of 8 men not complete"
     else
@@ -397,11 +404,16 @@ if [ "$MODE" = client ]; then
     pct=$((s > 0 ? 100 * i / s : 0))
     echo "  $round $who: $pct % of the shots with an impact"
     [ "$round$who" = oneS ] && ps=$pct
-    [ "$round$who" = oneA ] && [ -z "$PROTO" ] && check "impacts of A as often as the server's" "$([ $((pct - ps)) -le 5 ] && [ $((ps - pct)) -le 5 ] && echo 1 || echo 0)" "$pct % and $ps %"
+    [ "$round$who" = oneA ] && [ -z "$FALLBACK" ] && check "impacts of A as often as the server's" "$([ $((pct - ps)) -le 5 ] && [ $((ps - pct)) -le 5 ] && echo 1 || echo 0)" "$pct % and $ps %"
   done < <(sed -n 's/.*\[ap\] [0-9.]* ccount \([a-z]*\) \([SAB]\) machine \([0-9]*\) fired \([-0-9]*\) hit \([-0-9]*\) shooters \([0-9,]*\) targets \([0-9,]*\).*/\1 \2 \3 \4 \5 \6 \7/p' "$OUT")
   rounds=$(grep -ac '\[ap\] [0-9.]* ccount' "$OUT" || true)
-  check "every count there" "$([ "$rounds" = "$([ -n "$PROTO" ] && echo 7 || echo 11)" ] && echo 1 || echo 0)" "$rounds"
-  if [ -n "$PROTO" ]; then
+  check "every count there" "$([ "$rounds" = "$([ -n "$FALLBACK" ] && echo 7 || echo 11)" ] && echo 1 || echo 0)" "$rounds"
+  if [ "$BLOCK" = 1 ]; then
+    for r in "${rd[@]}"; do
+      n=$(q2 "$r" "select count(*) filter (op = 'on') || ' ' || count(*) filter (op = 'off') from $(has "$r")")
+      check "${r##*/}: A gave up after three tries" "$([ "$n" = "3 3" ] && echo 1 || echo 0)" "on and off rows: $n"
+    done
+  elif [ -n "$PROTO" ]; then
     check "no client on" "$([ ! -e "${rd[0]}/core.client.parquet" ] && [ ! -e "${rd[1]}/core.client.parquet" ] && echo 1 || echo 0)" "core.client absent in both runs"
     ref=$(grep -ac "\[hotwash\] client $A refused" "$OUT" || true)
     check "refused once per run" "$([ "$ref" = 2 ] && echo 1 || echo 0)" "$ref lines"
@@ -421,6 +433,9 @@ sys.exit(not ok)' "$A" && st=1 || st=0
     ops=$(q2 "${rd[1]}" "select string_agg(op, ' ' order by t) from 'core.client.parquet'")
     lateoff=$(q2 "${rd[1]}" "select (select min(t) from 'core.client.parquet' where op = 'off' and uid = 'late') - (select min(t) from 'core.client.parquet' where op = 'on' and uid = 'late')")
     check "second run: a late answer is taken back" "$([ "$ops" = "on off on off on off" ] && [ "$lateoff" = 1 ] && echo 1 || echo 0)" "$ops; the late one off $lateoff ms after its on"
+    handed=$(sed -n 's/.*\[ap\] [0-9.]* handed \([0-9,]*\).*/\1/p' "$OUT" | tail -n 1)
+    ho=$(q2 "${rd[1]}" "select count(distinct u) from 'core.owner.parquet' where machine = $A and u in (${handed:-0})")
+    check "men handed to A and killed at once: their owner known" "$([ "$ho" = 4 ] && echo 1 || echo 0)" "$ho of 4"
     ch=$(q2 "${rd[1]}" "select count(*) || ' ' || count(src) from 'core.shot.parquet' where ammo like 'DemoCharge%'")
     check "placed charges of the server and A" "$([ "$ch" = "2 1" ] && echo 1 || echo 0)" "rows, of a client: $ch"
     off=$(q2 "${rd[1]}" "select coalesce(max(c.t) - min(m.t), -1) from $(has "${rd[1]}") c, 'core.mark.parquet' m where c.op = 'off' and m.text = 'ckill'")

@@ -662,13 +662,16 @@ ap_phaseClient = {
     } forEach ["S", "A", "B"];
     // A's switch is 2 s after its hello; with no switch (PROTO=0, no client part) it fires all the same.
     sleep 15;
+    // BLOCK=1: until A has given up.
+    if (ap_block) then { sleep 75 };
     ["one", ["S", "A", "B"], 60 * ap_recMin] call ap_clRound;
     "one" call ap_clStop;
     sleep 3;
     [] call hotwash_fnc_start;
     sleep 15;
+    if (ap_block) then { sleep 75 };
     ["two", ["S", "A", "B"], 20] call ap_clRound;
-    if (isNil "hotwash_protocolTest") then {
+    if (isNil "hotwash_protocolTest" && { !ap_block }) then {
         private _a = ap_clIds get "A";
         // A clock answer from while the mission's time stood still (a briefing), with the shortest
         // round trip of all: it must not outlive the next one.
@@ -688,6 +691,19 @@ ap_phaseClient = {
         };
         sleep 20;
         ["late", ["S", "A"], 8] call ap_clRound;
+        // Given to A and dead the frame after, most of them before the recorder's next look at the owners.
+        private _ids = [];
+        for "_i" from 1 to 4 do {
+            private _v = [west, "B_Soldier_F", [5000, 5000 + 20 * _i, 0], true] call ap_aceMan;
+            sleep 2;
+            _ids pushBack (_v call ap_id);
+            (group _v) setGroupOwner _a;
+            private _t1 = time;
+            waitUntil { owner _v == _a || { time - _t1 > 20 } };
+            _v setDamage 1;
+            sleep 1;
+        };
+        ["handed", _ids joinString ","] call ap_log;
     };
     private _d0 = ap_hcDisc;
     ["ckill"] call hotwash_fnc_mark;

@@ -460,6 +460,7 @@ impl Writer {
     /// Writes the clients' rows that are complete by now; all that can be with `last`.
     fn client_rows(&mut self, last: bool) {
         for r in self.clients.ready(self.seen, last) {
+            let machine = r.machine;
             let table = self
                 .core
                 .get(r.table)
@@ -467,6 +468,7 @@ impl Writer {
             let row = table
                 .ok_or_else(|| format!("client {}: no table {}", r.machine, r.table))
                 .and_then(|(id, def)| Ok((*id, batch::row(def, r.values)?)));
+            self.clients.count(machine, row.is_ok());
             match row {
                 Ok((id, row)) => self.write(id, row),
                 Err(why) => self.bad(&why),

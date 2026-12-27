@@ -18,7 +18,7 @@ const MAX_HELD: usize = 5_000;
 /// What became of one client's rows.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Stats {
-    /// Handed on.
+    /// Written.
     pub rows: u64,
     /// Refused or never complete.
     pub dropped: u64,
@@ -140,6 +140,16 @@ impl Clients {
         bad
     }
 
+    /// Counts a row that [`Self::ready`] gave: written, or refused by its table.
+    pub fn count(&mut self, machine: u32, written: bool) {
+        let stats = self.stats.entry(machine).or_default();
+        if written {
+            stats.rows += 1;
+        } else {
+            stats.dropped += 1;
+        }
+    }
+
     /// The rows that are complete by mission time `seen`; with `last` nothing is held back.
     pub fn ready(&mut self, seen: i64, last: bool) -> Vec<ClientRow> {
         let mut out = Vec::new();
@@ -158,9 +168,6 @@ impl Clients {
                 _ if due => self.stats.entry(h.machine).or_default().dropped += 1,
                 _ => self.held.push(h),
             }
-        }
-        for r in &out {
-            self.stats.entry(r.machine).or_default().rows += 1;
         }
         out
     }

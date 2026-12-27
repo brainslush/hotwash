@@ -19,6 +19,7 @@ serde_json = "1"
 [dev-dependencies]
 arrow-array = "60"
 parquet = { version = "60", default-features = false, features = ["arrow", "zstd"] }
+proptest = "1"
 tempfile = "3"
 
 [lints]

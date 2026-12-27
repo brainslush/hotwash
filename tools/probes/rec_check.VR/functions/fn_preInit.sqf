@@ -17,10 +17,15 @@ ap_bench = false;
 ap_cmdPw = "";
 ap_mcmd = "#restart";
 ap_noEnd = false;
+// client mode with BLOCK=1: A's rows never reach the server (below).
+ap_block = false;
 if (fileExists "config.sqf") then { call compile preprocessFileLineNumbers "config.sqf" };
 // The SQF plugin demo (tools/probes/plugin_example/demo.sqf, copied in by rec_check.sh): its
 // hotwash_started handler before the run starts.
 if (fileExists "demo.sqf") then { call compile preprocessFileLineNumbers "demo.sqf" };
+if (ap_block) then {
+    ["hotwash_client_on", { [hotwash_clPfh] call CBA_fnc_removePerFrameHandler }] call CBA_fnc_addEventHandler;
+};
 if (isServer) then {
     createMarker ["ap_pre", [900, 900]];
     "ap_pre" setMarkerType "mil_flag";

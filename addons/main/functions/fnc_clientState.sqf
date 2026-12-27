@@ -1,11 +1,16 @@
 #include "..\script_component.hpp"
-// On a client: the server's word on this machine: ["on", from which mission time, s] it records its
-// own men (come after that time: nobody recorded them since, so it asks for a later one), ["off"] the server took them back (it heard nothing for 10 s: announce again),
+// On a client: the server's word on this machine:
+// ["on", from] it records its own men from that mission time on, s. Come after that time (nobody
+//     recorded them since), it asks for a later one.
+// ["off", heard] the server took them back: it heard nothing for 10 s. Announce again, but after three
+//     times in a run without the server ever hearing a row message, give up: a mission's
+//     CfgRemoteExec may let the hello through and not the rows, and each try costs 10 s of them.
 // ["refused"] not in this run (another protocol number, or nothing records).
-params ["_state", ["_from", 0]];
+params ["_state", "_arg"];
 if (isServer || { remoteExecutedOwner != 2 } || { hotwash_clRun == "" }) exitWith {};
 if (_state == "on") exitWith {
     if (hotwash_clRec) exitWith {};
+    private _from = _arg;
     private _late = CLIENT_NOW - _from;
     if (_late > 0) exitWith {
         diag_log text format ["[hotwash] the server's answer came %1 s late: asking again", _late];
@@ -28,6 +33,9 @@ if (_state == "on") exitWith {
 };
 call hotwash_fnc_clientDrop;
 diag_log text format ["[hotwash] the server records this machine's men (%1)", _state];
-if (_state == "off") then {
-    [{ if (_this == hotwash_clGen) then { [1] call hotwash_fnc_clientHello } }, hotwash_clGen, 5] call CBA_fnc_waitAndExecute;
+if (_state != "off") exitWith {};
+hotwash_clDeaf = [hotwash_clDeaf + 1, 0] select _arg;
+if (hotwash_clDeaf >= 3) exitWith {
+    diag_log text "[hotwash] nothing of this machine reaches the server (CfgRemoteExec?): given up for this run";
 };
+[{ if (_this == hotwash_clGen) then { [1] call hotwash_fnc_clientHello } }, hotwash_clGen, 5] call CBA_fnc_waitAndExecute;

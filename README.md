@@ -48,7 +48,9 @@ The run says who recorded what (`core.owner`, `core.client` in [docs/format.md](
 
 - A mission with a `CfgRemoteExec` whitelist (`mode = 1`) must allow `hotwash_fnc_clock`,
   `hotwash_fnc_hello` and `hotwash_fnc_clientData` (called on the server), `hotwash_fnc_clockBack` and
-  `hotwash_fnc_clientState` (called on clients). Otherwise the server goes on recording those men.
+  `hotwash_fnc_clientState` (called on clients). Otherwise the server goes on recording those men; with
+  only some of them allowed, a client gives up after three tries (about a minute with gaps, marked in
+  `core.client`).
 - A server with `verifySignatures` needs a signed release for players to load the mod; there is
   none yet.
 - Server and players need the same protocol: another version is refused (one line in the server's log)

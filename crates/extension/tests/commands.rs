@@ -866,3 +866,18 @@ fn a_client_cannot_make_the_writer_hold_rows_without_end() {
     stop(&ext);
     assert_eq!(i64s(&run.join("core.shot.parquet"), "t"), [15_000]);
 }
+
+#[test]
+fn a_row_its_table_refuses_is_not_counted_as_written() {
+    let tmp = tempfile::tempdir().unwrap();
+    let ext = hotwash::extension().testing();
+    start_with_client(&ext, tmp.path());
+    // No ace.wound here: a server without ACE.
+    let wound = r#"["wound","4000","2:1","body","Avulsion","minor"]"#;
+    client(&ext, 5, 4500, &[wound, &net_shot(4100, "2:1")]);
+    push(&ext, 5000, &[]);
+    let st = status_after(&ext, 2);
+    assert_eq!(st["clients"]["5"]["rows"], 1, "{st}");
+    assert_eq!(st["clients"]["5"]["dropped"], 1, "{st}");
+    stop(&ext);
+}

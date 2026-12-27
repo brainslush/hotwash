@@ -22,6 +22,8 @@ if (_unit isKindOf "Man") then {
     // Out of the tick's list now (its filter runs once a second, fnc_tick).
     private _k = hotwash_men find _unit;
     if (_k >= 0) then { hotwash_men deleteAt _k };
+    // Given to another machine since the last look: its rows on his last hits need that.
+    [_unit, _tms] call hotwash_fnc_owner;
     // A frame of its own, every state in it a sample.
     hotwash_tracks pushBack [_tms, [[_unit] call hotwash_fnc_man], true];
 } else {
