@@ -20,5 +20,5 @@ include/
 .local/
 /dist/
 
-# Implementation plans: working notes, kept local (AGENTS.md, "The gate and workflow").
-/docs/superpowers/plans/
+# Designs and plans: working notes, kept local (AGENTS.md, "The gate and workflow").
+/docs/superpowers/

@@ -1,7 +1,6 @@
 # Design: the hotwash recorder (plugins, Parquet format)
 
-Date: 2026-11-26, approved. The recorder part of hotwash; the whole project (viewer, map packs,
-baker) is in `docs/superpowers/specs/2026-12-26-hotwash-design.md`.
+Date: 2026-11-26, approved. The recorder part of hotwash.
 
 ## 1. Intent
 
@@ -164,8 +163,7 @@ never reaches the server for a remote man (in `rec_check.sh` `client` the server
 1000 hits on the men of a client without the mod). The transport is path 2 below, one text per client and
 second, with the code in the mod instead of sent at join. A client stamps in the server's mission
 time, which it measures itself (not `serverTime`). `core.owner` and `core.client` say whose events
-are complete. Design: `docs/superpowers/specs/2026-12-26-client-capture-design.md`; the message:
-`docs/format.md`.
+are complete. The message: `docs/format.md`.
 
 The load test's recommendation (path 1, the server alone) was overruled for completeness. What
 follows is how the choice was prepared.

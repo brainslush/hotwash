@@ -8,8 +8,7 @@ After-action recording and replay for Arma 3.
 
 A *hotwash* is the short debrief right after an action.
 
-Status: the recorder works (milestone 1); the viewer comes next. Design: [docs/superpowers/specs/2026-12-26-hotwash-design.md](docs/superpowers/specs/2026-12-26-hotwash-design.md).
-
+Status: the recorder works (milestone 1); the viewer comes next.
 ## Build
 
 Tools come from [mise](https://mise.jdx.dev/) (`mise install`; `mise tasks` lists the tasks).

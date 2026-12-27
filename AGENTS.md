@@ -1,6 +1,6 @@
 # Hotwash: guide for humans and coding agents
 
-Arma 3 after-action recording and replay: a CBA server addon with an arma-rs extension that records missions as Parquet runs, a web viewer with plugins, and a baker that turns terrains into map packs. One Rust workspace (monorepo). Design: `docs/superpowers/specs/2026-12-26-hotwash-design.md`.
+Arma 3 after-action recording and replay: a CBA server addon with an arma-rs extension that records missions as Parquet runs, a web viewer with plugins, and a baker that turns terrains into map packs. One Rust workspace (monorepo). Design (local, not in git): `docs/superpowers/specs/2026-12-26-hotwash-design.md`.
 
 Status: the recorder is in (`crates/format`, `crates/writer`, `crates/extension`, `addons/`, `tools/`); the viewer and baker crates follow.
 
@@ -8,7 +8,7 @@ Status: the recorder is in (`crates/format`, `crates/writer`, `crates/extension`
 - **Run**: one recorded mission, a folder of Parquet tables in format v1 (`docs/format.md` once moved in).
 - **Table**: `<namespace>.<name>`, for example `core.unit`. `core` belongs to hotwash; plugins own their namespaces.
 - **Plugin**: on the recorder side an SQF plugin or a native writer; on the viewer side a Rust crate compiled into a build.
-- **Map pack**: baked terrain data for the viewer (`docs/mappack.md`).
+- **Map pack**: baked terrain data, shared with other tools. The format is defined in `arma-terrain` (`docs/mappack.md` there).
 - **Companion tool**: a private project that uses hotwash crates and has its own viewer build. Never named here.
 
 ## Crate layout (planned)
@@ -17,7 +17,6 @@ Status: the recorder is in (`crates/format`, `crates/writer`, `crates/extension`
 | `format` | run format v1: tables, columns, versions |
 | `writer` | writing runs: parts, merge, crash recovery; used by native plugins |
 | `extension` | `hotwash_x64` (arma-rs), the SQF-facing commands |
-| `mappack` | map pack format: read and write |
 | `baker` | `hotwash-bake`: bakes one terrain into a map pack, using `arma-terrain` |
 | `view_core` | playback model: time, interpolation, what exists at time t; no I/O, no UI |
 | `store` | runs and map packs on disk, uploads |
@@ -36,11 +35,11 @@ The SQF addon lives in `addons/` (HEMTT).
 - `view_core` has no I/O and no UI framework.
 - Plugins depend only on `plugin_api` and `format`.
 - Only `web::render` touches deck.gl.
-- Only `baker` depends on `arma-terrain`; the viewer reads map packs through `mappack`.
+- Only `baker` depends on the `arma-terrain` readers; `server` reads map packs through its `arma_terrain_pack` crate.
 - Adding a workspace crate requires adding it to the rules table in xtask and to this file.
 
 ## Contracts
-`docs/format.md`, `docs/mappack.md`, `docs/api.md` and `docs/plugins.md` are contracts with tests. A change to a contract changes its doc and its tests in the same PR.
+`docs/format.md`, `docs/api.md` and `docs/plugins.md` are contracts with tests. A change to a contract changes its doc and its tests in the same PR.
 
 ## Parse, don't validate
 Parse every input once at the boundary into a domain type. Domain types have private fields and a parser returning `Result`; there is no other way to construct them.
@@ -71,7 +70,7 @@ Parse Parquet rows, uploads, map pack files, URLs and config this way.
 - Run cargo only through `mise run ...` or `mise exec -- ...`. The toolchain is pinned in `mise.toml` and `rust-toolchain.toml`.
 - Git hooks run through `hk` (fmt, clippy, typos, gitleaks, private names before commit). Do not bypass them.
 - Commits: short imperative subject, then a blank line and the trailer `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` when an agent wrote the change. Never push unless asked.
-- Designs (`docs/superpowers/specs/`) are committed once the owner approved them. Implementation plans (`docs/superpowers/plans/`) are working notes: git-ignored, never committed.
+- Designs and implementation plans (`docs/superpowers/`) are working notes: git-ignored, never committed. What others need to know goes into the docs, the contracts and the issues.
 - Lints (workspace-wide): `clippy::pedantic` warn, `unsafe_code` forbid, `unwrap_used` and `expect_used` denied outside tests.
 - Builds: Windows DLL (extension, cargo-xwin), Windows exe (baker), Linux server, wasm (web). Each check task runs only where it applies.
 - Releases by prefixed tags: `recorder-vX.Y.Z` (PBO plus DLL), `viewer-vX.Y.Z` (container image), `bake-vX.Y.Z` (exe).
