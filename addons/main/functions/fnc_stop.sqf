@@ -6,6 +6,9 @@
 // Returns the run's folder, "" when nothing was recording.
 params [["_reason", "stop"]];
 if !(missionNamespace getVariable ["hotwash_on", false]) exitWith { "" };
+// Clients stop and drop what they have not sent (fnc_clientLive); nothing waits for them.
+hotwash_live = [];
+publicVariable "hotwash_live";
 [hotwash_pfh] call CBA_fnc_removePerFrameHandler;
 ["hotwash_stopping", [hotwash_run]] call CBA_fnc_localEvent;
 // Counted as a tick's push piece (fnc_tick) and in the ticks' time, not as a tick.

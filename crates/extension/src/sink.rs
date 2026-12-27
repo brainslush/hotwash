@@ -3,11 +3,11 @@
 //! batches into rows (the men's states through [`Capture`]), calls `tick` every second of
 //! mission time it has seen and at least once a second of wall time, and `finish` on `stop`.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, SyncSender, TrySendError};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -16,9 +16,16 @@ use hotwash_writer::{EndReason, Row, RunMeta, RunWriter, TableId, WriterOpts};
 
 use crate::batch::{self, Record};
 use crate::capture::{Capture, Rule};
+use crate::client::{Clients, Stats};
+use crate::sqf::Value as Sqf;
 
-/// Batches (and registrations) the queue holds.
-pub const QUEUE: usize = 256;
+/// Batches, clients' messages and registrations the queue holds: about four minutes of a server
+/// and 60 clients, each sending once a second.
+pub const QUEUE: usize = 16_384;
+/// Places of the queue that clients' messages never take: a batch says who owns whom.
+const BATCH_ROOM: usize = 256;
+/// Bytes of clients' messages the queue holds.
+const CLIENT_BYTES: usize = 64 * 1024 * 1024;
 /// Wall time between ticks when no mission second passes.
 const WALL_TICK: Duration = Duration::from_secs(1);
 /// Problems printed to the server's output per run; the rest only counted.
@@ -37,6 +44,8 @@ pub enum Push {
 
 enum Msg {
     Batch(String),
+    /// A client's message: its machine, the mission time it arrived, its text.
+    Client(u32, i64, String),
     Register(TableDef, Sender<Result<u32, String>>),
     Stop(EndReason, Sender<Result<PathBuf, String>>),
 }
@@ -49,6 +58,9 @@ struct Counts {
     dropped: AtomicU64,
     queued: AtomicU64,
     bad: AtomicU64,
+    /// Of clients' messages in the queue.
+    client_bytes: AtomicUsize,
+    clients: Mutex<BTreeMap<u32, Stats>>,
 }
 
 /// What a run is started with.
@@ -99,6 +111,7 @@ impl Recorder {
         let writer = Writer {
             w,
             capture: Capture::new(&s.rule),
+            clients: Clients::default(),
             core,
             plugins: Vec::new(),
             s_id,
@@ -143,9 +156,32 @@ impl Recorder {
     /// Queues one batch (SQF text); never waits.
     #[must_use]
     pub fn push(&self, batch: String) -> Push {
+        self.queue(Msg::Batch(batch))
+    }
+
+    /// Queues a client's message, in order with the batches; never waits.
+    #[must_use]
+    pub fn client(&self, machine: u32, arrived: i64, message: String) -> Push {
+        let bytes = message.len();
+        let waiting = self.counts.client_bytes.load(Ordering::Relaxed);
+        if self.counts.queued.load(Ordering::Relaxed) >= (QUEUE - BATCH_ROOM) as u64
+            || waiting + bytes > CLIENT_BYTES
+        {
+            self.counts.dropped.fetch_add(1, Ordering::Relaxed);
+            return Push::Full;
+        }
+        self.counts.client_bytes.fetch_add(bytes, Ordering::Relaxed);
+        let out = self.queue(Msg::Client(machine, arrived, message));
+        if !matches!(out, Push::Queued) {
+            self.counts.client_bytes.fetch_sub(bytes, Ordering::Relaxed);
+        }
+        out
+    }
+
+    fn queue(&self, msg: Msg) -> Push {
         // Counted before the send so the writer's decrement never runs first.
         self.counts.queued.fetch_add(1, Ordering::Relaxed);
-        let out = match self.tx.try_send(Msg::Batch(batch)) {
+        let out = match self.tx.try_send(msg) {
             Ok(()) => return Push::Queued,
             Err(TrySendError::Full(_)) => {
                 self.counts.dropped.fetch_add(1, Ordering::Relaxed);
@@ -174,16 +210,32 @@ impl Recorder {
     #[must_use]
     pub fn status(&self) -> serde_json::Value {
         let c = &self.counts;
+        let clients: serde_json::Map<String, serde_json::Value> = c
+            .clients
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .iter()
+            .map(|(machine, s)| {
+                let s = serde_json::json!({
+                    "rows": s.rows,
+                    "dropped": s.dropped,
+                    "clamped": s.clamped,
+                    "clamp_max_ms": s.clamp_max_ms,
+                });
+                (machine.to_string(), s)
+            })
+            .collect();
         serde_json::json!({
             "recording": true,
             "run": self.run_id,
             "dir": self.dir.display().to_string(),
             "t0": self.t0,
-            "batches": c.batches.load(Ordering::Relaxed),
+            "batches": c.batches.load(Ordering::Acquire),
             "rows": c.rows.load(Ordering::Relaxed),
             "dropped": c.dropped.load(Ordering::Relaxed),
             "queued": c.queued.load(Ordering::Relaxed),
             "bad": c.bad.load(Ordering::Relaxed),
+            "clients": clients,
         })
     }
 
@@ -210,6 +262,7 @@ impl Recorder {
 struct Writer {
     w: RunWriter,
     capture: Capture,
+    clients: Clients,
     /// The core tables by name.
     core: HashMap<String, (TableId, TableDef)>,
     /// Plugin tables; the id SQF uses is the index plus one.
@@ -231,13 +284,26 @@ impl Writer {
             match rx.recv_timeout(wait) {
                 Ok(Msg::Batch(text)) => {
                     self.counts.queued.fetch_sub(1, Ordering::Relaxed);
-                    self.counts.batches.fetch_add(1, Ordering::Relaxed);
                     self.batch(&text);
+                    self.client_rows(false);
+                    // After its rows: who reads this count sees what the batch did.
+                    self.counts.batches.fetch_add(1, Ordering::Release);
+                }
+                Ok(Msg::Client(machine, arrived, text)) => {
+                    self.counts.queued.fetch_sub(1, Ordering::Relaxed);
+                    self.counts
+                        .client_bytes
+                        .fetch_sub(text.len(), Ordering::Relaxed);
+                    // Its rows are written with the next batch, at most a second later.
+                    for why in self.clients.take(machine, arrived, &text) {
+                        self.bad(&why);
+                    }
                 }
                 Ok(Msg::Register(def, reply)) => {
                     let _ = reply.send(self.register(def));
                 }
                 Ok(Msg::Stop(reason, reply)) => {
+                    self.client_rows(true);
                     // The last parts' line before the merge, as for the parts closed by ticks.
                     let ended = self.w.end(reason);
                     self.log_parts();
@@ -248,6 +314,7 @@ impl Writer {
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => {
                     // Dropped without a stop (the extension unloads): end it as a crash.
+                    self.client_rows(true);
                     if let Err(e) = self.w.finish(EndReason::Crash) {
                         eprintln!("[hotwash] {}: finish: {e}", self.run_id);
                     }
@@ -335,6 +402,16 @@ impl Writer {
             self.bad(why);
         }
         for r in parsed.records {
+            if let Record::Core { kind, items } = &r {
+                match self.note(kind, items) {
+                    Ok(true) => continue,
+                    Ok(false) => {}
+                    Err(why) => {
+                        self.bad(&format!("{kind}: {why}"));
+                        continue;
+                    }
+                }
+            }
             match self.rows(r) {
                 Ok((id, rows)) => {
                     for row in rows {
@@ -351,6 +428,55 @@ impl Writer {
                 self.write(self.s_id, s.row());
             }
         }
+    }
+
+    /// Keeps what a record says about clients and owners; whether that is all it is for
+    /// (`net`, `until`: no row).
+    fn note(&mut self, kind: &str, items: &[Sqf]) -> Result<bool, String> {
+        match (kind, items) {
+            ("net", [u, net]) => {
+                let net = batch::text(net)?.to_owned();
+                self.clients.name(net, batch::u32_of(u)?);
+                Ok(true)
+            }
+            ("until", [machine, t]) => {
+                self.clients.until(batch::u32_of(machine)?, batch::time(t)?);
+                Ok(true)
+            }
+            ("net" | "until", _) => Err("not two values".into()),
+            ("owner", [t, u, machine]) => {
+                self.clients
+                    .owner(batch::u32_of(u)?, batch::time(t)?, batch::u32_of(machine)?);
+                Ok(false)
+            }
+            ("client", [t, machine, _, _, Sqf::String(op)]) if op == "on" => {
+                self.clients.on(batch::u32_of(machine)?, batch::time(t)?);
+                Ok(false)
+            }
+            _ => Ok(false),
+        }
+    }
+
+    /// Writes the clients' rows that are complete by now; all that can be with `last`.
+    fn client_rows(&mut self, last: bool) {
+        for r in self.clients.ready(self.seen, last) {
+            let table = self
+                .core
+                .get(r.table)
+                .or_else(|| self.plugins.iter().find(|(_, def)| def.name == r.table));
+            let row = table
+                .ok_or_else(|| format!("client {}: no table {}", r.machine, r.table))
+                .and_then(|(id, def)| Ok((*id, batch::row(def, r.values)?)));
+            match row {
+                Ok((id, row)) => self.write(id, row),
+                Err(why) => self.bad(&why),
+            }
+        }
+        self.counts
+            .clients
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone_from(self.clients.stats());
     }
 
     /// A record's table and rows.

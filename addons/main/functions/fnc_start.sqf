@@ -111,13 +111,13 @@ hotwash_tracks = [];
 hotwash_events = [];
 hotwash_tickN = 0;
 hotwash_lastPush = time;
-// Shots waiting for their projectile's first HitPart or Explode (fnc_fired, fnc_shotEnd; one
+// Shots waiting for their projectile's first HitPart or Explode (fnc_shot, fnc_shotEnd; one
 // whose projectile is gone first goes out from the push without an impact): number ->
 // [the shot record without its impact, projectile]. A new map per run, so a projectile of an
 // earlier run finds nothing.
 hotwash_shots = createHashMap;
 hotwash_shotN = 0;
-// Ammo class -> whether its projectile can explode (fnc_fired: an Explode handler only then).
+// Ammo class -> whether its projectile can explode (fnc_shot: an Explode handler only then).
 hotwash_ammoExplodes = createHashMap;
 // [ticks, tick s, longest tick s, event handler s, pushes, full, then the tick's pieces in s:
 // roster, men, vehicles, group polls, push; then of the push piece the batch's own s (str and
@@ -134,6 +134,8 @@ hotwash_usersGone = [];
 // Markers (fnc_marker): name -> [owner id, channel, state]; name -> time of its last update.
 hotwash_markers = createHashMap;
 hotwash_markerDirty = createHashMap;
+// Clients that record their own men (fnc_hello): machine -> [from when s, last message s, uid, version].
+hotwash_clOn = createHashMap;
 // EntityRespawned's [ms, new, old] for the next tick.
 hotwash_respawns = [];
 // The server row every 10 s (first 10 s in), the environment row every 60 s (first at once).
@@ -193,8 +195,9 @@ isNil {
         addMissionEventHandler ["MarkerUpdated", { ["update", _this select 0] call hotwash_fnc_marker }],
         addMissionEventHandler ["MarkerDeleted", { ["delete", _this select 0] call hotwash_fnc_marker }],
         addMissionEventHandler ["PlayerDisconnected", {
-            params ["", "_uid", "", "", "", "_idstr"];
+            params ["", "_uid", "", "", "_owner", "_idstr"];
             ["gone", _uid, _idstr] call hotwash_fnc_player;
+            [_owner, false] call hotwash_fnc_clientOff;
         }]
     ];
     private _ids = hotwash_meh;
@@ -209,4 +212,7 @@ diag_log text format ["[hotwash] recording %1 to %2; start scan %3 objects in %4
     _scan select 1, (_scan select 0) toFixed 1];
 // Plugins register here (hotwash_fnc_register), before the first push (docs/plugins.md).
 ["hotwash_started", [_runId]] call CBA_fnc_localEvent;
+// Clients with the mod, those here and those to come, announce themselves (fnc_clientLive).
+hotwash_live = [_runId, PROTOCOL];
+publicVariable "hotwash_live";
 _path

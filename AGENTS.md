@@ -71,6 +71,7 @@ Parse Parquet rows, uploads, map pack files, URLs and config this way.
 - Run cargo only through `mise run ...` or `mise exec -- ...`. The toolchain is pinned in `mise.toml` and `rust-toolchain.toml`.
 - Git hooks run through `hk` (fmt, clippy, typos, gitleaks, private names before commit). Do not bypass them.
 - Commits: short imperative subject, then a blank line and the trailer `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` when an agent wrote the change. Never push unless asked.
+- Designs (`docs/superpowers/specs/`) are committed once the owner approved them. Implementation plans (`docs/superpowers/plans/`) are working notes: git-ignored, never committed.
 - Lints (workspace-wide): `clippy::pedantic` warn, `unsafe_code` forbid, `unwrap_used` and `expect_used` denied outside tests.
 - Builds: Windows DLL (extension, cargo-xwin), Windows exe (baker), Linux server, wasm (web). Each check task runs only where it applies.
 - Releases by prefixed tags: `recorder-vX.Y.Z` (PBO plus DLL), `viewer-vX.Y.Z` (container image), `bake-vX.Y.Z` (exe).

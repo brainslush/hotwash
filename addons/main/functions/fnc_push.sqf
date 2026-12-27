@@ -15,10 +15,7 @@ if (_gone isNotEqualTo []) then {
     { hotwash_events pushBack ["objgone", _tms, _x select 1, "deleted"] } forEach _gone;
     hotwash_simple = hotwash_simple select { !isNull (_x select 0) };
 };
-// Shots whose projectile is gone without a HitPart or Explode (fnc_fired): out without an impact.
-private _done = [];
-{ if (isNull (_y select 1)) then { _done pushBack _x } } forEach hotwash_shots;
-{ hotwash_events pushBack ((hotwash_shots deleteAt _x) select 0) } forEach _done;
+call hotwash_fnc_shotSweep;
 if (hotwash_tracks isEqualTo [] && { hotwash_events isEqualTo [] }) exitWith {};
 private _tb = diag_tickTime;
 private _batch = str [NOW_MS, hotwash_tracks, hotwash_events];

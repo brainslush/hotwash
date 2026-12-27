@@ -1,6 +1,6 @@
 #include "..\script_component.hpp"
-// ace_medical_woundReceived, a local event: on the server only for the server's own units
-// (headless-client and player units raise it on their machine, which the server never sees). It
+// ace_medical_woundReceived, a local event: only for this machine's own units (the server never sees
+// a headless client's or player's; with the mod their machine records it). It
 // names the shooter and ammo; the wounds ACE makes of it are read the next frame (fnc_wound), so
 // the order of ACE's own handler and this one does not matter.
 params ["_unit", "", "_shooter", "_ammo"];

@@ -16,6 +16,11 @@ While a run is written its writer holds `run.lock` (an OS file lock, dropped wit
 the file is removed at the end. A run whose lock is held is live: a start's recovery of
 crashed runs (several servers may share one runs folder) skips it.
 
+A table without rows has no file: a reader takes a missing file as no rows. So a run with
+`core.owner` but no `core.client` had no client with the mod. A run without `core.owner` was
+recorded before that table existed: it reads as before, but whether its shots, hits and wounds are
+complete is unknown.
+
 ### run.json
 
 A JSON object. The reader needs only:
@@ -32,8 +37,7 @@ A JSON object. The reader needs only:
 - `part_ms`, `late_ms`: the part span and late window the run was cut with; a native plugin's
   writer (`RunWriter::attach`) cuts its parts by them.
 - `t0`: the mission time at the start, ms (the meta's `t`); `t_base`: what every `t` counts,
-  `"time"` (the mission's `time`, from 0 at the mission's start). `serverTime` is reserved for
-  client-stamped records (none in this version).
+  `"time"` (the server's mission `time`, from 0 at the mission's start).
 - Other keys (run id, mission, world, settings, tags) are free to grow; readers ignore keys
   they do not know.
 
@@ -41,7 +45,8 @@ A JSON object. The reader needs only:
 
 - The core format has one version (`hotwash_format::FORMAT_VERSION`); each plugin has its own.
 - Adding a column with a default (null; so it must be nullable) is a **minor** version: a reader
-  fills the column with nulls when reading older data.
+  fills the column with nulls when reading older data. Adding a table is a minor version too: a
+  reader ignores tables it does not know.
 - Anything else (removing or retyping a column, changing a unit or meaning, adding a column that
   cannot be null) is a **major** version, with a migration in `hotwash_format` that rewrites old runs.
 - A reader refuses a run of a newer major version.
@@ -65,9 +70,11 @@ History: 1.0 the first version.
 | Json | Utf8 | JSON text |
 
 Recorder ids (`u`, `g`, `veh`, `o`) count from 1 per run and are never reused; 0 means none or
-unknown. `t` is mission time in ms (the mission's `time`, from 0 at its start; `serverTime`, the
-server's uptime, is reserved for client stamps). Positions are world metres, x east, y north.
-Every table is timed: `t` first; `src` (machine id) and `arrived` (server time of arrival) are
+unknown. `t` is the server's mission time in ms (its `time`, from 0 at the mission's start), in every row:
+a client measures its clock against the server's and stamps in it. Rows of different machines are
+as exact as that measurement, so a hit may come slightly before its shot. Positions are world
+metres, x east, y north.
+Every table is timed: `t` first; `src` (machine id) and `arrived` (mission time of arrival) are
 null for rows the server stamped itself and set for rows stamped by a client.
 
 ## Tables
@@ -89,7 +96,7 @@ A man, when first seen. `t` is the first sighting.
 | name | Str | no |  | `name`. |
 | player | Bool | no |  | `isPlayer` when first seen. |
 | src | U32 | yes | machine id | Machine that stamped the row; null for rows written by the server itself. |
-| arrived | I64 | yes | ms | Server time the row arrived at the extension; null for server-stamped rows. |
+| arrived | I64 | yes | ms | Mission time the row arrived at the server; null for server-stamped rows. |
 
 ### core.group
 
@@ -103,7 +110,7 @@ A group, when first seen.
 | side | Str | no |  | Its side. |
 | callsign | Str | no |  | `groupId`. |
 | src | U32 | yes | machine id | Machine that stamped the row; null for rows written by the server itself. |
-| arrived | I64 | yes | ms | Server time the row arrived at the extension; null for server-stamped rows. |
+| arrived | I64 | yes | ms | Mission time the row arrived at the server; null for server-stamped rows. |
 
 ### core.vehicle
 
@@ -116,7 +123,7 @@ A vehicle, when first seen.
 | class | Str | no |  | `typeOf`. |
 | side | Str | no |  | `side`; an empty vehicle is `civ`. |
 | src | U32 | yes | machine id | Machine that stamped the row; null for rows written by the server itself. |
-| arrived | I64 | yes | ms | Server time the row arrived at the extension; null for server-stamped rows. |
+| arrived | I64 | yes | ms | Mission time the row arrived at the server; null for server-stamped rows. |
 
 ### core.s
 
@@ -138,7 +145,7 @@ A man's sample (dead-reckoned: sent when he leaves the extrapolation).
 | vx | F32 | no | m/s | Velocity east. |
 | vy | F32 | no | m/s | Velocity north. |
 | src | U32 | yes | machine id | Machine that stamped the row; null for rows written by the server itself. |
-| arrived | I64 | yes | ms | Server time the row arrived at the extension; null for server-stamped rows. |
+| arrived | I64 | yes | ms | Mission time the row arrived at the server; null for server-stamped rows. |
 
 ### core.vs
 
@@ -157,7 +164,7 @@ A vehicle's sample.
 | vy | F32 | no | m/s | Velocity north. |
 | crew | Json | no |  | `[[u, role], ...]` from `fullCrew`, role `driver`, `gunner`, `commander`, `turret` or `cargo`; `[]` when empty. |
 | src | U32 | yes | machine id | Machine that stamped the row; null for rows written by the server itself. |
-| arrived | I64 | yes | ms | Server time the row arrived at the extension; null for server-stamped rows. |
+| arrived | I64 | yes | ms | Mission time the row arrived at the server; null for server-stamped rows. |
 
 ### core.shot
 
@@ -178,7 +185,7 @@ A vehicle's sample.
 | impact_y | F32 | yes | m | Impact north. |
 | impact_z | F32 | yes | m | Impact height, ASL. |
 | src | U32 | yes | machine id | Machine that stamped the row; null for rows written by the server itself. |
-| arrived | I64 | yes | ms | Server time the row arrived at the extension; null for server-stamped rows. |
+| arrived | I64 | yes | ms | Mission time the row arrived at the server; null for server-stamped rows. |
 
 ### core.hit
 
@@ -192,7 +199,7 @@ A vehicle's sample.
 | dmg | F32 | no | 0-1 | Damage of this hit. |
 | d | F32 | no | 0-1 | Damage after it. |
 | src | U32 | yes | machine id | Machine that stamped the row; null for rows written by the server itself. |
-| arrived | I64 | yes | ms | Server time the row arrived at the extension; null for server-stamped rows. |
+| arrived | I64 | yes | ms | Mission time the row arrived at the server; null for server-stamped rows. |
 
 ### core.kill
 
@@ -205,7 +212,7 @@ A vehicle's sample.
 | killer | U32 | no | id | The killer (a vehicle when shot from one); 0 unknown. |
 | by | U32 | no | id | The instigator; 0 unknown. |
 | src | U32 | yes | machine id | Machine that stamped the row; null for rows written by the server itself. |
-| arrived | I64 | yes | ms | Server time the row arrived at the extension; null for server-stamped rows. |
+| arrived | I64 | yes | ms | Mission time the row arrived at the server; null for server-stamped rows. |
 
 ### core.object
 
@@ -221,7 +228,7 @@ A mission object (wall, box, simple object), when first seen.
 | z0 | F32 | no | m | The box's lowest point, ASL. |
 | z1 | F32 | no | m | The box's highest point, ASL. |
 | src | U32 | yes | machine id | Machine that stamped the row; null for rows written by the server itself. |
-| arrived | I64 | yes | ms | Server time the row arrived at the extension; null for server-stamped rows. |
+| arrived | I64 | yes | ms | Mission time the row arrived at the server; null for server-stamped rows. |
 
 ### core.objgone
 
@@ -233,7 +240,7 @@ A mission object deleted or destroyed.
 | o | U32 | no | id | The object. |
 | why | Str | no |  | `deleted` or `destroyed`. |
 | src | U32 | yes | machine id | Machine that stamped the row; null for rows written by the server itself. |
-| arrived | I64 | yes | ms | Server time the row arrived at the extension; null for server-stamped rows. |
+| arrived | I64 | yes | ms | Mission time the row arrived at the server; null for server-stamped rows. |
 
 ### core.gstate
 
@@ -248,7 +255,7 @@ A group's behaviour, modes or current waypoint changed.
 | speed | Str | no |  | `speedMode`. |
 | wp | U32 | no | index | `currentWaypoint`. |
 | src | U32 | yes | machine id | Machine that stamped the row; null for rows written by the server itself. |
-| arrived | I64 | yes | ms | Server time the row arrived at the extension; null for server-stamped rows. |
+| arrived | I64 | yes | ms | Mission time the row arrived at the server; null for server-stamped rows. |
 
 ### core.waypoints
 
@@ -266,7 +273,7 @@ A group's waypoint list changed; one row per waypoint.
 | speed | Str | no |  | Speed mode. |
 | radius | F32 | no | m | Completion radius. |
 | src | U32 | yes | machine id | Machine that stamped the row; null for rows written by the server itself. |
-| arrived | I64 | yes | ms | Server time the row arrived at the extension; null for server-stamped rows. |
+| arrived | I64 | yes | ms | Mission time the row arrived at the server; null for server-stamped rows. |
 
 ### core.mark
 
@@ -278,7 +285,7 @@ A free marker of a test mission (a phase, a manual mark).
 | text | Str | no |  | The mark's text. |
 | fields | Json | no |  | Further fields as a JSON object. |
 | src | U32 | yes | machine id | Machine that stamped the row; null for rows written by the server itself. |
-| arrived | I64 | yes | ms | Server time the row arrived at the extension; null for server-stamped rows. |
+| arrived | I64 | yes | ms | Mission time the row arrived at the server; null for server-stamped rows. |
 
 ### core.player
 
@@ -292,7 +299,7 @@ A player takes a unit or leaves it (connect, disconnect, respawn, team switch, Z
 | unit | U32 | no | id | The unit's recorder id. |
 | op | Str | no |  | `take` or `leave`. |
 | src | U32 | yes | machine id | Machine that stamped the row; null for rows written by the server itself. |
-| arrived | I64 | yes | ms | Server time the row arrived at the extension; null for server-stamped rows. |
+| arrived | I64 | yes | ms | Mission time the row arrived at the server; null for server-stamped rows. |
 
 ### core.member
 
@@ -305,7 +312,7 @@ A unit joins or leaves a group, or the leader changes.
 | group | U32 | no | id | The group. |
 | op | Str | no |  | `join`, `leave` or `leader`. |
 | src | U32 | yes | machine id | Machine that stamped the row; null for rows written by the server itself. |
-| arrived | I64 | yes | ms | Server time the row arrived at the extension; null for server-stamped rows. |
+| arrived | I64 | yes | ms | Mission time the row arrived at the server; null for server-stamped rows. |
 
 ### core.marker
 
@@ -329,7 +336,7 @@ A map marker created, updated or deleted.
 | y | F32 | no | m | Position north. |
 | poly | ListF32 | yes | m | Polyline points as `x0, y0, x1, y1, ...`; null for other shapes. |
 | src | U32 | yes | machine id | Machine that stamped the row; null for rows written by the server itself. |
-| arrived | I64 | yes | ms | Server time the row arrived at the extension; null for server-stamped rows. |
+| arrived | I64 | yes | ms | Mission time the row arrived at the server; null for server-stamped rows. |
 
 ### core.server
 
@@ -344,7 +351,7 @@ Server load, every 10 s.
 | groups | U32 | no | count | Groups. |
 | rec_ms | F32 | no | ms | The recorder's own cost since the last row. |
 | src | U32 | yes | machine id | Machine that stamped the row; null for rows written by the server itself. |
-| arrived | I64 | yes | ms | Server time the row arrived at the extension; null for server-stamped rows. |
+| arrived | I64 | yes | ms | Mission time the row arrived at the server; null for server-stamped rows. |
 
 ### core.env
 
@@ -361,7 +368,7 @@ Environment, every 60 s.
 | sun_or_moon | F32 | no | 0-1 | `sunOrMoon`. |
 | daytime | F32 | no | h | Time of day, hours. |
 | src | U32 | yes | machine id | Machine that stamped the row; null for rows written by the server itself. |
-| arrived | I64 | yes | ms | Server time the row arrived at the extension; null for server-stamped rows. |
+| arrived | I64 | yes | ms | Mission time the row arrived at the server; null for server-stamped rows. |
 
 ### core.side
 
@@ -373,7 +380,7 @@ A unit changes side.
 | unit | U32 | no | id | The unit. |
 | side | Str | no |  | The new side. |
 | src | U32 | yes | machine id | Machine that stamped the row; null for rows written by the server itself. |
-| arrived | I64 | yes | ms | Server time the row arrived at the extension; null for server-stamped rows. |
+| arrived | I64 | yes | ms | Mission time the row arrived at the server; null for server-stamped rows. |
 
 ### core.respawn
 
@@ -385,7 +392,35 @@ A unit respawns.
 | unit | U32 | no | id | The new unit. |
 | old_unit | U32 | yes | id | The unit it replaces; null when unknown. |
 | src | U32 | yes | machine id | Machine that stamped the row; null for rows written by the server itself. |
-| arrived | I64 | yes | ms | Server time the row arrived at the extension; null for server-stamped rows. |
+| arrived | I64 | yes | ms | Mission time the row arrived at the server; null for server-stamped rows. |
+
+### core.owner
+
+Which machine owns a man: when he is first seen, and when the server's poll (once a second) finds
+another owner. A man's shots, hits and wounds are complete while his machine is 2 (the server) or a
+machine that is `on` in `core.client`; otherwise they are what the server saw.
+
+| name | type | nullable | unit | meaning |
+|---|---|---|---|---|
+| t | I64 | no | ms | Mission time (`time`), milliseconds. |
+| u | U32 | no | id | The man. |
+| machine | U32 | no | machine id | The machine that owns him (`owner`); 2 is the server. |
+| src | U32 | yes | machine id | Machine that stamped the row; null for rows written by the server itself. |
+| arrived | I64 | yes | ms | Mission time the row arrived at the server; null for server-stamped rows. |
+
+### core.client
+
+A client with the mod starts or stops recording its own men's shots, hits and wounds.
+
+| name | type | nullable | unit | meaning |
+|---|---|---|---|---|
+| t | I64 | no | ms | Mission time (`time`), milliseconds: for `on` the agreed start, for `off` its last message. |
+| machine | U32 | no | machine id | The client's machine id, as `src` in its rows. |
+| uid | Str | no |  | Its player's `getPlayerUID` (Steam ID), `HC<n>` for a headless client. |
+| version | Str | no |  | The addon's version on that machine. |
+| op | Str | no |  | `on` or `off`. |
+| src | U32 | yes | machine id | Machine that stamped the row; null for rows written by the server itself. |
+| arrived | I64 | yes | ms | Mission time the row arrived at the server; null for server-stamped rows. |
 
 ### core.end
 
@@ -396,7 +431,7 @@ Recording stopped.
 | t | I64 | no | ms | Mission time (`time`), milliseconds. |
 | reason | Str | no |  | `stop`, `mission end`, `crash` or `abandoned` (a new run started while this one was open: its mission was left without `Ended`/`MPEnded`, e.g. `#restart`). |
 | src | U32 | yes | machine id | Machine that stamped the row; null for rows written by the server itself. |
-| arrived | I64 | yes | ms | Server time the row arrived at the extension; null for server-stamped rows. |
+| arrived | I64 | yes | ms | Mission time the row arrived at the server; null for server-stamped rows. |
 
 
 ## Push batch (SQF → extension)
@@ -413,6 +448,7 @@ together. Every command returns `[result, code]`: code 0 is success; an error co
 | `start` | `[run_id, dir, meta_json]` | the run folder; a run still open is ended `abandoned` first |
 | `register` | `[table_def_json]` | the plugin table's id for batch records |
 | `push` | `[batch]` | `""` queued, `"full"` dropped (counted) |
+| `client` | `[machine, arrived_ms, message]` (strings) | as `push`; a client's message, queued in order with the batches |
 | `run` | `[]` | `{"run", "dir", "t0"}` as JSON |
 | `stop` | `[reason]` | the merged run folder once written; `""` when idle |
 | `status` | `[]` | counts as JSON; `{"recording": false}` when idle |
@@ -488,4 +524,28 @@ record = [kind, t, value, ...]           a core table's row
 | `side` | core.side | from the group poll: `side` of the man (`setCaptive`: `civ`; a renegade's `ENEMY` reads `unknown`) |
 | `respawn` | core.respawn | `[t, unit]` or `[t, unit, old_unit]`: `old_unit` left out when the old one was never recorded |
 
+| `owner` | core.owner | `[t, u, machine]`; also what a client's rows are checked against |
+| `client` | core.client | `[t, machine, uid, version, op]`; `on` lets the machine's rows in from `t` |
+| `net` | none | `[u, netId]`: the `netId` of a man or vehicle, by which clients name him |
+| `until` | none | `[machine, t]`: the server records the machine's men again from `t`; its later rows are dropped |
+
 `s` and `end` are not records: samples come from frames, the end from `stop`.
+
+### Client message
+
+What a client with the mod sends once a second (`str` of an array), handed on unread by the
+server's SQF: `[record, ...]`, each `t` already in the server's mission time.
+
+| record | table |
+|---|---|
+| `["shot", t, netId, weapon, ammo, x, y, z, az, el]`, with `impact_x, impact_y, impact_z` after it when seen | core.shot |
+| `["hit", t, netId, instigator's netId, dmg, d]` | core.hit |
+| `["wound", t, netId, part, type, severity]`, with `shooter's netId, ammo` after it when known | ace.wound |
+
+- Nobody is `""` (or nil). `src` is the machine the server saw as the sender (the engine does not
+  tell for a headless client: its own word, taken only for a machine the server knows as one); `arrived` is the mission time of the arrival. A `t` after `arrived` is cut to it and counted.
+- A row is written once its man is known, the sender owned him within 2 s of `t` and the machine was
+  `on` at `t`. It waits up to 10 s of mission time after its arrival for that and for its shooter;
+  then an unknown shooter becomes 0 (null in ace.wound) and any other incomplete row is dropped.
+  At most 5000 rows of one machine wait.
+- `status` counts per machine under `clients`: `rows`, `dropped`, `clamped`, `clamp_max_ms`.

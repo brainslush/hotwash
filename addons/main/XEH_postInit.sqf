@@ -3,7 +3,8 @@
 // frame after postInit, so a mission's initServer.sqf has begun) and hotwash_enabled is on, the run
 // starts as soon as hotwash_minPlayers players are in (headless clients not counted; 0: at once),
 // checked every second. A mission that started its own run (hotwash_fnc_start) keeps it.
-if (!isServer) exitWith {};
+// A client with the mod records its own men instead (fnc_clientInit).
+if (!isServer) exitWith { call AFUNC(clientInit) };
 ["CBA_settingsInitialized", {
     if !(missionNamespace getVariable ["hotwash_enabled", false]) exitWith {
         diag_log text "[hotwash] not recording: hotwash_enabled is off";

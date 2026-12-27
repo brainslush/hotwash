@@ -86,8 +86,8 @@ and checks its table.
 ## The ace plugin (`addons/ace`)
 
 A PBO of its own beside the core's (`hotwash_ace.pbo`, CfgPatches `hotwash_ace`), loaded only
-with ACE medical (`skipWhenMissingDependencies`); server only, no code sent to clients (design
-6.4, path 1). Built on the capture probe (`docs/results/2026-11-26-capture-probe.md`). Plugin
+with ACE medical (`skipWhenMissingDependencies`); on the server, and on a client with the mod for the wounds of
+its own men (`docs/format.md`, "Client message"). Built on the capture probe (`docs/results/2026-11-26-capture-probe.md`). Plugin
 version 1.0. Tables (each with the core's `t`, `src`, `arrived`):
 
 | table | columns | from |
@@ -97,9 +97,11 @@ version 1.0. Tables (each with the core's `t`, `src`, `arrived`):
 | `ace.uncon` | `unit` U32, `on` Bool | `ace_unconscious` (global) |
 | `ace.death` | `unit` U32, `instigator` U32 (nullable), `cause` Str | `ace_killed` (global): ACE's cause (`FatalInjury:Death`, `#scripted`, ...); the instigator for the server's own man `ace_medical_lastInstigator`, else the event's (the owner's), null when nobody |
 
-- **Shooter and ammo** of a wound only for the server's own men (its local
-  `ace_medical_woundReceived`, within 2 s of the wound); for headless-client and player men they
-  are null: the event is local to the owner and `lastInstigator` is not shared.
+- **Shooter and ammo** of a wound come from `ace_medical_woundReceived` (within 2 s of the wound),
+  which only the owner of the man gets. So they are there for the server's own men and for the men
+  of a client with the mod, which then writes the rows (`src` its machine); for the men of a client
+  without the mod they are null. Both machines keep up with every man's wounds, so a man who
+  changes machine is not written twice.
 - **`ace_mode`** compares the ten settings the two presets differ in
   (`tools/probes/capture_probe_presets/`): all as ACE's wiki "Basic" preset → `basic`, all as
   ACE's defaults → `advanced` (the defaults of ACE 3.21.3, read by the capture probe; an ACE that

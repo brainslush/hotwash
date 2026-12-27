@@ -61,6 +61,7 @@ private _t4 = diag_tickTime;
 // yet (one a headless client made, an empty one a man joined), the markers' updates.
 if (_t - hotwash_lastPush >= hotwash_pushS) then {
     ["poll"] call hotwash_fnc_player;
+    call hotwash_fnc_owners;
     {
         if (((_x getVariable ["hotwash_g", ["", 0]]) select 0) != hotwash_run && { (units _x) findIf { _x isKindOf "Man" } >= 0 }) then {
             [_x] call hotwash_fnc_group;

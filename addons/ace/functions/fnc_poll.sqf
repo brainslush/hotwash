@@ -1,5 +1,5 @@
 #include "..\script_component.hpp"
-// Every 0.5 s while recording: the wounds of every man the server knows (its own and remote), from
+// Every 0.5 s while recording (server, or a client that records): the wounds of every man this machine knows (its own and remote), from
 // the shared ace_medical_openWounds (fnc_wound). A man is dropped once dead: his last wounds are
 // read by fnc_death (ace_killed; a remote man's wounds arrive before it, ACE sets them before
 // setDead) and by fnc_hit's next frame read. Its time goes into hotwash_ace_cost [polls, s, longest s]

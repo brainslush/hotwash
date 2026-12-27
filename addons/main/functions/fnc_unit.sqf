@@ -19,6 +19,8 @@ _o setVariable ["hotwash_u", [hotwash_run, _id]];
 _o setVariable [hotwash_nv, _id];
 _o setVariable ["hotwash_last", nil];
 private _tms = NOW_MS;
+// Clients name him by his netId.
+hotwash_events pushBack ["net", _id, netId _o];
 if (_man) then {
     private _g = group _o;
     private _role = if (leader _g == _o) then { "leader" } else { getText (configOf _o >> "role") };
@@ -26,6 +28,10 @@ if (_man) then {
     // The group and side his rows put him in last (core.member, core.side; fnc_member, fnc_groupPoll).
     _o setVariable ["hotwash_ug", _gid];
     _o setVariable ["hotwash_us", side _g];
+    // Who owns him (core.owner; later changes: fnc_owners).
+    private _own = owner _o;
+    _o setVariable ["hotwash_own", _own];
+    hotwash_events pushBack ["owner", _tms, _id, _own];
     // His group's side check (fnc_groupPoll) runs in full at its next poll.
     _g setVariable ["hotwash_gsides", nil];
     if (alive _o) then {

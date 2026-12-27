@@ -19,3 +19,6 @@ include/
 .env
 .local/
 /dist/
+
+# Implementation plans: working notes, kept local (AGENTS.md, "The gate and workflow").
+/docs/superpowers/plans/

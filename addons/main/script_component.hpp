@@ -11,6 +11,6 @@
 // The extension: "hotwash" loads hotwash_x64.so / hotwash_x64.dll (the engine adds _x64; "hotwash_x64" is not found).
 #define EXT "hotwash"
 
-// Now as the rows' t: ms of the mission's time (from 0 at the mission's start; serverTime, the
-// server's uptime, is kept for client stamps) as a decimal string (str keeps six significant digits).
+// Now as the rows' t on the server: ms of the mission's time (from 0 at the mission's start) as a
+// decimal string (str keeps six significant digits).
 #define NOW_MS ((time * 1000) toFixed 0)

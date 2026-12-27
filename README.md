@@ -2,7 +2,7 @@
 
 After-action recording and replay for Arma 3.
 
-- **Recorder**: a CBA server addon and an arma-rs extension that record a mission as Parquet tables (units, vehicles, shots, hits, kills, markers, players, ...), with a plugin interface for SQF and native writers.
+- **Recorder**: a CBA addon for the server (optional for players) and an arma-rs extension that record a mission as Parquet tables (units, vehicles, shots, hits, kills, markers, players, ...), with a plugin interface for SQF and native writers.
 - **Viewer**: a web viewer in Rust (Leptos front end, deck.gl map) that replays a run in the browser, with compile-time plugins.
 - **Baker**: a tool that turns a terrain from the game install into a map pack for the viewer.
 
@@ -25,7 +25,7 @@ Tools come from [mise](https://mise.jdx.dev/) (`mise install`; `mise tasks` list
 
 ## Recording a mission
 
-Server only: load `@CBA;@hotwash` on the server. CBA settings (category "hotwash", all global):
+Load `@CBA;@hotwash` on the server. CBA settings (category "hotwash", all global):
 `hotwash_enabled` (off by default), `hotwash_dir`, `hotwash_minPlayers` (players before the run starts,
 headless clients not counted; 0 at once), `hotwash_partSeconds`, and the movement rule (`hotwash_devM`,
 `hotwash_turnDeg`, `hotwash_gapS`, `hotwash_dmgStep`). A mission turns recording on in its `cba_settings.sqf`
@@ -38,6 +38,21 @@ force hotwash_minPlayers = 0;
 
 Without `force` a global setting loses to the server's value, even its default. Missions and tests
 can also call `[] call hotwash_fnc_start` / `hotwash_fnc_stop` / `["text", fields] call hotwash_fnc_mark`.
+
+### Players and headless clients (optional)
+
+Without the mod they play as always, and the server records what it sees of their men: most shots,
+no hits, ACE wounds without the shooter. A player or headless client that loads `@CBA;@hotwash` too
+records its own men's shots, hits and ACE wounds and sends them to the server; there is nothing to set.
+The run says who recorded what (`core.owner`, `core.client` in [docs/format.md](docs/format.md)).
+
+- A mission with a `CfgRemoteExec` whitelist (`mode = 1`) must allow `hotwash_fnc_clock`,
+  `hotwash_fnc_hello` and `hotwash_fnc_clientData` (called on the server), `hotwash_fnc_clockBack` and
+  `hotwash_fnc_clientState` (called on clients). Otherwise the server goes on recording those men.
+- A server with `verifySignatures` needs a signed release for players to load the mod; there is
+  none yet.
+- Server and players need the same protocol: another version is refused (one line in the server's log)
+  and the server records those men.
 
 Docs: [docs/recorder.md](docs/recorder.md) (design), [docs/format.md](docs/format.md) (the run format),
 [docs/plugins.md](docs/plugins.md) (plugins), [tools/README.md](tools/README.md) (probes and checks).

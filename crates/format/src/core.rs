@@ -310,6 +310,28 @@ pub fn core_tables() -> Vec<TableDef> {
             ],
         ),
         core(
+            "owner",
+            &[
+                c("t", Ty::I64),
+                c("u", Ty::U32),
+                c("machine", Ty::U32),
+                n("src", Ty::U32),
+                n("arrived", Ty::I64),
+            ],
+        ),
+        core(
+            "client",
+            &[
+                c("t", Ty::I64),
+                c("machine", Ty::U32),
+                c("uid", Ty::Str),
+                c("version", Ty::Str),
+                c("op", Ty::Str),
+                n("src", Ty::U32),
+                n("arrived", Ty::I64),
+            ],
+        ),
+        core(
             "end",
             &[
                 c("t", Ty::I64),

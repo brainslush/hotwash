@@ -617,3 +617,252 @@ fn a_partial_finish_is_merged_at_the_next_start() {
     );
     assert_eq!(stop(&ext), run);
 }
+
+/// Starts a run where machine 5 owns man 1 (`2:1`) from 1000 and records from 3000; man 2
+/// (`2:2`) is the server's.
+fn start_with_client(ext: &arma_rs::testing::Extension, runs: &Path) -> PathBuf {
+    let run = start(ext, runs, "client");
+    push(
+        ext,
+        3000,
+        &[
+            &unit_event(1000, 1, "A"),
+            r#"["net",1,"2:1"]"#,
+            r#"["owner","1000",1,5]"#,
+            &unit_event(1000, 2, "B"),
+            r#"["net",2,"2:2"]"#,
+            r#"["owner","1000",2,2]"#,
+            r#"["client","3000",5,"HC1","0.1.0.0","on"]"#,
+        ],
+    );
+    run
+}
+
+fn push(ext: &arma_rs::testing::Extension, t: i64, records: &[&str]) {
+    let records: Vec<String> = records.iter().map(ToString::to_string).collect();
+    let b = batch(t, &[], &records);
+    assert_eq!(call(ext, "push", &[&b]), (String::new(), 0));
+}
+
+/// A client's message, as the server's SQF hands it over.
+fn client(ext: &arma_rs::testing::Extension, machine: u32, arrived: i64, records: &[&str]) {
+    let text = format!("[{}]", records.join(","));
+    let args = [machine.to_string(), arrived.to_string(), text];
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    assert_eq!(call(ext, "client", &args), (String::new(), 0));
+}
+
+fn net_shot(t: i64, net: &str) -> String {
+    format!(r#"["shot","{t}","{net}","arifle_MX_F","B_65x39_Caseless",100.5,200,5.25,90,0.5]"#)
+}
+
+/// The run's status once the writer thread has read `batches` batches.
+fn status_after(ext: &arma_rs::testing::Extension, batches: u64) -> serde_json::Value {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    loop {
+        let st: serde_json::Value = serde_json::from_str(&call(ext, "status", &[]).0).unwrap();
+        if st["batches"].as_u64() >= Some(batches) || std::time::Instant::now() > deadline {
+            return st;
+        }
+        std::thread::yield_now();
+    }
+}
+
+#[test]
+fn a_clients_rows_carry_its_machine_and_arrival() {
+    let tmp = tempfile::tempdir().unwrap();
+    let ext = hotwash::extension().testing();
+    let run = start_with_client(&ext, tmp.path());
+    let shot = r#"["shot","4000","2:1","arifle_MX_F","B_65x39_Caseless",100.5,200,5.25,90,0.5,350.25,200,4]"#;
+    client(
+        &ext,
+        5,
+        4500,
+        &[shot, r#"["hit","4100","2:1","2:2",0.25,0.5]"#],
+    );
+    stop(&ext);
+    let p = run.join("core.shot.parquet");
+    assert_eq!((i64s(&p, "t"), u32s(&p, "u")), (vec![4000], vec![1]));
+    assert_eq!(
+        (u32s(&p, "src"), i64s(&p, "arrived")),
+        (vec![5], vec![4500])
+    );
+    assert_eq!(f32s(&p, "impact_x"), [Some(350.25)]);
+    let p = run.join("core.hit.parquet");
+    assert_eq!((u32s(&p, "u"), u32s(&p, "by")), (vec![1], vec![2]));
+    assert_eq!(
+        (u32s(&p, "src"), i64s(&p, "arrived")),
+        (vec![5], vec![4500])
+    );
+    assert_eq!(f32s(&p, "dmg"), [Some(0.25)]);
+}
+
+#[test]
+fn a_client_row_waits_for_its_man() {
+    let tmp = tempfile::tempdir().unwrap();
+    let ext = hotwash::extension().testing();
+    let run = start_with_client(&ext, tmp.path());
+    client(
+        &ext,
+        5,
+        4500,
+        &[&net_shot(4000, "2:9"), &net_shot(4100, "2:8")],
+    );
+    let man = unit_event(5900, 9, "C");
+    push(
+        &ext,
+        6000,
+        &[&man, r#"["net",9,"2:9"]"#, r#"["owner","5900",9,5]"#],
+    );
+    push(&ext, 15_000, &[]);
+    let st = status_after(&ext, 3);
+    assert_eq!(st["clients"]["5"]["rows"], 1, "{st}");
+    assert_eq!(st["clients"]["5"]["dropped"], 1, "{st}");
+    stop(&ext);
+    assert_eq!(u32s(&run.join("core.shot.parquet"), "u"), [9]);
+}
+
+#[test]
+fn a_handover_is_checked_at_the_shots_time() {
+    let tmp = tempfile::tempdir().unwrap();
+    let ext = hotwash::extension().testing();
+    let run = start_with_client(&ext, tmp.path());
+    client(
+        &ext,
+        5,
+        5600,
+        &[&net_shot(3500, "2:2"), &net_shot(5500, "2:2")],
+    );
+    push(&ext, 6000, &[r#"["owner","6000",2,5]"#]);
+    push(&ext, 9000, &[r#"["owner","9000",2,2]"#]);
+    // Fired while he was the client's, arrived long after he was not.
+    client(&ext, 5, 20_000, &[&net_shot(8000, "2:2")]);
+    stop(&ext);
+    assert_eq!(i64s(&run.join("core.shot.parquet"), "t"), [5500, 8000]);
+}
+
+#[test]
+fn a_backlog_counts_until_the_server_took_over() {
+    let tmp = tempfile::tempdir().unwrap();
+    let ext = hotwash::extension().testing();
+    let run = start_with_client(&ext, tmp.path());
+    push(
+        &ext,
+        16_000,
+        &[
+            r#"["client","5000",5,"HC1","0.1.0.0","off"]"#,
+            r#"["until",5,"16000"]"#,
+        ],
+    );
+    client(
+        &ext,
+        5,
+        20_000,
+        &[&net_shot(15_000, "2:1"), &net_shot(17_000, "2:1")],
+    );
+    push(
+        &ext,
+        20_000,
+        &[r#"["client","22000",5,"HC1","0.1.0.0","on"]"#],
+    );
+    client(&ext, 5, 23_500, &[&net_shot(23_000, "2:1")]);
+    stop(&ext);
+    assert_eq!(i64s(&run.join("core.shot.parquet"), "t"), [15_000, 23_000]);
+    let p = run.join("core.client.parquet");
+    assert_eq!(i64s(&p, "t"), [3000, 5000, 22_000]);
+    assert_eq!(strs(&p, "op"), ["on", "off", "on"]);
+}
+
+#[test]
+fn a_client_clock_ahead_is_cut_and_counted() {
+    let tmp = tempfile::tempdir().unwrap();
+    let ext = hotwash::extension().testing();
+    let run = start_with_client(&ext, tmp.path());
+    client(
+        &ext,
+        5,
+        4600,
+        &[&net_shot(5000, "2:1"), &net_shot(4500, "2:1")],
+    );
+    push(&ext, 5000, &[]);
+    let st = status_after(&ext, 2);
+    assert_eq!(st["clients"]["5"]["clamped"], 1, "{st}");
+    assert_eq!(st["clients"]["5"]["clamp_max_ms"], 400, "{st}");
+    stop(&ext);
+    assert_eq!(i64s(&run.join("core.shot.parquet"), "t"), [4500, 4600]);
+}
+
+#[test]
+fn an_unknown_shooter_is_zero_or_null() {
+    let tmp = tempfile::tempdir().unwrap();
+    let ext = hotwash::extension().testing();
+    let run = start_with_client(&ext, tmp.path());
+    let def = r#"{"name":"ace.wound","version":"1.0","columns":[{"name":"t","type":"I64"},{"name":"unit","type":"U32"},{"name":"part","type":"Str"},{"name":"type","type":"Str"},{"name":"severity","type":"Str"},{"name":"shooter","type":"U32","nullable":true},{"name":"ammo","type":"Str","nullable":true},{"name":"src","type":"U32","nullable":true},{"name":"arrived","type":"I64","nullable":true}]}"#;
+    assert_eq!(call(&ext, "register", &[def]).1, 0);
+    client(
+        &ext,
+        5,
+        4500,
+        &[
+            r#"["hit","4000","2:1","2:7",0.25,0.5]"#,
+            r#"["hit","4100","2:1","",0.25,0.75]"#,
+            r#"["wound","4000","2:1","body","Avulsion","minor","2:7","B_65x39_Caseless"]"#,
+            r#"["wound","4100","2:1","head","Avulsion","large","2:2","B_65x39_Caseless"]"#,
+            r#"["wound","4200","2:1","body","Bruise","minor"]"#,
+        ],
+    );
+    stop(&ext);
+    assert_eq!(u32s(&run.join("core.hit.parquet"), "by"), [0, 0]);
+    let p = run.join("ace.wound.parquet");
+    assert_eq!(u32_opts(&p, "shooter"), [None, Some(2), None]);
+    assert_eq!(u32s(&p, "unit"), [1, 1, 1]);
+    assert_eq!(u32s(&p, "src"), [5, 5, 5]);
+}
+
+#[test]
+fn a_client_sends_only_its_three_kinds() {
+    let tmp = tempfile::tempdir().unwrap();
+    let ext = hotwash::extension().testing();
+    let run = start_with_client(&ext, tmp.path());
+    let kill = r#"["kill","4000","2:1","2:2","2:2"]"#;
+    client(&ext, 5, 4500, &[kill, &net_shot(4100, "2:1")]);
+    assert_eq!(call(&ext, "client", &["5", "4600", "no array"]).1, 0);
+    push(&ext, 5000, &[]);
+    let st = status_after(&ext, 2);
+    assert_eq!(st["bad"], 2, "{st}");
+    stop(&ext);
+    assert_eq!(i64s(&run.join("core.shot.parquet"), "t"), [4100]);
+    assert!(!run.join("core.kill.parquet").exists());
+}
+
+#[test]
+fn a_busy_writer_refuses_no_clients_for_minutes() {
+    let tmp = tempfile::tempdir().unwrap();
+    let ext = hotwash::extension().testing();
+    start_with_client(&ext, tmp.path());
+    // Keeps the writer busy while the rest queues.
+    let shot = net_shot(4000, "2:1");
+    client(&ext, 5, 4500, &vec![shot.as_str(); 50_000]);
+    for i in 0..4_000 {
+        client(&ext, 5, 4500 + i, &[]);
+    }
+    stop(&ext);
+}
+
+#[test]
+fn a_client_cannot_make_the_writer_hold_rows_without_end() {
+    let tmp = tempfile::tempdir().unwrap();
+    let ext = hotwash::extension().testing();
+    let run = start_with_client(&ext, tmp.path());
+    let nobody = net_shot(4000, "2:9");
+    client(&ext, 5, 4500, &vec![nobody.as_str(); 6_000]);
+    push(&ext, 5000, &[]);
+    let st = status_after(&ext, 2);
+    assert_eq!(st["clients"]["5"]["dropped"], 1_000, "{st}");
+    // The next batch settles what is held, so there is room again.
+    push(&ext, 15_000, &[]);
+    status_after(&ext, 3);
+    client(&ext, 5, 15_100, &[&net_shot(15_000, "2:1")]);
+    stop(&ext);
+    assert_eq!(i64s(&run.join("core.shot.parquet"), "t"), [15_000]);
+}

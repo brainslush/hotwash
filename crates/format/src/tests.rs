@@ -80,7 +80,7 @@ fn core_tables_match_the_contract() {
         assert_eq!(def.version, FORMAT_VERSION);
         assert_eq!(def.arrow_schema().fields().len(), def.columns.len());
     }
-    assert_eq!(defs.len(), 21);
+    assert_eq!(defs.len(), 23);
 }
 
 #[test]

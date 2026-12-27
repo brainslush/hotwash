@@ -42,7 +42,7 @@ the record format should be stable early.
 
 - **Server stack:** CBA only plus the recorder's own extension; ACE optional and detected. No
   LAMBS.
-- **Client capture is decided by a load test** (section 6.4): server only, code sent to clients,
+- **Client capture was decided after a load test** (section 6.4: an optional client mod): server only, code sent to clients,
   or a client mod. Remote execution is allowed and BattlEye is off on the group's server.
 - **Locality is not settled.** Whether the server sees every shot of a remote unit, and where its
   projectile ended, is unclear; `Hit` and ACE medical's local events fire where the unit is local.
@@ -154,7 +154,21 @@ state every 0.25 s and pushes it; the extension's writer applies dead reckoning 
 turn, 10 s at most, at once on a pose, lean, damage or vehicle change). The parameters become
 CBA settings and are kept in the `run` record.
 
-### 6.4 Shots and hits from players and headless clients (decided by a load test)
+### 6.4 Shots and hits from players and headless clients (an optional client mod)
+
+**Decided 2026-12-26: an optional mod on clients.** Players load the same `@hotwash` as the
+server; nothing depends on it. The owner of a man records his shots, hits and ACE wounds if the owner
+is the server or a machine with the mod; for all others the server records what it sees. The
+reason: only the owner of a shooter is sure to get all his events in a heavy firefight, and `Hit`
+never reaches the server for a remote man (in `rec_check.sh` `client` the server got none of about
+1000 hits on the men of a client without the mod). The transport is path 2 below, one text per client and
+second, with the code in the mod instead of sent at join. A client stamps in the server's mission
+time, which it measures itself (not `serverTime`). `core.owner` and `core.client` say whose events
+are complete. Design: `docs/superpowers/specs/2026-12-26-client-capture-design.md`; the message:
+`docs/format.md`.
+
+The load test's recommendation (path 1, the server alone) was overruled for completeness. What
+follows is how the choice was prepared.
 
 The user wants no code sent to clients unless it is needed. What the other recorders do (read in
 their source, 2026-11-26):
@@ -294,7 +308,8 @@ baker, M3 viewer, M4 ACE medical complete, M5 statistics per player, Later).
 
 ## 10. Decided by the user (2026-11-26)
 
-- Client capture: the load test of section 6.4 first, then the user picks the path. Avoid sending
+- Client capture (2026-12-26): an optional client mod; the owner's rows replace the server's
+  (section 6.4). Before that: the load test of section 6.4 first, then the user picks the path. Avoid sending
   code to clients if the numbers allow. BattlEye is off.
 - The session server runs Windows: build for Linux and Windows.
 - Latest ACE3, no KAT for now (under review); ACE may be installed on the dev server.

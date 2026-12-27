@@ -494,6 +494,215 @@ ap_phaseMchange = {
     ap_fight = false;
 };
 
+// ---- ap_mode "client" (client capture)
+// The server and two headless clients at once, A with the mod and B without, own four shooters
+// and four targets each, 70 m apart. Each owner counts its own men's FiredMan and Hit in the
+// mission's code: what the run must hold for the server and A ("ccount" lines; ids are recorder
+// numbers). The marks cfire and cend are well before the first and after the last shot, so the
+// counts do not depend on a clock. Then a second run, then A is killed and the server has its men.
+ap_clIds = createHashMapFromArray [["S", 2]];
+ap_clHere = { params ["_m", "_mod"]; ap_clIds set [["B", "A"] select _mod, _m] };
+ap_clDone = createHashMap;
+ap_clReport = { params ["_key", "_fired", "_hit"]; ap_clDone set [_key, [_fired, _hit]] };
+// No round but the ones ap_clFire hands out: the loaded magazine empty, no other.
+ap_clEmpty = {
+    { private _u = _x; { _u removeMagazine _x } forEach magazines _u; _u setAmmo [primaryWeapon _u, 0]; _u setCombatMode "BLUE" } forEach _this;
+};
+// On the owner: count, keep the targets alive (a hit still counts), stand still.
+ap_clPrep = {
+    params ["_shooters", "_targets"];
+    _shooters call ap_clEmpty;
+    {
+        _x disableAI "PATH";
+        _x setSkill 1;
+        _x addEventHandler ["FiredMan", { if (local (_this select 0)) then { ap_clFired = ap_clFired + 1 } }];
+    } forEach _shooters;
+    {
+        _x disableAI "PATH";
+        _x allowDamage true;
+        _x addEventHandler ["HandleDamage", { (_this select 2) min 0.4 }];
+        _x addEventHandler ["Hit", { if (local (_this select 0)) then { ap_clHit = ap_clHit + 1 } }];
+    } forEach _targets;
+};
+// On the owner, scheduled: fire for _s seconds, 5 s for the last bullets, then the counts.
+ap_clFire = {
+    params ["_key", "_shooters", "_targets", "_s", ["_charge", false]];
+    ap_clFired = 0;
+    ap_clHit = 0;
+    { (group _x) setBehaviour "COMBAT"; (group _x) setCombatMode "RED"; _x setUnitPos "UP"; _x reveal [_targets select _forEachIndex, 4] } forEach _shooters;
+    // A placed charge: its projectile lies there and never ends.
+    if (_charge) then {
+        private _u = _shooters select 0;
+        _u addBackpack "B_Carryall_khk";
+        _u addMagazine "DemoCharge_Remote_Mag";
+        sleep 1;
+        _u fire ["DemoChargeMuzzle", "DemoChargeMuzzle", "DemoCharge_Remote_Mag"];
+        sleep 3;
+    };
+    private _t0 = diag_tickTime;
+    while { diag_tickTime - _t0 < _s } do {
+        {
+            private _v = _targets select _forEachIndex;
+            _v setDamage 0;
+            if (primaryWeaponMagazine _x isEqualTo []) then { _x addPrimaryWeaponItem "30Rnd_65x39_caseless_mag" };
+            _x setAmmo [primaryWeapon _x, 30];
+            _x doWatch _v;
+            _x doTarget _v;
+            if (diag_tickTime - _t0 > 3) then { _x forceWeaponFire [currentMuzzle _x, "Single"] };
+        } forEach _shooters;
+        sleep 0.25;
+    };
+    { (group _x) setCombatMode "BLUE"; _x doWatch objNull } forEach _shooters;
+    _shooters call ap_clEmpty;
+    sleep 5;
+    [_key, ap_clFired, ap_clHit] remoteExecCall ["ap_clReport", 2];
+};
+// One round of fire by the owners _who, between the marks, _s seconds; its "ccount" lines.
+ap_clRound = {
+    params ["_name", "_who", "_s", ["_charge", false]];
+    ap_clDone = createHashMap;
+    ["cfire", [["round", _name]]] call hotwash_fnc_mark;
+    sleep 1;
+    {
+        (ap_clMen get _x) params ["_shooters", "_targets"];
+        [_x, _shooters, _targets, _s, _charge] remoteExec ["ap_clFire", owner (_shooters select 0)];
+    } forEach _who;
+    private _t0 = time;
+    waitUntil { sleep 0.5; count ap_clDone == count _who || { time - _t0 > _s + 60 } };
+    sleep 5;
+    ["cend", [["round", _name]]] call hotwash_fnc_mark;
+    {
+        (ap_clMen get _x) params ["_shooters", "_targets"];
+        (ap_clDone getOrDefault [_x, [-1, -1]]) params ["_fired", "_hit"];
+        ["ccount", _name, _x, "machine", owner (_shooters select 0), "fired", _fired, "hit", _hit,
+            "shooters", (_shooters apply { _x call ap_id }) joinString ",", "targets", (_targets apply { _x call ap_id }) joinString ","] call ap_log;
+    } forEach _who;
+};
+ap_clStop = {
+    // Past the extension's 10 s wait for what a row names.
+    sleep 12;
+    ["cstatus", _this, ("hotwash" callExtension ["status", []]) select 0] call ap_log;
+    private _out = ["stop"] call hotwash_fnc_stop;
+    ["rec", "stopped", _out] call ap_log;
+};
+// With ACE=1: a man of the server, of A and of B each wounded through ACE by a server man, where he
+// is local; then A's man goes to the server and the server's man to A, and each is wounded once
+// more; then the server's (now A's) and B's man are killed. The marks bound the windows ("acewin" lines).
+ap_phaseClientAce = {
+    private _s = [west, "B_Soldier_F", [3000, 3000, 0], true] call ap_aceMan;
+    private _men = createHashMap;
+    {
+        private _v = [east, "O_Soldier_F", [3000 + 50 * _forEachIndex, 3100, 0], true] call ap_aceMan;
+        private _m = ap_clIds get _x;
+        if (_m > 2) then { ["moved", [group _v, _m] call ap_toHC, "to", _m] call ap_log };
+        _men set [_x, _v];
+    } forEach ["S", "A", "B"];
+    sleep 5;
+    private _wound = {
+        params ["_v", "_part", "_s"];
+        [_v, 0.4, _part, "bullet", _s] remoteExec ["ace_medical_fnc_addDamageToUnit", _v];
+    };
+    { [_men get _x, "leftleg", _s] call _wound } forEach ["S", "A", "B"];
+    ["acewin", "ids", "s", _s call ap_id, "S", (_men get "S") call ap_id, "A", (_men get "A") call ap_id, "B", (_men get "B") call ap_id] call ap_log;
+    ["cw1"] call hotwash_fnc_mark;
+    sleep 4;
+    ["ch1"] call hotwash_fnc_mark;
+    { (group (_men get (_x select 0))) setGroupOwner (_x select 1) } forEach [["A", 2], ["S", ap_clIds get "A"]];
+    private _t0 = time;
+    waitUntil { sleep 0.5; (owner (_men get "A") == 2 && { owner (_men get "S") == ap_clIds get "A" }) || { time - _t0 > 30 } };
+    ["acewin", "owners", "A", owner (_men get "A"), "S", owner (_men get "S")] call ap_log;
+    sleep 4;
+    ["cw2"] call hotwash_fnc_mark;
+    { [_men get _x, "leftarm", _s] call _wound } forEach ["S", "A"];
+    sleep 4;
+    ["ckd"] call hotwash_fnc_mark;
+    { [_men get _x, 10, "head", "bullet", _s] remoteExec ["ace_medical_fnc_addDamageToUnit", _men get _x] } forEach ["S", "B"];
+    sleep 6;
+    ["cwend"] call hotwash_fnc_mark;
+    "ace" call ap_clStop;
+    ["hc", "want", "stop", 1] call ap_log;
+};
+ap_phaseClient = {
+    private _t0 = time;
+    waitUntil { sleep 0.5; (missionNamespace getVariable ["hotwash_on", false]) || { time - _t0 > 60 } };
+    if !(missionNamespace getVariable ["hotwash_on", false]) exitWith { ["rec", "not started"] call ap_log };
+    { publicVariable _x } forEach ["ap_clEmpty", "ap_clPrep", "ap_clFire"];
+    ["hc", "want", "start", 1] call ap_log;
+    _t0 = time;
+    waitUntil {
+        sleep 2;
+        { [clientOwner, isClass (configFile >> "CfgPatches" >> "hotwash_main")] remoteExecCall ["ap_clHere", 2] } remoteExecCall ["call", -2];
+        count ap_clIds == 3 || { time - _t0 > 400 }
+    };
+    if (count ap_clIds < 3) exitWith { ["rec", "clients missing", ap_clIds] call ap_log };
+    ["clients", "A", ap_clIds get "A", "B", ap_clIds get "B"] call ap_log;
+    if (ap_preset != "") exitWith { call ap_phaseClientAce };
+    ap_clMen = createHashMap;
+    {
+        private _m = ap_clIds get _x;
+        private _gs = createGroup [west, true];
+        private _gt = createGroup [east, true];
+        private _y0 = 3000 + 500 * _forEachIndex;
+        private _shooters = [];
+        private _targets = [];
+        for "_i" from 0 to 3 do {
+            _shooters pushBack (_gs createUnit ["B_Soldier_F", [3000 + 15 * _i, _y0, 0], [], 0, "CAN_COLLIDE"]);
+            private _v = _gt createUnit ["O_Soldier_F", [3000 + 15 * _i, _y0 + 70, 0], [], 0, "CAN_COLLIDE"];
+            removeAllWeapons _v;
+            _v allowDamage false;
+            _targets pushBack _v;
+        };
+        _gs setCombatMode "BLUE";
+        _shooters call ap_clEmpty;
+        { _x setDir 0 } forEach _shooters;
+        sleep 3;
+        if (_m > 2) then { { ["moved", [_x, _m] call ap_toHC, "to", _m] call ap_log } forEach [_gs, _gt] };
+        ap_clMen set [_x, [_shooters, _targets]];
+        [_shooters, _targets] remoteExecCall ["ap_clPrep", _m];
+    } forEach ["S", "A", "B"];
+    // A's switch is 2 s after its hello; with no switch (PROTO=0, no client part) it fires all the same.
+    sleep 15;
+    ["one", ["S", "A", "B"], 60 * ap_recMin] call ap_clRound;
+    "one" call ap_clStop;
+    sleep 3;
+    [] call hotwash_fnc_start;
+    sleep 15;
+    ["two", ["S", "A", "B"], 20] call ap_clRound;
+    if (isNil "hotwash_protocolTest") then {
+        private _a = ap_clIds get "A";
+        // A clock answer from while the mission's time stood still (a briefing), with the shortest
+        // round trip of all: it must not outlive the next one.
+        [[time - 40], { [diag_tickTime, _this select 0] call hotwash_fnc_clockBack }] remoteExecCall ["call", _a];
+        sleep 12;
+        ["clock", ["S", "A"], 8, true] call ap_clRound;
+        // The server's "on" reaching A 2 s after the moment it names: A must not take it as it is.
+        // (Within the 5 s after which A announces itself again; the moment is after the off.)
+        [_a] call hotwash_fnc_clientOff;
+        sleep 3;
+        isNil {
+            private _from = time - 2;
+            hotwash_clOn set [_a, [_from, _from, "late", ""]];
+            hotwash_events pushBack ["client", (_from * 1000) toFixed 0, _a, "late", "", "on"];
+            call hotwash_fnc_push;
+            ["on", _from] remoteExecCall ["hotwash_fnc_clientState", _a];
+        };
+        sleep 20;
+        ["late", ["S", "A"], 8] call ap_clRound;
+    };
+    private _d0 = ap_hcDisc;
+    ["ckill"] call hotwash_fnc_mark;
+    ["hc", "want", "killA"] call ap_log;
+    _t0 = time;
+    waitUntil { sleep 0.5; ap_hcDisc > _d0 || { time - _t0 > 120 } };
+    (ap_clMen get "A") params ["_shooters", "_targets"];
+    waitUntil { sleep 0.5; ((_shooters + _targets) findIf { !local _x }) < 0 || { time - _t0 > 180 } };
+    sleep 3;
+    [_shooters, _targets] call ap_clPrep;
+    ["dead", ["A"], 10] call ap_clRound;
+    "two" call ap_clStop;
+    ["hc", "want", "stop", 1] call ap_log;
+};
+
 // ---- ap_mode "load"
 ap_loadWin = {
     params ["_mode", "_i"];
@@ -626,5 +835,6 @@ ap_phaseLoad = {
     if (ap_mode == "acecost") then { call ap_phaseAceCost };
     if (ap_mode == "load") then { call ap_phaseLoad };
     if (ap_mode == "mchange") then { call ap_phaseMchange };
+    if (ap_mode == "client") then { call ap_phaseClient };
     ["all", "done"] call ap_log;
 };

@@ -109,7 +109,7 @@ fn whole(v: f64) -> Option<i64> {
 }
 
 /// A time: milliseconds as a number or a decimal string.
-fn time(v: &Sqf) -> Result<i64, String> {
+pub(crate) fn time(v: &Sqf) -> Result<i64, String> {
     let bad = || format!("time {v:?} is not ms");
     match v {
         Sqf::Number(n) => whole(*n).ok_or_else(bad),
@@ -143,7 +143,7 @@ fn f32_of(v: &Sqf) -> Result<f32, String> {
 }
 
 /// A whole number 0 to 2^32 - 1.
-fn u32_of(v: &Sqf) -> Result<u32, String> {
+pub(crate) fn u32_of(v: &Sqf) -> Result<u32, String> {
     let n = number(v)?;
     if n.fract() != 0.0 {
         return Err(format!("{n} is not a whole number"));
@@ -153,7 +153,7 @@ fn u32_of(v: &Sqf) -> Result<u32, String> {
         .ok_or_else(|| format!("{n} is not an id or count"))
 }
 
-fn text(v: &Sqf) -> Result<&str, String> {
+pub(crate) fn text(v: &Sqf) -> Result<&str, String> {
     match v {
         Sqf::String(s) => Ok(s),
         other => Err(format!("{other:?} is not a string")),

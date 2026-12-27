@@ -1,20 +1,31 @@
 #include "script_component.hpp"
-// ACE medical as a plugin of the core (design 6.5, docs/plugins.md "ace"), server only: no code is
-// sent to clients (design 6.4, path 1). What the server gets (docs/results/2026-11-26-capture-probe.md):
+// ACE medical as a plugin of the core (design 6.5, docs/plugins.md "ace"), on the server and, for
+// its own men's wounds, on a client with the mod. What the server gets without that (docs/results/2026-11-26-capture-probe.md):
 // ace_unconscious and ace_killed are global CBA events; ace_medical_woundReceived is local, so it
 // gives the shooter and ammo of a wound only for the server's own units; every unit's wounds
 // (ace_medical_openWounds) are shared at once, so the wounds themselves come from that variable.
-if (!isServer) exitWith {};
-PREP(system);
-PREP(start);
-PREP(settings);
 PREP(hit);
 PREP(wound);
 PREP(poll);
-PREP(uncon);
 PREP(death);
-PREP(killer);
+PREP(watch);
 hotwash_ace_run = "";
+["ace_medical_woundReceived", { _this call hotwash_ace_fnc_hit }] call CBA_fnc_addEventHandler;
+["ace_killed", { _this call hotwash_ace_fnc_death }] call CBA_fnc_addEventHandler;
+if (!isServer) exitWith {
+    // With the core's client part (addons/main/functions/fnc_clientState.sqf, fnc_clientDrop.sqf).
+    ["hotwash_client_on", { _this call hotwash_ace_fnc_watch }] call CBA_fnc_addEventHandler;
+    ["hotwash_client_off", {
+        if (hotwash_ace_run == "") exitWith {};
+        [hotwash_ace_pfh] call CBA_fnc_removePerFrameHandler;
+        hotwash_ace_run = "";
+    }] call CBA_fnc_addEventHandler;
+};
+PREP(system);
+PREP(start);
+PREP(settings);
+PREP(uncon);
+PREP(killer);
 // fnc_wound skips a man whose wounds did not change by isEqualTo on hash maps (by content).
 diag_log text format ["[hotwash_ace] hash maps compare by content: %1",
     (createHashMapFromArray [["body", [[20, 1, 0.1, 0.3]]]]) isEqualTo (createHashMapFromArray [["body", [[20, 1, 0.1, 0.3]]]])];
@@ -29,6 +40,4 @@ hotwash_fnc_killerHook = hotwash_ace_fnc_killer;
     [hotwash_ace_pfh] call CBA_fnc_removePerFrameHandler;
     hotwash_ace_run = "";
 }] call CBA_fnc_addEventHandler;
-["ace_medical_woundReceived", { _this call hotwash_ace_fnc_hit }] call CBA_fnc_addEventHandler;
 ["ace_unconscious", { _this call hotwash_ace_fnc_uncon }] call CBA_fnc_addEventHandler;
-["ace_killed", { _this call hotwash_ace_fnc_death }] call CBA_fnc_addEventHandler;

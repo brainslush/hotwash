@@ -1,5 +1,5 @@
 //! The SQF-facing commands (`"hotwash" callExtension [cmd, args]`, the file `hotwash_x64`):
-//! `start`, `register`, `push`, `run`, `stop`, `status`.
+//! `start`, `register`, `push`, `client`, `run`, `stop`, `status`.
 //! Each returns `[result, 0]`, or `[message, 9]` on an error (arma-rs's code for an `Err`);
 //! nothing panics across the FFI boundary. `push` only queues the batch, so a mission's frame
 //! never waits on the disk.
@@ -330,11 +330,39 @@ fn cmd_push(ctx: Context, batch: String) -> Result<String, String> {
     guarded(|| {
         let guard = state(&ctx)?;
         let rec = guard.as_ref().ok_or("not recording")?;
-        match rec.push(batch) {
-            Push::Queued => Ok(String::new()),
-            Push::Full => Ok("full".into()),
-            Push::Closed => Err("the writer stopped (see the server log)".into()),
-        }
+        queued(rec.push(batch))
+    })
+}
+
+fn queued(push: Push) -> Result<String, String> {
+    match push {
+        Push::Queued => Ok(String::new()),
+        Push::Full => Ok("full".into()),
+        Push::Closed => Err("the writer stopped (see the server log)".into()),
+    }
+}
+
+/// A client's message with its machine and the mission time it arrived; answers as `push`.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "arma-rs hands a command its arguments by value"
+)]
+fn cmd_client(
+    ctx: Context,
+    machine: String,
+    arrived: String,
+    message: String,
+) -> Result<String, String> {
+    guarded(|| {
+        let machine = machine
+            .parse()
+            .map_err(|_| format!("machine {machine:?} is not an id"))?;
+        let arrived = arrived
+            .parse()
+            .map_err(|_| format!("time {arrived:?} is not ms"))?;
+        let guard = state(&ctx)?;
+        let rec = guard.as_ref().ok_or("not recording")?;
+        queued(rec.client(machine, arrived, message))
     })
 }
 
@@ -397,6 +425,7 @@ pub fn add(b: arma_rs::ExtensionBuilder) -> arma_rs::ExtensionBuilder {
         .command("start", cmd_start)
         .command("register", cmd_register)
         .command("push", cmd_push)
+        .command("client", cmd_client)
         .command("run", cmd_run)
         .command("stop", cmd_stop)
         .command("status", cmd_status)

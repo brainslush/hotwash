@@ -8,14 +8,17 @@
 // there is kept as a credit of its part and class (hotwash_ace_c, for 1.5 s: the two variables may
 // arrive in two reads; a drop for stitching has no rise and runs out) and taken off the rise, so
 // a reopening is no new wound. type: ACE's wound class name (ace_medical_damage_woundClassNames),
-// severity: minor, medium or large (its size). shooter and ammo: from the server's own
+// severity: minor, medium or large (its size). shooter and ammo: from this machine's own
 // ace_medical_woundReceived of the last 2 s (fnc_hit), else null (a remote unit's).
 // From 0.25 s after his ace.death row (fnc_death) nothing more: the wounds of a corpse (shots
 // into the body) are not his; the 0.25 s let the next frame's read of the lethal hit (fnc_hit)
 // through.
 // A man first seen in the run (hotwash_ace_r not this run) starts from no wounds: ACE makes the
 // variable at a man's first wound (capture probe), so his first sight is that wound; the men who
-// had wounds at the start were taken as they were by fnc_start.
+// had wounds at the start were taken as they were by fnc_watch.
+// Runs on the server and on a client that records. Both keep every man's wounds up to date, but only
+// one writes a row: the client for its own men, the server for all others (CLIENT_HAS). So a man
+// who changes machine is not written twice.
 params ["_unit"];
 if (hotwash_ace_run == "") exitWith {};
 private _now = _unit getVariable "ace_medical_openWounds";
@@ -81,6 +84,9 @@ private _new = [];
     } forEach (_y call _sum);
 } forEach _now;
 if (_new isEqualTo []) exitWith {};
+if (if (isServer) then { CLIENT_HAS(_unit) } else { !CLIENT_OWNS(_unit) }) exitWith {
+    _unit setVariable ["hotwash_ace_hit", nil];
+};
 private _tail = [];
 private _hit = _unit getVariable ["hotwash_ace_hit", []];
 if (_hit isNotEqualTo []) then {
@@ -88,14 +94,22 @@ if (_hit isNotEqualTo []) then {
     _hit params ["_t", "_shooter", "_ammo"];
     if (time - _t < 2) then {
         _tail = [nil, _ammo];
-        if (!isNull _shooter) then { _tail set [0, [_shooter] call hotwash_fnc_id] };
+        if (!isNull _shooter) then {
+            _tail set [0, if (isServer) then { [_shooter] call hotwash_fnc_id } else { netId _shooter }];
+        };
     };
 };
 private _names = missionNamespace getVariable ["ace_medical_damage_woundClassNames", []];
-private _u = [_unit] call hotwash_fnc_id;
+private _u = if (isServer) then { [_unit] call hotwash_fnc_id } else { netId _unit };
 {
     _x params ["_part", "_class"];
     private _id = floor (_class / 10);
-    ["ace.wound", [_u, toLowerANSI _part, _names param [_id, str _id],
-        ["minor", "medium", "large"] param [_class mod 10, "unknown"]] + _tail] call hotwash_fnc_record;
+    private _row = [_u, toLowerANSI _part, _names param [_id, str _id],
+        ["minor", "medium", "large"] param [_class mod 10, "unknown"]] + _tail;
+    if (isServer) then {
+        ["ace.wound", _row] call hotwash_fnc_record;
+    } else {
+        // Sent by fnc_clientPush (docs/format.md, "Client message").
+        hotwash_events pushBack (["wound", CLIENT_MS] + _row);
+    };
 } forEach _new;
