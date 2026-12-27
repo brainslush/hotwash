@@ -76,10 +76,30 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
+  windows:
+    name: start hotwash-bake.exe
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: hotwash-bake-${{ github.sha }}
+      # There is no game here, so a bake can only fail, but with the program's own message.
+      - name: Start it
+        shell: bash
+        run: |
+          ./hotwash-bake.exe --version
+          code=0
+          ./hotwash-bake.exe --game nowhere --world VR --packs packs 2> message || code=$?
+          cat message
+          [ "$code" -eq 1 ]
+          grep nowhere message
+
   release:
     name: release
     if: github.ref_type == 'tag'
-    needs: build
+    needs: [build, windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -93,4 +113,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" hotwash-bake.exe hotwash-bake-linux-x64 --verify-tag --title "$TAG" --notes "The baker for Windows and Linux. How to use it is in the README."
+        run: gh release create "$TAG" hotwash-bake.exe hotwash-bake-linux-x64 --verify-tag --latest=false --title "$TAG" --notes "The baker for Windows and Linux. How to use it is in the README."

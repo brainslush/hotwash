@@ -65,7 +65,7 @@ The run says who recorded what (`core.owner`, `core.client` in [docs/format.md](
 hotwash-bake --game "C:\Games\Arma 3" --mod "C:\Games\Arma 3\@CUP" --world Altis --packs D:\packs
 ```
 
-- It runs on Windows and Linux. On Windows it needs the Microsoft Visual C++ runtime (2015 or later); a downloaded Linux program needs `chmod +x`.
+- It runs on Windows and Linux. A downloaded Linux program needs `chmod +x`.
 - `--game` is the folder with `addons` in it. The add-ons the game always loads are found there.
 - `--mod` is needed for each mod and each Creator DLC, in the server's order. A mod without an `addons` folder is passed over.
 - Messages go to stderr; stdout has one line, the pack's folder.

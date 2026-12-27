@@ -41,6 +41,8 @@ run = "cargo build --release -p hotwash-bake"
 [tasks.build-bake-windows]
 description = "release build of the baker for Windows (target/x86_64-pc-windows-msvc/release/hotwash-bake.exe, through cargo-xwin)"
 dir = "{{config_root}}"
+# The C runtime goes into the exe, so it starts on a PC without the Visual C++ runtime.
+env = { RUSTFLAGS = "-C target-feature=+crt-static" }
 run = "cargo xwin build --release -p hotwash-bake --target x86_64-pc-windows-msvc"
 
 [tasks.build-mod]
