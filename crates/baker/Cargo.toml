@@ -1,0 +1,21 @@
+[package]
+name = "hotwash-bake"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+arma_terrain = { git = "https://github.com/brainslush/arma-terrain", rev = "4c0978b6699c1c4282bf0399db5422deac1fdb19" }
+arma_terrain_bake = { git = "https://github.com/brainslush/arma-terrain", rev = "4c0978b6699c1c4282bf0399db5422deac1fdb19" }
+arma_terrain_pack = { git = "https://github.com/brainslush/arma-terrain", rev = "4c0978b6699c1c4282bf0399db5422deac1fdb19" }
+clap = { version = "4.6", features = ["derive"] }
+thiserror = "2"
+thread-priority = "3.1"
+
+[dev-dependencies]
+arma_terrain_testkit = { git = "https://github.com/brainslush/arma-terrain", rev = "4c0978b6699c1c4282bf0399db5422deac1fdb19" }
+tempfile = "3"
+
+[lints]
+workspace = true

@@ -8,7 +8,8 @@ After-action recording and replay for Arma 3.
 
 A *hotwash* is the short debrief right after an action.
 
-Status: the recorder works (milestone 1); the viewer comes next.
+Status: the recorder works (milestone 1), the baker builds map packs; the viewer comes next.
+
 ## Build
 
 Tools come from [mise](https://mise.jdx.dev/) (`mise install`; `mise tasks` lists the tasks).
@@ -16,6 +17,7 @@ Tools come from [mise](https://mise.jdx.dev/) (`mise install`; `mise tasks` list
 
 - `mise run build-ext`: `target/release/libhotwash.so`.
 - `mise run build-ext-windows`: `hotwash.dll` for `x86_64-pc-windows-msvc` through `cargo-xwin` (needs `clang`, `lld` and `llvm` from the system: `sudo apt install clang lld llvm`).
+- `mise run build-bake`: `target/release/hotwash-bake` for Linux; `mise run build-bake-windows`: `hotwash-bake.exe`, through `cargo-xwin` too.
 - `mise run get-cba` / `get-ace`: the latest CBA_A3 / ACE3 into the server folder.
 - `mise run build-mod`: the addon PBOs (`.hemttout/build/addons/hotwash_main.pbo`, `hotwash_ace.pbo`).
 - `mise run deploy`: PBOs and `hotwash_x64.so` into `$ARMA_SERVER_DIR/@hotwash` (`HOTWASH_MOD` overrides);
@@ -54,6 +56,23 @@ The run says who recorded what (`core.owner`, `core.client` in [docs/format.md](
   none yet.
 - Server and players need the same protocol: another version is refused (one line in the server's log)
   and the server records those men.
+
+## Baking a map pack
+
+`hotwash-bake` turns one terrain into a [map pack](https://github.com/brainslush/arma-terrain/blob/main/docs/mappack.md):
+
+```
+hotwash-bake --game "C:\Games\Arma 3" --mod "C:\Games\Arma 3\@CUP" --world Altis --packs D:\packs
+```
+
+- It runs on Windows and Linux. On Windows it needs the Microsoft Visual C++ runtime (2015 or later); a downloaded Linux program needs `chmod +x`.
+- `--game` is the folder with `addons` in it. The add-ons the game always loads are found there.
+- `--mod` is needed for each mod and each Creator DLC, in the server's order. A mod without an `addons` folder is passed over.
+- Messages go to stderr; stdout has one line, the pack's folder.
+- Exit code 0: the pack is there. It may have holes where files of the game are missing or damaged; the messages name some of them, `index.json` in the pack all. 1: it failed. 2: wrong arguments.
+- Running it again builds only what has changed. It stops instead of making a pack poorer, for example when a mod was forgotten.
+- Altis takes about 10 seconds and 1.1 GB of memory. The program runs at low priority. It does not check whether an Arma server is running.
+- The icon pictures of a dedicated server are blank. A pack with icons has to be baked from the full game.
 
 Docs: [docs/recorder.md](docs/recorder.md) (design), [docs/format.md](docs/format.md) (the run format),
 [docs/plugins.md](docs/plugins.md) (plugins), [tools/README.md](tools/README.md) (probes and checks).

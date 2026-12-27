@@ -4,6 +4,9 @@ ignore = [
     # links it for its temporal types; the recorder writes times as i64 milliseconds and never
     # calls chrono. Revisit with the next arrow major.
     { id = "RUSTSEC-2026-0543", reason = "unmaintained, pulled in by arrow-array, not used by us" },
+    # `derivative` is unmaintained, informational only, with no successor release.
+    # arma-file-formats uses it for derives, so it runs only while compiling.
+    { id = "RUSTSEC-2024-0388", reason = "unmaintained, build time only, pulled in by arma-file-formats" },
 ]
 
 [licenses]
@@ -19,3 +22,8 @@ wildcards = "deny"
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+# Terrain reading is shared by git; it needs its fork of arma-file-formats (its AGENTS.md).
+allow-git = [
+    "https://github.com/brainslush/arma-terrain",
+    "https://github.com/brainslush/arma-file-formats-rs",
+]

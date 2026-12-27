@@ -33,6 +33,16 @@ description = "release build of the extension for Windows (target/x86_64-pc-wind
 dir = "{{config_root}}"
 run = "cargo xwin build --release -p hotwash --target x86_64-pc-windows-msvc"
 
+[tasks.build-bake]
+description = "release build of the baker (target/release/hotwash-bake)"
+dir = "{{config_root}}"
+run = "cargo build --release -p hotwash-bake"
+
+[tasks.build-bake-windows]
+description = "release build of the baker for Windows (target/x86_64-pc-windows-msvc/release/hotwash-bake.exe, through cargo-xwin)"
+dir = "{{config_root}}"
+run = "cargo xwin build --release -p hotwash-bake --target x86_64-pc-windows-msvc"
+
 [tasks.build-mod]
 description = "the addon PBO (hemtt build; needs the CBA headers from get-cba)"
 run = "tools/dev/build_mod.sh"

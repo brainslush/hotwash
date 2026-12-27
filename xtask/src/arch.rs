@@ -7,6 +7,7 @@ const RULES: &[(&str, &[&str])] = &[
     ("hotwash_format", &[]),
     ("hotwash_writer", &["hotwash_format"]),
     ("hotwash", &["hotwash_format", "hotwash_writer"]),
+    ("hotwash-bake", &[]),
     ("hotwash-synth", &["hotwash_format", "hotwash_writer"]),
     ("xtask", &[]),
 ];

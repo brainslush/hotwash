@@ -2,7 +2,7 @@
 
 Arma 3 after-action recording and replay: a CBA server addon with an arma-rs extension that records missions as Parquet runs, a web viewer with plugins, and a baker that turns terrains into map packs. One Rust workspace (monorepo). Design (local, not in git): `docs/superpowers/specs/2026-12-26-hotwash-design.md`.
 
-Status: the recorder is in (`crates/format`, `crates/writer`, `crates/extension`, `addons/`, `tools/`); the viewer and baker crates follow.
+Status: the recorder is in (`crates/format`, `crates/writer`, `crates/extension`, `addons/`, `tools/`) and so is the baker (`crates/baker`); the viewer crates follow.
 
 ## Vocabulary
 - **Run**: one recorded mission, a folder of Parquet tables in format v1 (`docs/format.md` once moved in).
@@ -72,8 +72,8 @@ Parse Parquet rows, uploads, map pack files, URLs and config this way.
 - Commits: short imperative subject, then a blank line and the trailer `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` when an agent wrote the change. Never push unless asked.
 - Designs and implementation plans (`docs/superpowers/`) are working notes: git-ignored, never committed. What others need to know goes into the docs, the contracts and the issues.
 - Lints (workspace-wide): `clippy::pedantic` warn, `unsafe_code` forbid, `unwrap_used` and `expect_used` denied outside tests.
-- Builds: Windows DLL (extension, cargo-xwin), Windows exe (baker), Linux server, wasm (web). Each check task runs only where it applies.
-- Releases by prefixed tags: `recorder-vX.Y.Z` (PBO plus DLL), `viewer-vX.Y.Z` (container image), `bake-vX.Y.Z` (exe).
+- Builds: Windows DLL (extension, cargo-xwin), Windows exe and Linux program (baker), Linux server, wasm (web). Each check task runs only where it applies.
+- Releases by prefixed tags: `recorder-vX.Y.Z` (PBO plus DLL), `viewer-vX.Y.Z` (container image), `bake-vX.Y.Z` (both programs).
 - Performance budgets of the viewer are browser tests (Altis-sized data); a change that breaks a budget is not done.
 
 ## Public repo rules

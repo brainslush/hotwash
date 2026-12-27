@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/format", "crates/writer", "crates/extension", "tools/synth", "xtask"]
+members = ["crates/format", "crates/writer", "crates/extension", "crates/baker", "tools/synth", "xtask"]
 # the load test's throwaway extension builds on its own (tools/loadtest/README.md)
 exclude = ["tools/loadtest/ext"]
 
