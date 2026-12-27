@@ -11,7 +11,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use arma_rs::{Context, ContextState};
 use hotwash_format::{Column, TableDef, Ty, Version};
-use hotwash_writer::{EndReason, RunMeta, WriterOpts};
+use hotwash_writer::{EndReason, RunMeta, WorldVersion, WriterOpts};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
@@ -40,6 +40,9 @@ fn state(ctx: &Context) -> Result<MutexGuard<'_, Option<Recorder>>, String> {
 struct MetaRaw {
     mission: String,
     world: String,
+    /// The terrain's version, any JSON: a bad one must not stop a run.
+    #[serde(default)]
+    world_version: Value,
     /// Mission time at the start, ms (a number or a decimal string).
     t: Value,
     #[serde(default)]
@@ -128,6 +131,18 @@ fn setting(s: &mut Map<String, Value>, key: &str, default: f64) -> Result<f64, S
         .ok_or_else(|| format!("setting {key}: {v} is not a positive number"))
 }
 
+/// The terrain's version, if the mission sent a valid one.
+fn world_version(value: &Value) -> Option<WorldVersion> {
+    if value.is_null() {
+        return None;
+    }
+    let version = value.as_str().and_then(|text| text.parse().ok());
+    if version.is_none() {
+        eprintln!("[hotwash] {value} is no terrain version, left out");
+    }
+    version
+}
+
 /// The run record, the movement rule, the part span and `t0` from the meta JSON.
 #[allow(clippy::cast_possible_truncation)]
 fn read_meta(text: &str) -> Result<(RunMeta, Rule, WriterOpts, i64), String> {
@@ -150,6 +165,7 @@ fn read_meta(text: &str) -> Result<(RunMeta, Rule, WriterOpts, i64), String> {
     let meta = RunMeta {
         mission: m.mission,
         world: m.world,
+        world_version: world_version(&m.world_version),
         started_utc: now_utc(),
         t0,
         tags: m.tags.unwrap_or_else(|| Value::Object(Map::new())),
@@ -479,6 +495,25 @@ mod tests {
             read_meta(r#"{"mission":"m","world":"VR","t":1,"settings":{"dev_m":-1}}"#).is_err()
         );
         assert!(read_meta(r#"{"mission":"m","world":"VR","t":"soon"}"#).is_err());
+    }
+
+    #[test]
+    fn a_malformed_world_version_does_not_stop_a_run() {
+        let read = |more: &str| {
+            let text = format!(r#"{{"mission":"m","world":"VR","t":1{more}}}"#);
+            read_meta(&text).unwrap().0.world_version
+        };
+        let version = "0123456789".repeat(4);
+        let known = read(&format!(r#","world_version":"{version}""#));
+        assert_eq!(known.unwrap().to_string(), version);
+        for more in [
+            "",
+            r#","world_version":"""#,
+            r#","world_version":"x""#,
+            r#","world_version":1"#,
+        ] {
+            assert_eq!(read(more), None, "{more}");
+        }
     }
 
     #[test]

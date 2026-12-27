@@ -1017,6 +1017,7 @@ dependencies = [
  "arrow-select",
  "hotwash_format",
  "parquet",
+ "proptest",
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",

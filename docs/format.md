@@ -38,6 +38,11 @@ A JSON object. The reader needs only:
   writer (`RunWriter::attach`) cuts its parts by them.
 - `t0`: the mission time at the start, ms (the meta's `t`); `t_base`: what every `t` counts,
   `"time"` (the server's mission `time`, from 0 at the mission's start).
+- `world_version`: the version of the terrain `world`, 40 lower-case hex digits: the SHA-1 at the
+  end of the PBO that holds the world file, as the game gives it. It is the terrain version of a
+  [map pack](https://github.com/brainslush/arma-terrain/blob/main/docs/mappack.md), so it says
+  which pack shows the terrain as it was. It is missing in runs recorded before the key existed
+  and when the game gives none (a PBO without a checksum).
 - Other keys (run id, mission, world, settings, tags) are free to grow; readers ignore keys
   they do not know.
 
@@ -472,8 +477,10 @@ together. Every command returns `[result, code]`: code 0 is success; an error co
 
 ### Meta JSON
 
-`{"mission": "...", "world": "...", "t": "<ms>", "settings": {...}, "tags": {...}}`. `t` is
-the mission time at the start in ms (a number or a decimal string), the run's `t0`. The
+`{"mission": "...", "world": "...", "world_version": "<40 hex digits>", "t": "<ms>", "settings": {...},
+"tags": {...}}`. `world_version` may be missing; one that is not 40 hex digits is left out, and the
+run starts all the same. `t` is the mission time at the start in ms (a number or a decimal string),
+the run's `t0`. The
 settings the extension reads, filled with these defaults when missing and written to
 `run.json` as used: `dev_m` 1, `turn_deg` 20, `gap_s` 10, `dmg_step` 0.05, `tick_s` 0.25,
 `part_s` 60 (a part's span). Other settings and the tags are kept as given.

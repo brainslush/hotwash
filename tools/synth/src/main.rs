@@ -214,6 +214,7 @@ fn open(o: &Opts) -> Res<(RunWriter, Tables)> {
     let meta = RunMeta {
         mission: "synthetic".into(),
         world: "Stratis".into(),
+        world_version: None,
         started_utc: "2026-11-26T00:00:00Z".into(),
         t0: 0,
         tags: serde_json::json!({"synthetic": true, "seed": o.seed}),

@@ -12,9 +12,11 @@ use std::path::{Path, PathBuf};
 use arrow_array::{Array, Int64Array, RecordBatch, StringArray};
 use hotwash_format::{core_tables, Column, TableDef, Ty, Version};
 use hotwash_writer::{
-    is_live, recover, EndReason, Row, RunMeta, RunWriter, TableId, Value, WriteError, WriterOpts,
+    is_live, recover, EndReason, Row, RunMeta, RunWriter, TableId, Value, WorldVersion, WriteError,
+    WriterOpts,
 };
 use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
+use proptest::prelude::*;
 
 const OPTS: WriterOpts = WriterOpts {
     part_ms: 60_000,
@@ -25,6 +27,7 @@ fn meta() -> RunMeta {
     RunMeta {
         mission: "probe".into(),
         world: "VR".into(),
+        world_version: None,
         started_utc: "2026-11-26T12:00:00Z".into(),
         t0: 0,
         tags: serde_json::json!(["test"]),
@@ -461,6 +464,36 @@ fn recover_twice_adds_no_second_end() {
         json["plugins"],
         serde_json::json!([{"name": "core", "version": "1.0"}])
     );
+}
+
+proptest! {
+    #[test]
+    fn a_world_version_is_40_hex_digits(text in "[0-9a-fA-F]{40}") {
+        let version: WorldVersion = text.parse().unwrap();
+        prop_assert_eq!(version.to_string(), text.to_lowercase());
+        for bad in [&text[1..], &format!("{text}0"), &format!("g{}", &text[1..]), "", &"é".repeat(20)] {
+            prop_assert!(bad.parse::<WorldVersion>().is_err(), "{:?}", bad);
+        }
+    }
+}
+
+#[test]
+fn run_json_names_the_world_version_when_known() {
+    let version = "ab".repeat(20);
+    for known in [Some(version.as_str()), None] {
+        let tmp = tempfile::tempdir().unwrap();
+        let meta = RunMeta {
+            world_version: known.map(|v| v.parse().unwrap()),
+            ..meta()
+        };
+        drop(RunWriter::create(tmp.path(), "run1", &meta, OPTS).unwrap());
+        // After a crash too.
+        recover(&run(tmp.path())).unwrap();
+        let text = std::fs::read_to_string(run(tmp.path()).join("run.json")).unwrap();
+        let json: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let named = json.get("world_version").map(|v| v.as_str().unwrap());
+        assert_eq!(named, known);
+    }
 }
 
 #[test]

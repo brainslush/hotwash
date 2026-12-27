@@ -8,6 +8,7 @@ mod migrate;
 mod part;
 mod recover;
 mod value;
+mod world;
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -21,6 +22,7 @@ use crate::part::{part_path, write_file, FileMeta, Part};
 pub use migrate::rename_legacy_keys;
 pub use recover::{has_parts, is_live, recover};
 pub use value::{Row, Value};
+pub use world::{WorldVersion, WorldVersionError};
 
 /// The table that ends a run.
 const END: &str = "core.end";
@@ -70,6 +72,8 @@ pub struct RunMeta {
     pub mission: String,
     /// The map.
     pub world: String,
+    /// The map's version, when the game gives one.
+    pub world_version: Option<WorldVersion>,
     /// When it started, UTC.
     pub started_utc: String,
     /// Mission time (`time`) at the start, ms: `run.json`'s `t0`, beside `t_base` `"time"`.
@@ -202,7 +206,7 @@ impl RunWriter {
         // Locked before run.json is written: a folder that is a run is never seen unlocked
         // while its writer lives.
         let lock = recover::lock(&run_dir)?.ok_or_else(|| WriteError::Live(run_dir.clone()))?;
-        let json = serde_json::json!({
+        let mut json = serde_json::json!({
             "format": FORMAT_VERSION.to_string(),
             "run": run_id,
             "mission": run.mission,
@@ -215,6 +219,9 @@ impl RunWriter {
             "part_ms": opts.part_ms,
             "late_ms": opts.late_ms,
         });
+        if let Some(version) = &run.world_version {
+            json["world_version"] = version.to_string().into();
+        }
         write_json(&run_dir, &json)?;
         let mut w = Self::new(run_dir, opts, None);
         w.lock = Some(lock);

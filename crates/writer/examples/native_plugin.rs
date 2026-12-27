@@ -49,6 +49,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let meta = RunMeta {
                 mission: "example".into(),
                 world: "VR".into(),
+                world_version: None,
                 started_utc: "2026-11-28T00:00:00Z".into(),
                 t0: 0,
                 tags: serde_json::json!({}),

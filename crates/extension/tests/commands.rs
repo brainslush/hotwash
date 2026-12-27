@@ -564,6 +564,7 @@ fn run_meta() -> hotwash_writer::RunMeta {
     hotwash_writer::RunMeta {
         mission: "m".into(),
         world: "VR".into(),
+        world_version: None,
         started_utc: "2026-11-26T12:00:00Z".into(),
         t0: 0,
         tags: serde_json::json!({}),

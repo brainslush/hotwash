@@ -364,6 +364,7 @@ mod tests {
         let meta = RunMeta {
             mission: "m".into(),
             world: "VR".into(),
+            world_version: None,
             started_utc: "2026-11-28T00:00:00Z".into(),
             t0: 0,
             tags: serde_json::json!({}),

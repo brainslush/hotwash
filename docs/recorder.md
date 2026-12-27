@@ -253,7 +253,8 @@ fewer, larger pushes; a flatter batch; `callExtension` with an array of strings 
 
 ```
 <runs>/<run id>/
-  run.json                         the run record, the plugins and their versions, the settings
+  run.json                         the run record (with the terrain's version), the plugins and
+                                   their versions, the settings
   core.s/part-0001.parquet ...     one closed file per table per part (default 60 s)
   core.kill/part-0001.parquet ...
   ace.wound/part-0001.parquet ...

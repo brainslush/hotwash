@@ -74,6 +74,8 @@ private _meta = createHashMapFromArray [
     ["settings", _settings],
     ["tags", _tags]
 ];
+private _version = [] call hotwash_fnc_worldVersion;
+if (_version != "") then { _meta set ["world_version", _version] };
 private _ret = ["start", [_runId, _dir, _meta call CBA_fnc_encodeJSON]] call hotwash_fnc_extCall;
 _ret params ["_path", "_code"];
 if (_code != 0 || { _path == "" }) exitWith {
