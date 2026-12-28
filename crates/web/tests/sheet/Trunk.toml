@@ -1,0 +1,5 @@
+[build]
+target = "index.html"
+dist = "../../../../target/sheet"
+release = true
+filehash = false

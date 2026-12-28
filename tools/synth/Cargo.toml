@@ -5,6 +5,9 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
+[lib]
+name = "hotwash_synth"
+
 [[bin]]
 name = "hotwash-synth"
 path = "src/main.rs"
@@ -12,6 +15,7 @@ path = "src/main.rs"
 [dependencies]
 hotwash_format = { path = "../../crates/format" }
 hotwash_writer = { path = "../../crates/writer" }
+arma_terrain_pack = { git = "https://github.com/brainslush/arma-terrain", rev = "06d6ec9b4bab780a273aa97c95e9632b03f23da8" }
 serde_json = "1"
 arrow-array = "60"
 parquet = { version = "60", default-features = false, features = ["arrow", "zstd"] }

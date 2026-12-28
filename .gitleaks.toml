@@ -1,2 +1,6 @@
 [extend]
 useDefault = true
+
+[[allowlists]]
+description = "built from npm packages (mise run build:bundle)"
+paths = ['''crates/web/js/dist/''', '''node_modules/''']

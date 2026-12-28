@@ -226,8 +226,29 @@ dropped with its window. `Scene::layers` is asked for every picture, so work bel
 **Columns** are read by name and type: `numbers`, `flags`, `texts`, `lists`. A Json column is text; a
 plugin may use `serde_json` for it.
 
-**Layers** are plain numbers: east, north and height in metres, colours as red, green, blue, alpha.
-There are points and lines. No renderer type appears, and a plugin never calls the renderer.
+**Layers** say what things are and where, never how they look. Places are east, north and height in
+metres. A layer keeps its id from picture to picture. There are five kinds:
+
+| Layer | An entry is | Drawn |
+|---|---|---|
+| `Areas` | a circle, or an outline with holes; its inside, its edge or both | on the ground, below roads |
+| `Lines` | two points or more, solid or dashed, with an arrow at the end or not, a width in pixels | above buildings |
+| `Points` | a place and a radius in metres, at least 2 pixels | with the lines |
+| `Symbols` | a `Man`, `Dead`, `Vehicle` or `Group` with a heading and a state (`Other`, `Unconscious`, `Dead`) | above lines, as large at every zoom |
+| `Labels` | a text beside a place, shown as it is | on top |
+
+Within a kind, layers lie in the order given, and plugins in the order of the build. An entry has a
+**strength** from 0 to 1, for example for a shot that fades. One that carries a `ThingId` (a man, a
+vehicle or a group by the recorder's number) can be clicked. A layer is refused if an entry has no
+size or a value that is not a number.
+
+**A plugin gives a tone, never a colour.** The page has more than one look of the map and picks a
+colour for each: `Side` for what belongs to a side, `Plain`, `Muted`, `Good`, `Warning`, `Bad`,
+`Shot`, `Scale` from 0 (bad) to 1 (good), and `Marker` for the colours a map marker has in the game.
+
+**The moment** (`Now`) has the time shown, the metres of the map in a pixel, so that a crowd seen from
+far can become one symbol, and what the person picked, which the page marks itself. No type of the
+renderer appears, and a plugin never calls it.
 
 **Browser and server.** One crate serves both, split by `#[cfg(target_arch = "wasm32")]`: `panel` is
 built only for the browser, `derive` only for the server. A derived table is named
@@ -245,7 +266,7 @@ leptos = { version = "=0.8.23", features = ["csr"] }
 ```
 
 **Not designed yet:** how a build lists its plugins, once for both sides, also in a project of its own
-(#15); more kinds of layer (#16); timeline marks and the table inspector (#17).
+(#15); timeline marks, options, symbols of a plugin's own and the table inspector (#17).
 
 ### Example
 
@@ -337,14 +358,19 @@ struct PingScene {
 }
 
 impl Scene for PingScene {
-    fn layers(&self, t: MissionTime) -> Vec<Layer> {
+    fn layers(&self, now: &Now) -> Vec<Layer> {
         let shown = self
             .pings
             .iter()
-            .filter(|(at, _)| (0..i64::from(SHOWN_MS)).contains(&(t.ms() - at)));
-        let places: Vec<[f32; 3]> = shown.map(|(_, place)| *place).collect();
-        let colours = vec![[255, 200, 40, 255]; places.len()];
-        Points::new("pings", places, colours, 5.0)
+            .filter(|(at, _)| (0..i64::from(SHOWN_MS)).contains(&(now.t().ms() - at)));
+        let points = shown.map(|(_, place)| Point {
+            place: *place,
+            tone: Tone::Warning,
+            radius_m: 5.0,
+            strength: Share::FULL,
+            thing: None,
+        });
+        Points::new("pings", points.collect())
             .map(Layer::Points)
             .into_iter()
             .collect()

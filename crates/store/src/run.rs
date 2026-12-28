@@ -71,11 +71,15 @@ pub struct RunInfo {
     pub plugins: BTreeMap<String, Version>,
 }
 
-/// The state of a run's files: names, sizes and change times. Another state has another stamp.
+/// The state of a run's files (names, sizes and change times) or of a map pack's parts. Another state has another stamp.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Stamp(String);
 
 impl Stamp {
+    pub(crate) fn new(state: String) -> Self {
+        Self(state)
+    }
+
     /// The stamp as text, to make a digest of.
     #[must_use]
     pub fn as_str(&self) -> &str {

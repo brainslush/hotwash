@@ -111,6 +111,8 @@ pub(crate) enum Failure {
     UnknownRun,
     UnknownTable,
     UnknownMinute,
+    UnknownMap,
+    UnknownPiece,
     NoTime,
     TooLarge,
     Internal,
@@ -122,7 +124,7 @@ impl Failure {
             Self::BadRequest => (
                 StatusCode::BAD_REQUEST,
                 "bad_request",
-                "This is not the name of a run or table, or not a minute.",
+                "A name or number in this is none the API can have.",
             ),
             Self::UnknownPath => (
                 StatusCode::NOT_FOUND,
@@ -148,6 +150,16 @@ impl Failure {
                 StatusCode::NOT_FOUND,
                 "unknown_minute",
                 "The run was not recorded in this minute.",
+            ),
+            Self::UnknownMap => (
+                StatusCode::NOT_FOUND,
+                "unknown_map",
+                "There is no such map.",
+            ),
+            Self::UnknownPiece => (
+                StatusCode::NOT_FOUND,
+                "unknown_piece",
+                "The map has no such piece.",
             ),
             Self::NoTime => (
                 StatusCode::BAD_REQUEST,
@@ -186,10 +198,11 @@ impl From<Refused> for Failure {
         match refused {
             Refused::UnknownTable => Self::UnknownTable,
             Refused::UnknownMinute => Self::UnknownMinute,
+            Refused::UnknownPiece => Self::UnknownPiece,
             Refused::NoTime => Self::NoTime,
             Refused::TooLarge => Self::TooLarge,
             Refused::Internal(why) => {
-                tracing::error!("cannot give a table: {why}");
+                tracing::error!("cannot give a table or piece: {why}");
                 Self::Internal
             }
         }
@@ -198,7 +211,7 @@ impl From<Refused> for Failure {
 
 impl From<StoreError> for Failure {
     fn from(why: StoreError) -> Self {
-        tracing::error!("cannot read the runs: {why}");
+        tracing::error!("cannot read the runs or maps: {why}");
         Self::Internal
     }
 }

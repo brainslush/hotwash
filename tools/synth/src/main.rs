@@ -15,6 +15,7 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use hotwash_format::{core_tables, Column, TableDef, Ty, FORMAT_VERSION};
+use hotwash_synth::{write_map, MapPlan};
 use hotwash_writer::{EndReason, Row, RunMeta, RunWriter, TableId, Value, WriterOpts};
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -505,7 +506,27 @@ struct Ticks {
     closes: Vec<f64>,
 }
 
+/// `map <packs> <name> <samples> <spacing>`: writes a made-up map pack.
+fn map(args: &[String]) -> Res<()> {
+    let [packs, name, samples, spacing_m] = args else {
+        return Err("usage: hotwash-synth map <packs> <name> <samples> <spacing in m>".into());
+    };
+    let plan = MapPlan {
+        samples: samples.parse()?,
+        spacing_m: spacing_m.parse()?,
+        ..MapPlan::round(name)
+    };
+    let packs = Path::new(packs);
+    let terrain = write_map(packs, &plan)?;
+    println!("{}", terrain.folder(packs).display());
+    Ok(())
+}
+
 fn run() -> Res<()> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|a| a == "map") {
+        return map(&args[1..]);
+    }
     let o = Opts::parse();
     let (mut w, t) = open(&o)?;
     let mut sim = Sim::new(&o);

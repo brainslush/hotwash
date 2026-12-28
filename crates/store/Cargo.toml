@@ -8,6 +8,7 @@ publish = false
 
 [dependencies]
 hotwash_format = { path = "../format" }
+arma_terrain_pack = { git = "https://github.com/brainslush/arma-terrain", rev = "06d6ec9b4bab780a273aa97c95e9632b03f23da8" }
 arrow-array = "60"
 arrow-schema = "60"
 parquet = { version = "60", default-features = false, features = ["arrow", "zstd"] }
@@ -16,6 +17,7 @@ thiserror = "2"
 tracing = "0.1"
 
 [dev-dependencies]
+hotwash_synth = { package = "hotwash-synth", path = "../../tools/synth" }
 hotwash_writer = { path = "../writer" }
 proptest = "1"
 tempfile = "3"

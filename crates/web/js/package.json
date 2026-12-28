@@ -1,0 +1,17 @@
+{
+  "name": "hotwash-render",
+  "private": true,
+  "type": "module",
+  "description": "The drawing side of hotwash's viewer; built into dist/render.js",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@deck.gl/core": "10.0.0",
+    "@deck.gl/extensions": "10.0.0",
+    "@deck.gl/layers": "10.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

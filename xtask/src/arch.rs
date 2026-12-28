@@ -95,6 +95,17 @@ const RULES: &[Rule] = &[
         Outside::Not(&["axum", "parquet"]),
     ),
     rule(
+        "hotwash_sheet",
+        &[
+            "hotwash_plugin_api",
+            "hotwash_server",
+            "hotwash_store",
+            "hotwash_web",
+            "hotwash-synth",
+        ],
+        Outside::Any,
+    ),
+    rule(
         "hotwash-view",
         &[
             "hotwash_server",
@@ -116,7 +127,12 @@ const TERRAIN: &[(&str, &[&str])] = &[
     ("arma_terrain_bake", &["hotwash-bake"]),
     (
         "arma_terrain_pack",
-        &["hotwash-bake", "hotwash_store", "hotwash_server"],
+        &[
+            "hotwash-bake",
+            "hotwash_store",
+            "hotwash_server",
+            "hotwash-synth",
+        ],
     ),
 ];
 

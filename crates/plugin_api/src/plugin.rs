@@ -2,11 +2,13 @@
 
 #[cfg(not(target_arch = "wasm32"))]
 use arrow_array::RecordBatch;
-use hotwash_view_core::{MissionTime, SampleGap};
+#[cfg(target_arch = "wasm32")]
+use hotwash_view_core::MissionTime;
+use hotwash_view_core::SampleGap;
 #[cfg(target_arch = "wasm32")]
 use leptos::prelude::{AnyView, ReadSignal};
 
-use crate::{Layer, Read, TableError, Tables};
+use crate::{Layer, Now, Read, TableError, Tables};
 
 /// A viewer plugin: one crate for the browser and the server, listed in a build's `main`.
 pub trait Plugin: Send + Sync {
@@ -50,8 +52,8 @@ pub trait Plugin: Send + Sync {
 
 /// One time window of a run, ready to draw. It never changes: the next window is another scene.
 pub trait Scene {
-    /// What to draw at `t`, the lowest layer first.
-    fn layers(&self, t: MissionTime) -> Vec<Layer>;
+    /// What to draw now, the lowest layer first. Asked for every picture, so it must be cheap.
+    fn layers(&self, now: &Now) -> Vec<Layer>;
 }
 
 /// A run's recorded tables, as the server hands them to [`Plugin::derive`].

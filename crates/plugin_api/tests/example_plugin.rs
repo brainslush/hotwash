@@ -7,7 +7,8 @@ use hotwash_plugin_api::arrow_array::types::{Float32Type, Int64Type};
 use hotwash_plugin_api::arrow_array::{ArrayRef, Float32Array, Int64Array, ListArray, RecordBatch};
 use hotwash_plugin_api::view_core::{MissionTime, SampleGap};
 use hotwash_plugin_api::{
-    Layer, LayerError, Lead, Lines, Load, Need, Plugin, Points, Read, Scene, TableError, Tables,
+    Layer, Lead, Load, Need, Now, Plugin, Point, Points, Read, Scene, Share, TableError, Tables,
+    Tone,
 };
 
 /// Shows each ping for two seconds.
@@ -95,14 +96,19 @@ struct PingScene {
 }
 
 impl Scene for PingScene {
-    fn layers(&self, t: MissionTime) -> Vec<Layer> {
+    fn layers(&self, now: &Now) -> Vec<Layer> {
         let shown = self
             .pings
             .iter()
-            .filter(|(at, _)| (0..i64::from(SHOWN_MS)).contains(&(t.ms() - at)));
-        let places: Vec<[f32; 3]> = shown.map(|(_, place)| *place).collect();
-        let colours = vec![[255, 200, 40, 255]; places.len()];
-        Points::new("pings", places, colours, 5.0)
+            .filter(|(at, _)| (0..i64::from(SHOWN_MS)).contains(&(now.t().ms() - at)));
+        let points = shown.map(|(_, place)| Point {
+            place: *place,
+            tone: Tone::Warning,
+            radius_m: 5.0,
+            strength: Share::FULL,
+            thing: None,
+        });
+        Points::new("pings", points.collect())
             .map(Layer::Points)
             .into_iter()
             .collect()
@@ -126,11 +132,11 @@ fn tables(batches: Vec<RecordBatch>) -> Tables {
 /// The places drawn at `ms`.
 fn drawn(tables: &Tables, ms: i64) -> Vec<[f32; 3]> {
     let scene = Pings.scene(tables, SampleGap::default()).unwrap();
-    let layers = scene.layers(MissionTime::try_from(ms).unwrap());
+    let layers = scene.layers(&Now::new(MissionTime::try_from(ms).unwrap(), 1.0, None));
     let [Layer::Points(points)] = &layers[..] else {
         panic!("want one points layer, got {layers:?}");
     };
-    points.places().to_vec()
+    points.entries().iter().map(|p| p.place).collect()
 }
 
 #[test]
@@ -189,15 +195,6 @@ fn a_list_column_gives_each_rows_numbers() {
     let second = batch.lists("poly").unwrap().value(1);
     let want: ArrayRef = Arc::new(Float32Array::from(vec![3.0, 4.0]));
     assert_eq!(&second, &want);
-}
-
-#[test]
-fn points_and_lines_refuse_lists_of_different_length() {
-    let place = [0.0; 3];
-    let points = Points::new("p", vec![place], vec![], 1.0);
-    assert_eq!(points.unwrap_err(), LayerError { id: "p" });
-    let lines = Lines::new("l", vec![place], vec![], [0; 4]);
-    assert_eq!(lines.unwrap_err(), LayerError { id: "l" });
 }
 
 #[cfg(not(target_arch = "wasm32"))]

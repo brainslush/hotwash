@@ -1,0 +1,20 @@
+<!doctype html>
+<!-- A test, not an example: do not copy from it. The page of the viewer is crates/web. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>hotwash picture sheet</title>
+    <base href="/" />
+    <link data-trunk rel="rust" data-wasm-opt="0" />
+    <style>
+      body { margin: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100dvh; font: 14px ui-monospace, monospace; }
+      #map { position: relative; overflow: hidden; touch-action: none; }
+      #said { padding: 6px 10px; display: flex; gap: 20px; min-height: 1.4em; }
+    </style>
+  </head>
+  <body>
+    <div id="map"></div>
+    <div id="said"><span id="clicked"></span><span id="progress"></span><span id="note"></span><span id="message"></span></div>
+  </body>
+</html>

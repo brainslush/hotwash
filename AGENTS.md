@@ -2,7 +2,7 @@
 
 Arma 3 after-action recording and replay: a CBA server addon with an arma-rs extension that records missions as Parquet runs, a web viewer with plugins, and a baker that turns terrains into map packs. One Rust workspace (monorepo). Design (local, not in git): `docs/superpowers/specs/2026-12-26-hotwash-design.md`.
 
-Status: the recorder is in (`crates/format`, `crates/writer`, `crates/extension`, `addons/`, `tools/`) and so is the baker (`crates/baker`). Of the viewer, `view_core`, `plugin_api`, `store` (reading) and `server` are in; the other viewer crates come with their issues.
+Status: the recorder is in (`crates/format`, `crates/writer`, `crates/extension`, `addons/`, `tools/`) and so is the baker (`crates/baker`). Of the viewer, `view_core`, `plugin_api`, `store` (reading), `server` and the drawing in `web` are in; the page and the plugins come with their issues.
 
 ## Vocabulary
 - **Run**: one recorded mission, a folder of Parquet tables in format v1 (`docs/format.md` once moved in).
@@ -12,7 +12,7 @@ Status: the recorder is in (`crates/format`, `crates/writer`, `crates/extension`
 - **Companion tool**: a private project that uses hotwash crates and has its own viewer build. Never named here.
 
 ## Crate layout
-`web`, `plugin_core`, `plugin_ace` and `app` do not exist yet.
+`plugin_core`, `plugin_ace` and `app` do not exist yet. `hotwash_sheet` (`crates/web/tests/sheet`) is the test page of the drawing, not an example: nothing is copied from it.
 | Crate | Owns |
 |---|---|
 | `format` | run format v1: tables, columns, versions |
@@ -20,13 +20,14 @@ Status: the recorder is in (`crates/format`, `crates/writer`, `crates/extension`
 | `extension` | `hotwash_x64` (arma-rs), the SQF-facing commands |
 | `baker` | `hotwash-bake`: bakes one terrain into a map pack, using `arma-terrain` |
 | `view_core` | playback model: time, interpolation, what exists at time t; no I/O, no UI |
-| `store` | finished runs on disk and their rows; later map packs and uploads |
-| `server` | axum: run list, run details, tables by the minute as Arrow IPC, and what may leave a run; later map data and uploads |
-| `web` | Leptos front end; `web::render` is the only bridge to deck.gl |
+| `store` | finished runs and map packs on disk; later uploads |
+| `server` | axum: run list, run details, tables by the minute as Arrow IPC, what may leave a run, and maps in pieces; later uploads |
+| `web` | the front end: which pieces of a map a view needs, the ground, `web::render` as the only bridge to deck.gl; later the page (Leptos) |
 | `plugin_api` | the traits a viewer plugin implements |
 | `plugin_core` | the `core.*` tables as a plugin |
 | `plugin_ace` | ACE kills, wounds, unconsciousness |
 | `app` | the public viewer binary: wiring, config, its plugin list |
+| `hotwash_sheet` | the picture sheet: every kind of layer on a made-up map, for `check:browser` and for looking at |
 | `xtask` | repository tooling: the architecture check, `test:changed` |
 
 The SQF addon lives in `addons/` (HEMTT).
@@ -37,14 +38,17 @@ The SQF addon lives in `addons/` (HEMTT).
 | Playback: `view_core` | settled | #12 |
 | Viewer plugins: `plugin_api`, `docs/plugins.md` | settled | #12 |
 | Finished runs on disk: `store` | settled | #14 |
-| Uploads, map packs on disk: `store` | not designed yet | #13 |
-| HTTP API: `server`, `docs/api.md` | settled | #14 |
-| Page, timeline, URL: `web` | not designed yet | #15 |
-| Drawing: `web::render`, further layers, the map | not designed yet | #16 |
-| Core plugin, table inspector: `plugin_core` | not designed yet | #17 |
+| Map packs on disk, reading: `store` | settled | #16 |
+| Uploads: `store`, `server` | not designed yet | #13 |
+| HTTP API: `server`, `docs/api.md` | settled | #14, maps #16 |
+| Layers and the map: `plugin_api` (`Layer`, `Tone`), `web::render`, `web::Ground` | settled | #16 |
+| Page, timeline, URL: `web` | approved, not built yet | #15 |
+| Core plugin, table inspector: `plugin_core` | approved, not built yet | #17 |
+| What a plugin adds later: own symbols, changes to other things, options, marks, layers of the map | approved, not built yet | #17 |
 | ACE plugin: `plugin_ace` | not designed yet | #18 |
 
 - **Not designed yet:** propose the interface to the owner and wait for approval before writing code. Do not attach to whatever is there because it is there, and do not add an empty crate for later. With the code, set the row to settled.
+- **Approved, not built yet:** the design is there, but only on the owner's machine. Ask the owner for it before writing code, and set the row to settled with the code.
 - **Settled:** a change needs the owner's approval too, and changes its doc and tests with it.
 - A reviewer checks both.
 
@@ -85,7 +89,7 @@ Parse Parquet rows, uploads, map pack files, URLs and config this way.
 - **Review:** a reviewer checks new tests against these rules. `cargo-mutants` may be run by hand on one crate to find code no test catches; it is not part of the gate.
 
 ## The gate and workflow
-- **Definition of done: `mise run check` exits 0.** It runs `check:fmt`, `check:clippy` (pedantic, `-D warnings`), `check:test` (nextest), `check:deny`, `check:machete`, `check:arch` (xtask), `check:typos`, `check:gitleaks` and `check:private`, and `check:clippy-wasm` for the code built only for the browser (now `plugin_api`; `web` joins it).
+- **Definition of done: `mise run check` exits 0.** It runs `check:fmt`, `check:clippy` (pedantic, `-D warnings`), `check:test` (nextest), `check:deny`, `check:machete`, `check:arch` (xtask), `check:typos`, `check:gitleaks` and `check:private`, `check:clippy-wasm` for the code built only for the browser, `check:bundle` (the JavaScript bundle in git is what its source gives) and `check:browser` (Playwright on the picture sheet).
 - Run cargo only through `mise run ...` or `mise exec -- ...`. The toolchain is pinned in `mise.toml` and `rust-toolchain.toml`.
 - Git hooks run through `hk` (fmt, clippy, typos, gitleaks, private names before commit). Do not bypass them.
 - Commits: short imperative subject, then a blank line and the trailer `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` when an agent wrote the change. Never push unless asked.

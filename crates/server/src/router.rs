@@ -10,7 +10,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get, MethodRouter};
 use axum::{Json, Router};
 use hotwash_plugin_api::Plugin;
-use hotwash_store::{Run, RunId, Runs, TableName};
+use hotwash_store::{Checksum, Maps, RunId, Runs, Stamp, TableName, TerrainName};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use tokio::sync::Semaphore;
@@ -18,28 +18,33 @@ use tower_http::compression::CompressionLayer;
 use tower_http::cors::CorsLayer;
 
 use crate::gate::{Gate, Part, Served};
-use crate::keep::Keep;
+use crate::keep::{Keep, Layer, Stream};
+use crate::map::{MapDetails, Opened, Piece, Versions};
 use crate::reply::{Details, Failure, RunList, Summary, NO_CACHE};
 
 /// How many requests read files or derive tables at once; others wait.
 const READERS: usize = 8;
 const FOR_A_YEAR: HeaderValue = HeaderValue::from_static("public, max-age=31536000, immutable");
+const BYTES: HeaderValue = HeaderValue::from_static("application/octet-stream");
 const ARROW: HeaderValue = HeaderValue::from_static("application/vnd.apache.arrow.stream");
 
 struct Api {
     runs: Runs,
+    maps: Maps,
     gate: Arc<Gate>,
     build: String,
     keep: Keep,
     readers: Arc<Semaphore>,
 }
 
-/// The API under `/api` for the finished runs in a folder, with the plugins of this build.
+/// The API under `/api` for a folder of finished runs and one of map packs, with the plugins of
+/// this build.
 /// `build` names the build and its version: with another one, clients ask again for what they
 /// kept.
-pub fn router(runs: Runs, plugins: Vec<Box<dyn Plugin>>, build: &str) -> Router {
+pub fn router(runs: Runs, maps: Maps, plugins: Vec<Box<dyn Plugin>>, build: &str) -> Router {
     let api = Arc::new(Api {
         runs,
+        maps,
         gate: Arc::new(Gate::new(plugins)),
         build: build.to_owned(),
         keep: Keep::new(),
@@ -57,6 +62,20 @@ pub fn router(runs: Runs, plugins: Vec<Box<dyn Plugin>>, build: &str) -> Router 
         .route("/api/runs/{run}", only(get(details)))
         .route("/api/runs/{run}/tables/{table}", only(get(whole)))
         .route("/api/runs/{run}/tables/{table}/{minute}", only(get(minute)))
+        .route("/api/maps/{terrain}", only(get(versions)))
+        .route("/api/maps/{terrain}/{version}", only(get(map)))
+        .route(
+            "/api/maps/{terrain}/{version}/heights/{level}/{x}/{y}",
+            only(get(heights)),
+        )
+        .route(
+            "/api/maps/{terrain}/{version}/shapes/{level}/{x}/{y}",
+            only(get(shapes)),
+        )
+        .route(
+            "/api/maps/{terrain}/{version}/rocks/{x}/{y}",
+            only(get(rocks)),
+        )
         .route("/api", unknown())
         .route("/api/{*rest}", unknown())
         .layer(CompressionLayer::new())
@@ -65,6 +84,8 @@ pub fn router(runs: Runs, plugins: Vec<Box<dyn Plugin>>, build: &str) -> Router 
 }
 
 type Names<T> = Result<Path<T>, PathRejection>;
+/// Terrain, version, level, x and y.
+type PieceName = (String, String, u8, u32, u32);
 type Asked = Result<Query<Rev>, QueryRejection>;
 
 #[derive(Deserialize)]
@@ -86,7 +107,7 @@ async fn details(State(api): State<Arc<Api>>, names: Names<String>) -> Result<Re
     let run = RunId::try_from(run.as_str()).map_err(|_| Failure::BadRequest)?;
     api.read(move |api| {
         let served = api.open(&run)?;
-        let rev = api.rev(served.run());
+        let rev = api.rev(served.run().stamp());
         Ok(json(Details::new(&served, rev)))
     })
     .await
@@ -111,7 +132,105 @@ async fn minute(
     api.table(&run, &table, Part::Minute(minute), asked).await
 }
 
+async fn versions(State(api): State<Arc<Api>>, names: Names<String>) -> Result<Response, Failure> {
+    let Path(terrain) = names.map_err(|_| Failure::BadRequest)?;
+    let terrain = TerrainName::new(&terrain).map_err(|_| Failure::BadRequest)?;
+    api.read(move |api| {
+        let versions = api.maps.versions(&terrain)?;
+        if versions.is_empty() {
+            return Err(Failure::UnknownMap);
+        }
+        let versions = versions.iter().map(Checksum::to_string).collect();
+        Ok(json(Versions { versions }))
+    })
+    .await
+}
+
+async fn map(
+    State(api): State<Arc<Api>>,
+    names: Names<(String, String)>,
+) -> Result<Response, Failure> {
+    let Path((terrain, version)) = names.map_err(|_| Failure::BadRequest)?;
+    let work =
+        |_: &Api, opened: &Opened, rev: &str| Ok(json(MapDetails::new(opened, rev.to_owned())));
+    api.map(&terrain, &version, work).await
+}
+
+async fn heights(
+    State(api): State<Arc<Api>>,
+    names: Names<PieceName>,
+    asked: Asked,
+) -> Result<Response, Failure> {
+    api.piece(Layer::Heights, names, asked).await
+}
+
+async fn shapes(
+    State(api): State<Arc<Api>>,
+    names: Names<PieceName>,
+    asked: Asked,
+) -> Result<Response, Failure> {
+    api.piece(Layer::Shapes, names, asked).await
+}
+
+async fn rocks(
+    State(api): State<Arc<Api>>,
+    names: Names<(String, String, u32, u32)>,
+    asked: Asked,
+) -> Result<Response, Failure> {
+    let names = names.map(|Path((terrain, version, x, y))| Path((terrain, version, 0, x, y)));
+    api.piece(Layer::Rocks, names, asked).await
+}
+
+impl Stream {
+    /// The reply. Only one that lasts and was asked for with the current `rev` may be kept.
+    fn reply(self, kind: HeaderValue, asked: Asked, rev: &str) -> Response {
+        let keep = match asked {
+            Ok(Query(Rev { rev: Some(asked) })) if self.lasting && asked == rev => FOR_A_YEAR,
+            _ => NO_CACHE,
+        };
+        let headers = [(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, keep)];
+        (headers, self.bytes).into_response()
+    }
+}
+
 impl Api {
+    /// A piece of a map.
+    async fn piece(
+        self: Arc<Self>,
+        layer: Layer,
+        names: Names<PieceName>,
+        asked: Asked,
+    ) -> Result<Response, Failure> {
+        let Path((terrain, version, level, x, y)) = names.map_err(|_| Failure::BadRequest)?;
+        let kind = match layer {
+            Layer::Heights => BYTES,
+            Layer::Shapes | Layer::Rocks => ARROW,
+        };
+        let work = move |api: &Self, opened: &Opened, rev: &str| {
+            let piece = api.keep.piece(opened, rev, layer, Piece { level, x, y })?;
+            Ok(piece.reply(kind, asked, rev))
+        };
+        self.map(&terrain, &version, work).await
+    }
+
+    /// Does work on a map.
+    async fn map(
+        self: Arc<Self>,
+        terrain: &str,
+        version: &str,
+        work: impl FnOnce(&Self, &Opened, &str) -> Result<Response, Failure> + Send + 'static,
+    ) -> Result<Response, Failure> {
+        let terrain = TerrainName::new(terrain).map_err(|_| Failure::BadRequest)?;
+        let version: Checksum = version.parse().map_err(|_| Failure::BadRequest)?;
+        self.read(move |api| {
+            let map = api.maps.get(&terrain, version)?;
+            let map = map.ok_or(Failure::UnknownMap)?;
+            let rev = api.rev(map.stamp());
+            work(api, &api.keep.open(map, &rev)?, &rev)
+        })
+        .await
+    }
+
     async fn table(
         self: Arc<Self>,
         run: &str,
@@ -121,18 +240,11 @@ impl Api {
     ) -> Result<Response, Failure> {
         let run = RunId::try_from(run).map_err(|_| Failure::BadRequest)?;
         let table = TableName::try_from(table).map_err(|_| Failure::BadRequest)?;
-        let asked = asked.ok().and_then(|Query(q)| q.rev);
         self.read(move |api| {
             let served = api.open(&run)?;
-            let rev = api.rev(served.run());
+            let rev = api.rev(served.run().stamp());
             let stream = api.keep.stream(&served, &rev, &table, part)?;
-            let keep = if stream.lasting && asked == Some(rev) {
-                FOR_A_YEAR
-            } else {
-                NO_CACHE
-            };
-            let headers = [(header::CONTENT_TYPE, ARROW), (header::CACHE_CONTROL, keep)];
-            Ok((headers, stream.bytes).into_response())
+            Ok(stream.reply(ARROW, asked, &rev))
         })
         .await
     }
@@ -161,12 +273,12 @@ impl Api {
         Ok(Served::new(self.gate.clone(), run))
     }
 
-    /// A short digest of the build and the run's files.
-    fn rev(&self, run: &Run) -> String {
+    /// A short digest of the build and the files of a run or map.
+    fn rev(&self, files: &Stamp) -> String {
         let mut digest = Sha256::new();
         digest.update(self.build.as_bytes());
         digest.update([0]);
-        digest.update(run.stamp().as_str().as_bytes());
+        digest.update(files.as_str().as_bytes());
         let mut rev = String::new();
         for byte in digest.finalize().iter().take(6) {
             // Writing to a String cannot fail.

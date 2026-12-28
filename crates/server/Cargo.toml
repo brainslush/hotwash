@@ -3,7 +3,7 @@ name = "hotwash_server"
 version = "0.1.0"
 edition.workspace = true
 license.workspace = true
-description = "The viewer's HTTP API: runs and their tables, without anything private"
+description = "The viewer's HTTP API: runs and their tables, without anything private, and maps"
 publish = false
 
 [dependencies]
@@ -25,6 +25,7 @@ tower-http = { version = "0.7", features = ["compression-gzip", "compression-zst
 tracing = "0.1"
 
 [dev-dependencies]
+hotwash_synth = { package = "hotwash-synth", path = "../../tools/synth" }
 hotwash_writer = { path = "../writer" }
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 http-body-util = "0.1"

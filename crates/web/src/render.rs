@@ -1,0 +1,476 @@
+//! The bridge to the drawing, the only code that knows its library. Layers, the map and a camera
+//! go in; a moved camera and clicks come out. The other side is `js/src/render.js`.
+
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
+use hotwash_plugin_api::{
+    Area, AreaShape, Fill, Label, Layer, Line, MarkerColour, Point, Share, Side, State, Symbol,
+    SymbolKind, ThingId, Tone,
+};
+use js_sys::{Array, Float32Array, Object, Reflect, Uint32Array, Uint8Array};
+use wasm_bindgen::prelude::*;
+use web_sys::HtmlElement;
+
+use crate::view::CELLS;
+use crate::{Camera, Contours, Look, PieceId, PiecePlace, Screen, ShapeKind, Shapes};
+
+#[wasm_bindgen(module = "/js/dist/render.js")]
+extern "C" {
+    type Drawing;
+
+    #[wasm_bindgen(js_name = hasWebGl2)]
+    fn has_webgl2() -> bool;
+
+    #[wasm_bindgen(constructor)]
+    fn new(
+        parent: &HtmlElement,
+        moved: &Closure<dyn FnMut(f64, f64, f64)>,
+        clicked: &Closure<dyn FnMut(u32, u32)>,
+        lost: &Closure<dyn FnMut()>,
+    ) -> Drawing;
+
+    /// East, north, metres across the shorter side, width and height in pixels.
+    #[wasm_bindgen(method)]
+    fn camera(this: &Drawing) -> Vec<f64>;
+    #[wasm_bindgen(method, js_name = lookAt)]
+    fn look_at(this: &Drawing, east: f64, north: f64, wide_m: f64);
+    #[wasm_bindgen(method, js_name = setLook)]
+    fn set_look(this: &Drawing, name: &str);
+    #[wasm_bindgen(method)]
+    fn piece(this: &Drawing, id: &str, pixels: &[u8], cells: u32, west: f64, south: f64, side: f64);
+    #[wasm_bindgen(method)]
+    fn ground(this: &Drawing, ids: Array);
+    #[wasm_bindgen(method)]
+    fn shapes(this: &Drawing, kinds: Object);
+    #[wasm_bindgen(method)]
+    fn contours(this: &Drawing, thin: Float32Array, strong: Float32Array, coast: Float32Array);
+    #[wasm_bindgen(method)]
+    fn plain(this: &Drawing, on: bool);
+    #[wasm_bindgen(method)]
+    fn draw(this: &Drawing, layers: Array, picked_kind: u32, picked_number: u32);
+    #[wasm_bindgen(method)]
+    fn close(this: &Drawing);
+}
+
+/// The browser cannot draw the map: it has no WebGL2.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("the browser has no WebGL2")]
+pub struct NoWebGl2;
+
+/// What comes back from the map.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Event {
+    /// The person moved or zoomed the map.
+    Moved(Camera),
+    /// The person clicked a thing, or none.
+    Clicked(Option<ThingId>),
+    /// The browser took the drawing context away, or did not give one: nothing is drawn any more.
+    Lost,
+}
+
+type Picture = Rc<Vec<u8>>;
+type Drawn = (Vec<(&'static str, Vec<Layer>)>, Option<ThingId>);
+
+/// The drawn map in an element of the page. Dropping it takes the map away.
+pub struct Render {
+    drawing: Drawing,
+    /// The pieces of ground the other side has.
+    ground: RefCell<BTreeMap<PieceId, Picture>>,
+    /// What was drawn last.
+    drawn: RefCell<Option<Drawn>>,
+    _moved: Closure<dyn FnMut(f64, f64, f64)>,
+    _clicked: Closure<dyn FnMut(u32, u32)>,
+    _lost: Closure<dyn FnMut()>,
+}
+
+impl std::fmt::Debug for Render {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Render").finish_non_exhaustive()
+    }
+}
+
+impl Drop for Render {
+    fn drop(&mut self) {
+        self.drawing.close();
+    }
+}
+
+impl Render {
+    /// Makes the map in `parent` and fills it. `on` is called for what happens there, never from
+    /// within a call of this type.
+    ///
+    /// # Errors
+    /// [`NoWebGl2`].
+    pub fn new(parent: &HtmlElement, on: impl FnMut(Event) + 'static) -> Result<Self, NoWebGl2> {
+        if !has_webgl2() {
+            return Err(NoWebGl2);
+        }
+        let on: Rc<RefCell<dyn FnMut(Event)>> = Rc::new(RefCell::new(on));
+        let tell = || {
+            let on = on.clone();
+            move |event| (on.borrow_mut())(event)
+        };
+        let (moved, clicked, lost) = (tell(), tell(), tell());
+        let moved = Closure::new(move |east, north, wide_m| {
+            moved(Event::Moved(Camera {
+                middle: [east, north],
+                wide_m,
+            }));
+        });
+        let clicked =
+            Closure::new(move |kind, number| clicked(Event::Clicked(thing(kind, number))));
+        let lost = Closure::new(move || lost(Event::Lost));
+        let drawing = Drawing::new(parent, &moved, &clicked, &lost);
+        Ok(Self {
+            drawing,
+            ground: RefCell::default(),
+            drawn: RefCell::default(),
+            _moved: moved,
+            _clicked: clicked,
+            _lost: lost,
+        })
+    }
+
+    /// Changes the colours of everything but the ground, which is painted for a look.
+    pub fn set_look(&self, look: Look) {
+        self.drawing.set_look(match look {
+            Look::Dark => "dark",
+            Look::Game => "game",
+        });
+    }
+
+    /// Moves the map.
+    pub fn look_at(&self, camera: Camera) {
+        let [east, north] = camera.middle;
+        self.drawing.look_at(east, north, camera.wide_m);
+    }
+
+    /// Where the map is now.
+    #[must_use]
+    pub fn camera(&self) -> Camera {
+        camera(&self.drawing).0
+    }
+
+    /// The size of the map on the screen.
+    #[must_use]
+    pub fn screen(&self) -> Screen {
+        camera(&self.drawing).1
+    }
+
+    /// Shows these pieces of ground and no others, the first at the bottom. The pictures are
+    /// those of [`crate::paint`]; one that is there already is not handed over again.
+    pub fn ground(&self, pieces: &[(PieceId, PiecePlace, Picture)]) {
+        let mut there = self.ground.borrow_mut();
+        let name = |id: PieceId| format!("{}-{}-{}", id.level, id.x, id.y);
+        for (id, place, picture) in pieces {
+            if !there.get(id).is_some_and(|old| Rc::ptr_eq(old, picture)) {
+                let (west, south) = (place.west, place.south);
+                let side = place.side_m;
+                self.drawing
+                    .piece(&name(*id), picture, CELLS, west, south, side);
+            }
+        }
+        *there = pieces.iter().map(|(id, _, p)| (*id, p.clone())).collect();
+        let ids = pieces.iter().map(|(id, ..)| JsValue::from(name(*id)));
+        self.drawing.ground(ids.collect());
+    }
+
+    /// Shows these shapes of the map and no others.
+    pub fn shapes(&self, shapes: &Shapes) {
+        let kinds = Object::new();
+        for (kind, name) in [
+            (ShapeKind::Forest, "forest"),
+            (ShapeKind::Water, "water"),
+            (ShapeKind::Road, "road"),
+            (ShapeKind::Building, "building"),
+            (ShapeKind::Wall, "wall"),
+            (ShapeKind::Rock, "rock"),
+            (ShapeKind::Place, "place"),
+        ] {
+            let all = || shapes.all().iter().filter(|shape| shape.kind == kind);
+            let points: Vec<f32> = all()
+                .flat_map(|s| s.points.as_flattened())
+                .copied()
+                .collect();
+            let of = Object::new();
+            set(&of, "points", floats(&points));
+            set(&of, "counts", numbers(all().map(|s| s.points.len())));
+            set(
+                &of,
+                "widths",
+                floats(&all().map(|s| s.width_m).collect::<Vec<_>>()),
+            );
+            let rings = |s: &crate::Shape| JsValue::from(Uint32Array::from(&s.rings[..]));
+            set(&of, "rings", all().map(rings).collect::<Array>());
+            set(&of, "classes", texts(all().map(|s| &*s.class)));
+            set(&of, "names", texts(all().map(|s| &*s.name)));
+            set(&kinds, name, of);
+        }
+        self.drawing.shapes(kinds);
+    }
+
+    /// Shows these contour lines and no others.
+    pub fn contours(&self, lines: &Contours) {
+        self.drawing.contours(
+            floats(&lines.thin),
+            floats(&lines.strong),
+            floats(&lines.coast),
+        );
+    }
+
+    /// Shows a plain background with a grid of 1 km, for a terrain without a map.
+    pub fn plain(&self, on: bool) {
+        self.drawing.plain(on);
+    }
+
+    /// Draws a picture: the layers of each plugin by its name, in the build's order. What is
+    /// picked gets a ring. The same picture again costs nothing, so that a paused replay rests.
+    pub fn draw(&self, plugins: &[(&'static str, Vec<Layer>)], picked: Option<ThingId>) {
+        let mut drawn = self.drawn.borrow_mut();
+        if matches!(&*drawn, Some((old, ring)) if old == plugins && *ring == picked) {
+            return;
+        }
+        *drawn = Some((plugins.to_vec(), picked));
+        let list = Array::new();
+        for (plugin, layers) in plugins {
+            for layer in layers {
+                if let Some((id, of)) = pack(layer) {
+                    set(&of, "id", format!("{plugin}.{id}"));
+                    list.push(&of);
+                }
+            }
+        }
+        let (kind, number) = thing_code(picked);
+        self.drawing.draw(list, kind, number);
+    }
+}
+
+fn camera(drawing: &Drawing) -> (Camera, Screen) {
+    let numbers = drawing.camera();
+    let at = |i: usize| numbers.get(i).copied().unwrap_or(1.0);
+    let camera = Camera {
+        middle: [at(0), at(1)],
+        wide_m: at(2),
+    };
+    let screen = Screen {
+        width: at(3),
+        height: at(4),
+    };
+    (camera, screen)
+}
+
+fn set(object: &Object, key: &str, value: impl Into<JsValue>) {
+    // Fails only for objects that are frozen, which these are not.
+    let _ = Reflect::set(object, &key.into(), &value.into());
+}
+
+fn floats(numbers: &[f32]) -> Float32Array {
+    Float32Array::from(numbers)
+}
+
+fn numbers(all: impl Iterator<Item = usize>) -> Uint32Array {
+    let all = all.map(|n| u32::try_from(n).unwrap_or(u32::MAX));
+    Uint32Array::from(&all.collect::<Vec<_>>()[..])
+}
+
+fn texts<'a>(all: impl Iterator<Item = &'a str>) -> Array {
+    all.map(JsValue::from_str).collect()
+}
+
+/// A thing as two numbers; kind 0 is none.
+fn thing_code(thing: Option<ThingId>) -> (u32, u32) {
+    match thing {
+        Some(ThingId::Man(n)) => (1, n),
+        Some(ThingId::Vehicle(n)) => (2, n),
+        Some(ThingId::Group(n)) => (3, n),
+        // None, and kinds that this crate does not know yet.
+        _ => (0, 0),
+    }
+}
+
+fn thing(kind: u32, number: u32) -> Option<ThingId> {
+    match kind {
+        1 => Some(ThingId::Man(number)),
+        2 => Some(ThingId::Vehicle(number)),
+        3 => Some(ThingId::Group(number)),
+        _ => None,
+    }
+}
+
+/// The row of a tone in the table of `js/src/tones.js`; from 100 on the scale, 200 its end.
+fn tone_code(tone: Tone) -> u8 {
+    match tone {
+        Tone::Side(Side::West) => 0,
+        Tone::Side(Side::East) => 1,
+        Tone::Side(Side::Independent) => 2,
+        Tone::Side(Side::Civilian) => 3,
+        Tone::Side(Side::Unknown) => 4,
+        Tone::Plain => 5,
+        Tone::Muted => 6,
+        Tone::Good => 7,
+        Tone::Warning => 8,
+        Tone::Bad => 9,
+        Tone::Shot => 10,
+        Tone::Marker(colour) => match colour {
+            MarkerColour::Black => 11,
+            MarkerColour::Grey => 12,
+            MarkerColour::Red => 13,
+            MarkerColour::Brown => 14,
+            MarkerColour::Orange => 15,
+            MarkerColour::Yellow => 16,
+            MarkerColour::Khaki => 17,
+            MarkerColour::Green => 18,
+            MarkerColour::Blue => 19,
+            MarkerColour::Pink => 20,
+            MarkerColour::White => 21,
+        },
+        Tone::Scale(share) => 100 + percent(share),
+    }
+}
+
+fn percent(share: Share) -> u8 {
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "from 0 to 100"
+    )]
+    let percent = (share.get() * 100.0).round() as u8;
+    percent
+}
+
+/// The columns all kinds of entries have.
+fn common<T>(
+    of: &Object,
+    entries: &[T],
+    look: impl Fn(&T) -> (Tone, Share),
+    thing: impl Fn(&T) -> Option<ThingId>,
+) {
+    let tones: Vec<u8> = entries.iter().map(|e| tone_code(look(e).0)).collect();
+    let strengths: Vec<u8> = entries.iter().map(|e| percent(look(e).1)).collect();
+    let things: Vec<u32> = entries
+        .iter()
+        .flat_map(|e| <[u32; 2]>::from(thing_code(thing(e))))
+        .collect();
+    set(of, "tones", Uint8Array::from(&tones[..]));
+    set(of, "strengths", Uint8Array::from(&strengths[..]));
+    set(of, "things", Uint32Array::from(&things[..]));
+}
+
+fn places<'a>(all: impl Iterator<Item = &'a [f32; 3]>) -> Float32Array {
+    floats(&all.flatten().copied().collect::<Vec<_>>())
+}
+
+fn bytes<T>(entries: &[T], of: impl Fn(&T) -> u8) -> Uint8Array {
+    Uint8Array::from(&entries.iter().map(of).collect::<Vec<_>>()[..])
+}
+
+/// A layer as the other side takes it, and its id.
+fn pack(layer: &Layer) -> Option<(&'static str, Object)> {
+    let of = Object::new();
+    let id = match layer {
+        Layer::Symbols(layer) => {
+            symbols(&of, layer.entries());
+            layer.id()
+        }
+        Layer::Lines(layer) => {
+            lines(&of, layer.entries());
+            layer.id()
+        }
+        Layer::Areas(layer) => {
+            areas(&of, layer.entries());
+            layer.id()
+        }
+        Layer::Points(layer) => {
+            points(&of, layer.entries());
+            layer.id()
+        }
+        Layer::Labels(layer) => {
+            labels(&of, layer.entries());
+            layer.id()
+        }
+        // A kind this crate does not know yet.
+        _ => return None,
+    };
+    Some((id, of))
+}
+
+fn symbols(of: &Object, all: &[Symbol]) {
+    set(of, "kind", "symbols");
+    common(of, all, |s| (s.tone, s.strength), |s| s.thing);
+    set(of, "places", places(all.iter().map(|s| &s.place)));
+    set(
+        of,
+        "headings",
+        floats(&all.iter().map(|s| s.heading).collect::<Vec<_>>()),
+    );
+    let kind = |s: &Symbol| match s.kind {
+        SymbolKind::Dead => 1,
+        SymbolKind::Vehicle => 2,
+        SymbolKind::Group => 3,
+        // A man, and kinds that this crate does not know yet.
+        _ => 0,
+    };
+    set(of, "symbols", bytes(all, kind));
+    let state = |s: &Symbol| match s.state {
+        State::Other => 0,
+        State::Unconscious => 1,
+        State::Dead => 2,
+    };
+    set(of, "states", bytes(all, state));
+}
+
+fn lines(of: &Object, all: &[Line]) {
+    set(of, "kind", "lines");
+    common(of, all, |l| (l.tone, l.strength), |l| l.thing);
+    set(of, "places", places(all.iter().flat_map(|l| &l.points)));
+    set(of, "counts", numbers(all.iter().map(|l| l.points.len())));
+    set(
+        of,
+        "widths",
+        floats(&all.iter().map(|l| l.width_px).collect::<Vec<_>>()),
+    );
+    set(of, "dashed", bytes(all, |l| u8::from(l.dashed)));
+    set(of, "arrows", bytes(all, |l| u8::from(l.arrow)));
+}
+
+fn areas(of: &Object, all: &[Area]) {
+    set(of, "kind", "areas");
+    common(of, all, |a| (a.tone, a.strength), |a| a.thing);
+    let shape = |area: &Area| -> JsValue {
+        let shape = Object::new();
+        match &area.shape {
+            AreaShape::Circle { middle, radius_m } => {
+                set(&shape, "middle", floats(middle));
+                set(&shape, "radius", *radius_m);
+            }
+            AreaShape::Rings(rings) => {
+                let ring = |r: &Vec<[f32; 2]>| JsValue::from(floats(r.as_flattened()));
+                set(&shape, "rings", rings.iter().map(ring).collect::<Array>());
+            }
+        }
+        shape.into()
+    };
+    set(of, "shapes", all.iter().map(shape).collect::<Array>());
+    set(of, "inside", bytes(all, |a| u8::from(a.fill != Fill::Edge)));
+    set(of, "edge", bytes(all, |a| u8::from(a.fill != Fill::Inside)));
+}
+
+fn points(of: &Object, all: &[Point]) {
+    set(of, "kind", "points");
+    common(of, all, |p| (p.tone, p.strength), |p| p.thing);
+    set(of, "places", places(all.iter().map(|p| &p.place)));
+    set(
+        of,
+        "radii",
+        floats(&all.iter().map(|p| p.radius_m).collect::<Vec<_>>()),
+    );
+}
+
+fn labels(of: &Object, all: &[Label]) {
+    set(of, "kind", "labels");
+    common(of, all, |l| (l.tone, l.strength), |_| None);
+    set(of, "places", places(all.iter().map(|l| &l.place)));
+    set(of, "texts", texts(all.iter().map(|l| &*l.text)));
+}

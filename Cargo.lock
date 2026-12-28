@@ -177,7 +177,7 @@ dependencies = [
 [[package]]
 name = "arma_terrain"
 version = "0.1.0"
-source = "git+https://github.com/brainslush/arma-terrain?rev=4c0978b6699c1c4282bf0399db5422deac1fdb19#4c0978b6699c1c4282bf0399db5422deac1fdb19"
+source = "git+https://github.com/brainslush/arma-terrain?rev=06d6ec9b4bab780a273aa97c95e9632b03f23da8#06d6ec9b4bab780a273aa97c95e9632b03f23da8"
 dependencies = [
  "arma-file-formats",
  "thiserror 2.0.21",
@@ -186,10 +186,11 @@ dependencies = [
 [[package]]
 name = "arma_terrain_bake"
 version = "0.1.0"
-source = "git+https://github.com/brainslush/arma-terrain?rev=4c0978b6699c1c4282bf0399db5422deac1fdb19#4c0978b6699c1c4282bf0399db5422deac1fdb19"
+source = "git+https://github.com/brainslush/arma-terrain?rev=06d6ec9b4bab780a273aa97c95e9632b03f23da8#06d6ec9b4bab780a273aa97c95e9632b03f23da8"
 dependencies = [
  "arma_terrain",
  "arma_terrain_pack",
+ "i_overlay",
  "png",
  "thiserror 2.0.21",
 ]
@@ -197,7 +198,7 @@ dependencies = [
 [[package]]
 name = "arma_terrain_pack"
 version = "0.1.0"
-source = "git+https://github.com/brainslush/arma-terrain?rev=4c0978b6699c1c4282bf0399db5422deac1fdb19#4c0978b6699c1c4282bf0399db5422deac1fdb19"
+source = "git+https://github.com/brainslush/arma-terrain?rev=06d6ec9b4bab780a273aa97c95e9632b03f23da8#06d6ec9b4bab780a273aa97c95e9632b03f23da8"
 dependencies = [
  "arrow-array",
  "arrow-buffer",
@@ -213,7 +214,7 @@ dependencies = [
 [[package]]
 name = "arma_terrain_testkit"
 version = "0.1.0"
-source = "git+https://github.com/brainslush/arma-terrain?rev=4c0978b6699c1c4282bf0399db5422deac1fdb19#4c0978b6699c1c4282bf0399db5422deac1fdb19"
+source = "git+https://github.com/brainslush/arma-terrain?rev=06d6ec9b4bab780a273aa97c95e9632b03f23da8#06d6ec9b4bab780a273aa97c95e9632b03f23da8"
 
 [[package]]
 name = "array-init"
@@ -763,6 +764,16 @@ dependencies = [
  "serde_core",
  "toml",
  "winnow",
+]
+
+[[package]]
+name = "console_error_panic_hook"
+version = "0.1.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a06aeb73f470f66dcdbf7223caeebb85984942f22f1adb2a088cf9668146bbbc"
+dependencies = [
+ "cfg-if",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -1439,6 +1450,7 @@ dependencies = [
 name = "hotwash-synth"
 version = "0.1.0"
 dependencies = [
+ "arma_terrain_pack",
  "arrow-array",
  "hotwash_format",
  "hotwash_writer",
@@ -1465,6 +1477,7 @@ dependencies = [
  "hotwash_format",
  "hotwash_view_core",
  "leptos",
+ "proptest",
  "thiserror 2.0.21",
 ]
 
@@ -1477,6 +1490,7 @@ dependencies = [
  "arrow-schema",
  "arrow-select",
  "axum",
+ "hotwash-synth",
  "hotwash_format",
  "hotwash_plugin_api",
  "hotwash_store",
@@ -1497,11 +1511,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "hotwash_sheet"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "console_error_panic_hook",
+ "hotwash-synth",
+ "hotwash_plugin_api",
+ "hotwash_server",
+ "hotwash_store",
+ "hotwash_web",
+ "tempfile",
+ "tokio",
+ "tower-http",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
 name = "hotwash_store"
 version = "0.1.0"
 dependencies = [
+ "arma_terrain_pack",
  "arrow-array",
  "arrow-schema",
+ "hotwash-synth",
  "hotwash_format",
  "hotwash_writer",
  "parquet",
@@ -1518,6 +1553,24 @@ version = "0.1.0"
 dependencies = [
  "proptest",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "hotwash_web"
+version = "0.1.0"
+dependencies = [
+ "arrow-array",
+ "arrow-ipc",
+ "arrow-schema",
+ "gloo-net",
+ "hotwash_plugin_api",
+ "js-sys",
+ "proptest",
+ "serde",
+ "thiserror 2.0.21",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]
@@ -1573,6 +1626,12 @@ dependencies = [
  "http-body",
  "pin-project-lite",
 ]
+
+[[package]]
+name = "http-range-header"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9171a2ea8a68358193d15dd5d70c1c10a2afc3e7e4c5bc92bc9f025cebd7359c"
 
 [[package]]
 name = "httparse"
@@ -1641,6 +1700,48 @@ dependencies = [
  "tokio",
  "tower-service",
 ]
+
+[[package]]
+name = "i_float"
+version = "5.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f22f48d61ab8407d1764ce387d6688028fb936c9f0e748f41c523ef90a29d449"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "i_key_sort"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "14269ee362009550495e20650ff3c2bca14a8147fe251e216760381ffed90b6f"
+
+[[package]]
+name = "i_overlay"
+version = "9.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9ea6d146a0109540379a0675cda4672426091ed788416d9e084f4e2d6d24ee7b"
+dependencies = [
+ "i_float",
+ "i_key_sort",
+ "i_shape",
+ "i_tree",
+]
+
+[[package]]
+name = "i_shape"
+version = "5.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fa1878f91ef7921feaf1b2346253ebc5e661878b22d5715195c1d5dcf0f20ae5"
+dependencies = [
+ "i_float",
+]
+
+[[package]]
+name = "i_tree"
+version = "0.20.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "048af31de955890c62a8506fec511335a5089e91e1c516537add16f96c507d84"
 
 [[package]]
 name = "iana-time-zone"
@@ -2106,6 +2207,16 @@ name = "mime"
 version = "0.3.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d5848f5a9e8117cf94f2f90faac24a87ff81600ff8628c1e3deaab572e76bfa1"
+
+[[package]]
+name = "mime_guess"
+version = "2.0.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f7c44f8e672c00fe5308fa235f821cb4198414e1c77935c1ab6948d3fd78550e"
+dependencies = [
+ "mime",
+ "unicase",
+]
 
 [[package]]
 name = "miniz_oxide"
@@ -3296,6 +3407,7 @@ version = "1.55.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a24fcb985fb3225094813ef0a31bf46ac93c9cae3c875f0930cf111b55c347ec"
 dependencies = [
+ "bytes",
  "libc",
  "mio",
  "pin-project-lite",
@@ -3404,8 +3516,14 @@ dependencies = [
  "bitflags",
  "bytes",
  "futures-core",
+ "futures-util",
  "http",
  "http-body",
+ "http-body-util",
+ "http-range-header",
+ "httpdate",
+ "mime",
+ "mime_guess",
  "percent-encoding",
  "pin-project-lite",
  "tokio",
@@ -3524,6 +3642,12 @@ name = "unarray"
 version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "eaea85b334db583fe3274d12b4cd1880032beab409c0d774be044d4480ab9a94"
+
+[[package]]
+name = "unicase"
+version = "2.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "357cc3acc6a036009fd6c973ed009037c732d60d0b4f6c673e9041497482a28f"
 
 [[package]]
 name = "unicode-ident"

@@ -12,6 +12,8 @@ cargo-deny = "0.20.2"
 "github:nextest-rs/nextest" = "cargo-nextest-0.9.152"
 "github:bnjbvr/cargo-machete" = "0.9.2"
 "github:gitleaks/gitleaks" = "8.30.1"
+"github:trunk-rs/trunk" = "0.22.3"
+node = "22.23.5"
 "github:rust-cross/cargo-xwin" = "0.25.0"
 "github:BrettMayson/HEMTT" = { version = "1.23.1", asset_pattern = "linux-x64.zip", bin = "hemtt" }
 
@@ -34,7 +36,7 @@ dir = "{{config_root}}"
 run = "cargo xwin build --release -p hotwash --target x86_64-pc-windows-msvc"
 
 [tasks.serve]
-description = "serve a folder of finished runs on this machine only, to try the API by hand (mise run serve <folder> [port])"
+description = "serve a folder of finished runs and one of map packs on this machine only, to try the API by hand (mise run serve <runs> <maps> [port])"
 run = "cargo run --release -q -p hotwash_server --example serve --"
 
 [tasks.build-bake]
@@ -79,7 +81,58 @@ run = "cargo clippy --workspace --all-targets --locked -- -D warnings"
 
 [tasks."check:clippy-wasm"]
 description = "Lint the parts that are built only for the browser"
-run = "cargo clippy -p hotwash_plugin_api --lib --test example_plugin --target wasm32-unknown-unknown --locked -- -D warnings"
+run = [
+    "cargo clippy -p hotwash_plugin_api --lib --test example_plugin --target wasm32-unknown-unknown --locked -- -D warnings",
+    "cargo clippy -p hotwash_web --lib --target wasm32-unknown-unknown --locked -- -D warnings",
+    "cargo clippy -p hotwash_sheet --target wasm32-unknown-unknown --locked -- -D warnings",
+]
+
+[tasks."build:bundle"]
+description = "Bundle the drawing side of the viewer into crates/web/js/dist/render.js (in git, since a build that takes the crates by git has no Node)"
+dir = "{{config_root}}/crates/web/js"
+run = """
+set -eu
+[ node_modules/.package-lock.json -nt package-lock.json ] || npm ci --no-audit --no-fund
+node build.mjs dist/render.js"""
+
+[tasks."check:bundle"]
+description = "Check that crates/web/js/dist/render.js is what its source gives"
+dir = "{{config_root}}/crates/web/js"
+run = """
+set -eu
+[ node_modules/.package-lock.json -nt package-lock.json ] || npm ci --no-audit --no-fund
+node build.mjs ../../../target/check-bundle/render.js
+cmp -s dist/render.js ../../../target/check-bundle/render.js || { echo "crates/web/js/dist/render.js is not what js/src gives: run mise run build:bundle"; exit 1; }"""
+
+[tasks."build:sheet"]
+description = "Build the picture sheet into target/sheet"
+dir = "{{config_root}}/crates/web/tests/sheet"
+run = "trunk build --locked"
+
+[tasks.sheet]
+description = "Serve the picture sheet on http://127.0.0.1:3221; a folder of map packs as argument is served instead of the made-up maps"
+depends = ["build:sheet"]
+run = "cargo run -q --locked -p hotwash_sheet -- target/sheet 3221"
+
+[tasks."check:browser"]
+description = "Check the drawing in a browser with Playwright, on the picture sheet"
+depends = ["build:sheet"]
+dir = "{{config_root}}/e2e"
+run = """
+set -eu
+[ node_modules/.package-lock.json -nt package-lock.json ] || npm ci --no-audit --no-fund
+npx playwright install chromium
+npx playwright test"""
+
+[tasks.shots]
+description = "Pictures of the picture sheet per look and width into target/shots, to look at"
+depends = ["build:sheet"]
+dir = "{{config_root}}/e2e"
+run = """
+set -eu
+[ node_modules/.package-lock.json -nt package-lock.json ] || npm ci --no-audit --no-fund
+npx playwright install chromium
+npx playwright test --config shots.config.ts"""
 
 [tasks."check:test"]
 description = "Run the tests with nextest"

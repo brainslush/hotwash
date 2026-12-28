@@ -1,6 +1,7 @@
 //! The HTTP API, asked as a client does. The contract is `docs/api.md`.
 #![expect(clippy::unwrap_used, reason = "a failure fails the test")]
 
+mod client;
 mod common;
 
 use std::io::Cursor;
@@ -13,73 +14,28 @@ use arrow_array::cast::AsArray;
 use arrow_array::types::Int64Type;
 use arrow_array::{Array, ArrayRef, Int64Array, RecordBatch};
 use arrow_ipc::reader::StreamReader;
-use axum::body::Body;
-use axum::http::{Method, Request, StatusCode};
+use axum::http::{Method, StatusCode};
 use axum::Router;
+use client::{get, send, Reply};
 use common::{plugins, runs, write_run, write_table, RUN, SECRETS, TIMES};
 use hotwash_plugin_api::view_core::SampleGap;
 use hotwash_plugin_api::{DeriveError, Plugin, Read, RunRead, Scene, TableError, Tables};
-use http_body_util::BodyExt;
-use tower::ServiceExt;
+use hotwash_store::Maps;
+use hotwash_synth::{write_map, MapPlan};
 
-struct Reply {
-    status: StatusCode,
-    keep: String,
-    kind: String,
-    headers: String,
-    body: Vec<u8>,
+fn columns(reply: &Reply) -> Vec<String> {
+    let reader = StreamReader::try_new(Cursor::new(&reply.body), None).unwrap();
+    let schema = reader.schema();
+    schema.fields().iter().map(|f| f.name().clone()).collect()
 }
 
-impl Reply {
-    fn json(&self) -> serde_json::Value {
-        assert_eq!(self.kind, "application/json");
-        serde_json::from_slice(&self.body).unwrap()
-    }
-
-    fn rows(&self) -> Vec<RecordBatch> {
-        let start = String::from_utf8_lossy(&self.body);
-        assert_eq!(self.status, StatusCode::OK, "{start}");
-        assert_eq!(self.kind, "application/vnd.apache.arrow.stream");
-        let reader = StreamReader::try_new(Cursor::new(&self.body), None).unwrap();
-        reader.map(Result::unwrap).collect()
-    }
-
-    fn columns(&self) -> Vec<String> {
-        let reader = StreamReader::try_new(Cursor::new(&self.body), None).unwrap();
-        let schema = reader.schema();
-        schema.fields().iter().map(|f| f.name().clone()).collect()
-    }
-
-    fn code(&self) -> (u16, String) {
-        let json = self.json();
-        assert!(json["message"].is_string());
-        (self.status.as_u16(), json["error"].as_str().unwrap().into())
-    }
-}
-
-async fn send(api: &Router, method: Method, path: &str) -> Reply {
-    let request = Request::builder().method(method).uri(path);
-    let request = request.body(Body::empty()).unwrap();
-    let (reply, body) = api.clone().oneshot(request).await.unwrap().into_parts();
-    let header = |name| {
-        let value = reply.headers.get(name);
-        value.map_or(String::new(), |v| v.to_str().unwrap().to_owned())
-    };
-    Reply {
-        status: reply.status,
-        keep: header("cache-control"),
-        kind: header("content-type"),
-        headers: format!("{:?}", reply.headers),
-        body: body.collect().await.unwrap().to_bytes().to_vec(),
-    }
-}
-
-async fn get(api: &Router, path: &str) -> Reply {
-    send(api, Method::GET, path).await
+/// The made-up map packs beside the run.
+fn maps(folder: &Path) -> Maps {
+    Maps::new(folder.join("maps"))
 }
 
 fn api(folder: &Path) -> Router {
-    hotwash_server::router(runs(folder), plugins(folder).0, "test 1")
+    hotwash_server::router(runs(folder), maps(folder), plugins(folder).0, "test 1")
 }
 
 fn table(name: &str) -> String {
@@ -103,10 +59,11 @@ fn run() -> tempfile::TempDir {
 #[tokio::test]
 async fn the_docs_examples_are_the_replies() {
     let folder = run();
+    write_map(&folder.path().join("maps"), &MapPlan::round("round")).unwrap();
     // The build of the document has only the plugin `viewer`.
     let mut plugins = plugins(folder.path()).0;
     plugins.retain(|p| p.name() == "viewer");
-    let api = hotwash_server::router(runs(folder.path()), plugins, "test 1");
+    let api = hotwash_server::router(runs(folder.path()), maps(folder.path()), plugins, "test 1");
     let doc = include_str!("../../../docs/api.md");
     let mut examples = 0;
     for part in doc.split("<!-- GET ").skip(1) {
@@ -126,7 +83,7 @@ async fn the_docs_examples_are_the_replies() {
         assert_eq!(found, want, "{path}");
         examples += 1;
     }
-    assert_eq!(examples, 3);
+    assert_eq!(examples, 5);
 }
 
 #[tokio::test]
@@ -163,7 +120,7 @@ async fn nothing_private_leaves() {
         for secret in SECRETS {
             assert!(!body.contains(secret), "{path}: {secret} in the body");
             assert!(
-                !reply.headers.contains(secret),
+                !format!("{:?}", reply.headers).contains(secret),
                 "{path}: {secret} in a header"
             );
         }
@@ -176,16 +133,16 @@ async fn a_column_named_uid_is_left_out_and_the_others_stay() {
     let api = api(folder.path());
     let player = get(&api, &table("core.player")).await;
     assert_eq!(
-        player.columns(),
+        columns(&player),
         ["t", "name", "unit", "op", "src", "arrived"]
     );
     assert_eq!(
-        get(&api, &table("demo.ping")).await.columns(),
+        columns(&get(&api, &table("demo.ping")).await),
         ["t", "name"]
     );
     // What a plugin can read has none either, nor the table it makes.
     let seen = get(&api, &table("demo.seen")).await;
-    assert_eq!(seen.columns(), ["t", "seen"]);
+    assert_eq!(columns(&seen), ["t", "seen"]);
     let rows = seen.rows();
     let read = rows[0].column(1).as_string::<i32>();
     assert!(read.iter().all(|column| column == Some("t")) && !read.is_empty());
@@ -284,7 +241,7 @@ async fn each_error_has_its_code() {
     ] {
         let reply = get(&api, &path).await;
         assert_eq!(reply.code(), (status, code.into()), "{path}");
-        assert_eq!(reply.keep, "no-cache", "{path}");
+        assert_eq!(reply.keep(), "no-cache", "{path}");
     }
     let post = send(&api, Method::POST, "/api/runs").await;
     assert_eq!(post.code(), (405, "wrong_method".into()));
@@ -318,21 +275,26 @@ async fn only_the_current_rev_may_be_kept() {
     let api = api(folder.path());
     let old = rev(&api).await;
     let ping = |rev: &str| format!("{}/2?rev={rev}", table("demo.ping"));
-    assert_eq!(get(&api, &ping(&old)).await.keep, FOR_A_YEAR);
-    assert_eq!(get(&api, &ping("000000000000")).await.keep, "no-cache");
-    assert_eq!(get(&api, &table("demo.ping")).await.keep, "no-cache");
+    assert_eq!(get(&api, &ping(&old)).await.keep(), FOR_A_YEAR);
+    assert_eq!(get(&api, &ping("000000000000")).await.keep(), "no-cache");
+    assert_eq!(get(&api, &table("demo.ping")).await.keep(), "no-cache");
 
     let one: ArrayRef = Arc::new(Int64Array::from(vec![120_000]));
     write_table(&folder.path().join(RUN), "demo.ping", [("t", one)]);
     let reply = get(&api, &ping(&old)).await;
     assert_eq!(
-        (reply.keep.as_str(), times(&reply.rows())),
+        (reply.keep(), times(&reply.rows())),
         ("no-cache", vec![120_000])
     );
     let new = rev(&api).await;
     assert_ne!(new, old);
 
-    let next = hotwash_server::router(runs(folder.path()), plugins(folder.path()).0, "test 2");
+    let next = hotwash_server::router(
+        runs(folder.path()),
+        maps(folder.path()),
+        plugins(folder.path()).0,
+        "test 2",
+    );
     assert_ne!(rev(&next).await, new);
 }
 
@@ -342,10 +304,7 @@ async fn a_run_that_changes_while_it_is_read_is_not_kept() {
     let api = api(folder.path());
     let path = format!("{}?rev={}", table("demo.touches"), rev(&api).await);
     let reply = get(&api, &path).await;
-    assert_eq!(
-        (reply.status.as_u16(), reply.keep.as_str()),
-        (200, "no-cache")
-    );
+    assert_eq!((reply.status.as_u16(), reply.keep()), (200, "no-cache"));
 }
 
 #[tokio::test]
@@ -365,7 +324,7 @@ async fn a_failing_derive_fails_only_its_table() {
 async fn a_derived_table_is_made_once() {
     let folder = run();
     let (plugins, made) = plugins(folder.path());
-    let api = hotwash_server::router(runs(folder.path()), plugins, "test 1");
+    let api = hotwash_server::router(runs(folder.path()), maps(folder.path()), plugins, "test 1");
     let asked: Vec<_> = (0..8)
         .map(|i| {
             let api = api.clone();
@@ -424,7 +383,12 @@ async fn requests_given_up_still_count_as_readers() {
         most: most.clone(),
     };
     let names = slow.derived();
-    let api = hotwash_server::router(runs(folder.path()), vec![Box::new(slow)], "test 1");
+    let api = hotwash_server::router(
+        runs(folder.path()),
+        maps(folder.path()),
+        vec![Box::new(slow)],
+        "test 1",
+    );
     for half in names.chunks(8) {
         let asked: Vec<_> = half
             .iter()

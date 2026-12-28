@@ -28,6 +28,8 @@ pub(crate) enum Refused {
     UnknownTable,
     #[error("no such minute")]
     UnknownMinute,
+    #[error("no such piece")]
+    UnknownPiece,
     #[error("no times")]
     NoTime,
     #[error("too large")]

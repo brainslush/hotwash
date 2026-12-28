@@ -1,0 +1,28 @@
+[package]
+name = "hotwash_web"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "The viewer's front end: the map and the drawing; later the page"
+publish = false
+
+[dependencies]
+arrow-array = "60"
+arrow-ipc = "60"
+arrow-schema = "60"
+thiserror = "2"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+hotwash_plugin_api = { path = "../plugin_api" }
+gloo-net = { version = "0.6", default-features = false, features = ["http", "json"] }
+js-sys = "0.3"
+serde = { version = "1", features = ["derive"] }
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["AbortController", "AbortSignal", "HtmlElement", "Performance", "Window"] }
+
+[dev-dependencies]
+proptest = "1"
+
+[lints]
+workspace = true
