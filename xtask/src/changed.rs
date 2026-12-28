@@ -65,7 +65,11 @@ const BUILD_FILES: &[&str] = &[
 ];
 
 /// Files outside the crate folders that a crate's tests read, and that crate.
-const OUTSIDE: &[(&str, &str)] = &[("docs/format.md", FORMAT)];
+const OUTSIDE: &[(&str, &str)] = &[
+    ("docs/format.md", FORMAT),
+    ("docs/plugins.md", "hotwash_plugin_api"),
+    ("docs/api.md", "hotwash_server"),
+];
 
 /// The format crate: its contract test reads `docs/format.md`.
 const FORMAT: &str = "hotwash_format";

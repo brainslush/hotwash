@@ -1,0 +1,24 @@
+[package]
+name = "hotwash_store"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Finished hotwash runs on disk: which there are and the rows of their tables"
+publish = false
+
+[dependencies]
+hotwash_format = { path = "../format" }
+arrow-array = "60"
+arrow-schema = "60"
+parquet = { version = "60", default-features = false, features = ["arrow", "zstd"] }
+serde_json = "1"
+thiserror = "2"
+tracing = "0.1"
+
+[dev-dependencies]
+hotwash_writer = { path = "../writer" }
+proptest = "1"
+tempfile = "3"
+
+[lints]
+workspace = true

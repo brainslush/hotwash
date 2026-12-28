@@ -2,7 +2,7 @@
 
 Arma 3 after-action recording and replay: a CBA server addon with an arma-rs extension that records missions as Parquet runs, a web viewer with plugins, and a baker that turns terrains into map packs. One Rust workspace (monorepo). Design (local, not in git): `docs/superpowers/specs/2026-12-26-hotwash-design.md`.
 
-Status: the recorder is in (`crates/format`, `crates/writer`, `crates/extension`, `addons/`, `tools/`) and so is the baker (`crates/baker`). Of the viewer, the interfaces `view_core` and `plugin_api` are in; the other viewer crates come with their issues.
+Status: the recorder is in (`crates/format`, `crates/writer`, `crates/extension`, `addons/`, `tools/`) and so is the baker (`crates/baker`). Of the viewer, `view_core`, `plugin_api`, `store` (reading) and `server` are in; the other viewer crates come with their issues.
 
 ## Vocabulary
 - **Run**: one recorded mission, a folder of Parquet tables in format v1 (`docs/format.md` once moved in).
@@ -12,7 +12,7 @@ Status: the recorder is in (`crates/format`, `crates/writer`, `crates/extension`
 - **Companion tool**: a private project that uses hotwash crates and has its own viewer build. Never named here.
 
 ## Crate layout
-`store`, `server`, `web`, `plugin_core`, `plugin_ace` and `app` do not exist yet.
+`web`, `plugin_core`, `plugin_ace` and `app` do not exist yet.
 | Crate | Owns |
 |---|---|
 | `format` | run format v1: tables, columns, versions |
@@ -20,8 +20,8 @@ Status: the recorder is in (`crates/format`, `crates/writer`, `crates/extension`
 | `extension` | `hotwash_x64` (arma-rs), the SQF-facing commands |
 | `baker` | `hotwash-bake`: bakes one terrain into a map pack, using `arma-terrain` |
 | `view_core` | playback model: time, interpolation, what exists at time t; no I/O, no UI |
-| `store` | runs and map packs on disk, uploads |
-| `server` | axum: run list, slices as Arrow IPC, map pack tiles, upload endpoints |
+| `store` | finished runs on disk and their rows; later map packs and uploads |
+| `server` | axum: run list, run details, tables by the minute as Arrow IPC, and what may leave a run; later map data and uploads |
 | `web` | Leptos front end; `web::render` is the only bridge to deck.gl |
 | `plugin_api` | the traits a viewer plugin implements |
 | `plugin_core` | the `core.*` tables as a plugin |
@@ -36,8 +36,9 @@ The SQF addon lives in `addons/` (HEMTT).
 |---|---|---|
 | Playback: `view_core` | settled | #12 |
 | Viewer plugins: `plugin_api`, `docs/plugins.md` | settled | #12 |
-| Uploads, runs and map packs on disk: `store` | not designed yet | #13 |
-| HTTP API: `server`, `docs/api.md` | not designed yet | #14 |
+| Finished runs on disk: `store` | settled | #14 |
+| Uploads, map packs on disk: `store` | not designed yet | #13 |
+| HTTP API: `server`, `docs/api.md` | settled | #14 |
 | Page, timeline, URL: `web` | not designed yet | #15 |
 | Drawing: `web::render`, further layers, the map | not designed yet | #16 |
 | Core plugin, table inspector: `plugin_core` | not designed yet | #17 |

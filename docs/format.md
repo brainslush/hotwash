@@ -79,6 +79,8 @@ unknown. `t` is the server's mission time in ms (its `time`, from 0 at the missi
 a client measures its clock against the server's and stamps in it. Rows of different machines are
 as exact as that measurement, so a hit may come slightly before its shot. Positions are world
 metres, x east, y north.
+A Steam ID goes only into a column named `uid`, in core and in every plugin's table: the viewer never
+serves a column of that name, and serves all others.
 Every table is timed: `t` first; `src` (machine id) and `arrived` (mission time of arrival) are
 null for rows the server stamped itself and set for rows stamped by a client.
 

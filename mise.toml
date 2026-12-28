@@ -33,6 +33,10 @@ description = "release build of the extension for Windows (target/x86_64-pc-wind
 dir = "{{config_root}}"
 run = "cargo xwin build --release -p hotwash --target x86_64-pc-windows-msvc"
 
+[tasks.serve]
+description = "serve a folder of finished runs on this machine only, to try the API by hand (mise run serve <folder> [port])"
+run = "cargo run --release -q -p hotwash_server --example serve --"
+
 [tasks.build-bake]
 description = "release build of the baker (target/release/hotwash-bake)"
 dir = "{{config_root}}"
