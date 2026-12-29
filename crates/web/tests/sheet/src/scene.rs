@@ -1,8 +1,10 @@
 //! One of everything a plugin can draw. Places are metres on the map `round`.
 
+use hotwash_plugin_api::view_core::SampleGap;
 use hotwash_plugin_api::{
-    Area, AreaShape, Entries, Entry, Fill, Label, Layer, Line, MarkerColour, Now, Point, Scene,
-    Share, Side, State, Symbol, SymbolKind, ThingId, Tone,
+    Area, AreaShape, Change, Entries, Fill, Label, Layer, LayerError, Line, MarkerColour, Now,
+    Plugin, Point, Read, Scene, Share, Side, State, Stress, Stroke, Symbol, SymbolKind, SymbolName,
+    SymbolShape, TableError, Tables, ThingId, Tone,
 };
 
 pub struct Sheet;
@@ -42,28 +44,103 @@ const TONES: [Tone; 17] = [
 ];
 const STRENGTHS: [f32; 3] = [1.0, 0.6, 0.3];
 
-impl Scene for Sheet {
-    fn layers(&self, _: &Now) -> Vec<Layer> {
-        let layers = [
-            some("areas", areas()).map(Layer::Areas),
-            some("lines", lines()).map(Layer::Lines),
-            some("points", points()).map(Layer::Points),
-            some("symbols", symbols()).map(Layer::Symbols),
-            some("labels", labels()).map(Layer::Labels),
-        ];
-        layers.into_iter().flatten().collect()
+const TURNS: SymbolName = SymbolName::new("sheet.turns");
+const UPRIGHT: SymbolName = SymbolName::new("sheet.upright");
+const SIGN: SymbolName = SymbolName::new("sheet.sign");
+/// The first man of the row with changes.
+const CHANGED: u32 = 100;
+
+impl Plugin for Sheet {
+    fn name(&self) -> &'static str {
+        "sheet"
+    }
+
+    fn reads(&self) -> &'static [Read] {
+        &[]
+    }
+
+    fn symbols(&self) -> &'static [SymbolShape] {
+        &[
+            SymbolShape {
+                name: TURNS,
+                turns: true,
+                strokes: &[
+                    Stroke::Closed(&[[0.0, 1.0], [0.6, -0.4], [-0.6, -0.4]]),
+                    Stroke::Open(&[[-0.8, -0.8], [0.8, -0.8]]),
+                ],
+            },
+            SymbolShape {
+                name: UPRIGHT,
+                turns: false,
+                strokes: &[Stroke::Closed(&[
+                    [-0.9, 0.4],
+                    [0.9, 0.4],
+                    [0.9, -0.4],
+                    [-0.9, -0.4],
+                ])],
+            },
+            SymbolShape {
+                name: SIGN,
+                turns: false,
+                strokes: &[Stroke::Closed(&[
+                    [-0.8, 0.8],
+                    [0.8, 0.8],
+                    [0.8, -0.8],
+                    [-0.8, -0.8],
+                ])],
+            },
+        ]
+    }
+
+    fn scene(&self, _: &Tables, _: SampleGap) -> Result<Box<dyn Scene>, TableError> {
+        Ok(Box::new(Self))
     }
 }
 
-fn some<T: Entry>(id: &'static str, entries: Vec<T>) -> Option<Entries<T>> {
-    Entries::new(id, entries).ok()
+impl Scene for Sheet {
+    fn layers(&self, _: &Now<'_>) -> Result<Vec<Layer>, LayerError> {
+        Ok(vec![
+            Layer::Areas(Entries::new("areas", areas())?),
+            Layer::Lines(Entries::new("lines", lines())?),
+            Layer::Points(Entries::new("points", points())?),
+            Layer::Symbols(Entries::new("symbols", symbols())?),
+            Layer::Labels(Entries::new("labels", labels())?),
+        ])
+    }
+
+    /// A symbol that turns, one that does not, one to three signs, strong, faint, and four signs.
+    fn changes(&self, _: &Now<'_>) -> Vec<Change> {
+        let change = |i: u32| Change {
+            thing: ThingId::Man(CHANGED + i),
+            symbol: match i {
+                0 => Some((State::Other, TURNS)),
+                1 => Some((State::Unconscious, UPRIGHT)),
+                _ => None,
+            },
+            signs: [Tone::Bad, Tone::Warning, Tone::Good, Tone::Plain]
+                .into_iter()
+                .take(match i {
+                    2..5 => i as usize - 1,
+                    7 => 4,
+                    _ => 0,
+                })
+                .map(|tone| (SIGN, tone))
+                .collect(),
+            stress: match i {
+                5 => Stress::Strong,
+                6 => Stress::Dim,
+                _ => Stress::Normal,
+            },
+        };
+        (0..8).map(change).collect()
+    }
 }
 
 fn at(number: usize) -> f32 {
     f32::from(u16::try_from(number).unwrap_or(u16::MAX))
 }
 
-/// Every kind of every side from west to east, a row for each state.
+/// Every kind of every side from west to east, a row for each state; then the men that are changed.
 fn symbols() -> Vec<Symbol> {
     let mut all = Vec::new();
     for (row, state) in STATES.into_iter().enumerate() {
@@ -87,6 +164,15 @@ fn symbols() -> Vec<Symbol> {
             }
         }
     }
+    all.extend((0..8).map(|i| Symbol {
+        place: [620.0 + at(i) * 150.0, 840.0, 0.0],
+        heading: 45.0,
+        tone: Tone::Side(Side::West),
+        kind: SymbolKind::Man,
+        state: State::Other,
+        strength: Share::FULL,
+        thing: u32::try_from(i).ok().map(|i| ThingId::Man(CHANGED + i)),
+    }));
     all
 }
 

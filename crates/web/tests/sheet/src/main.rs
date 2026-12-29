@@ -7,21 +7,27 @@
 #[cfg(target_arch = "wasm32")]
 mod page;
 #[cfg(target_arch = "wasm32")]
+mod run;
+#[cfg(target_arch = "wasm32")]
 mod scene;
+#[cfg(target_arch = "wasm32")]
+mod tables;
 
 #[cfg(target_arch = "wasm32")]
 fn main() {
     page::start();
 }
 
-/// Serves the built page and two made-up maps on this machine only: `hotwash_sheet <page> <port>
-/// [folder of map packs]`. With a folder, its maps are served instead.
+/// Serves the built page, two made-up maps and a made-up run on this machine only:
+/// `hotwash_sheet <page> <port> [folder of map packs] [folder of runs]`. With a folder, what is in
+/// it is served instead.
 #[cfg(not(target_arch = "wasm32"))]
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    use hotwash_synth::{write_map, MapPlan};
+    use hotwash_server::Foreign;
+    use hotwash_synth::{write_fight, write_map, MapPlan};
 
-    let usage = "usage: hotwash_sheet <built page> <port> [folder of map packs]";
+    let usage = "usage: hotwash_sheet <built page> <port> [folder of map packs] [folder of runs]";
     let mut args = std::env::args().skip(1);
     let page = args.next().ok_or(usage)?;
     let port: u16 = args.next().ok_or(usage)?.parse()?;
@@ -38,10 +44,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         write_map(made_up.path(), &wide)?;
         made_up.path().to_owned()
     };
-    let runs = made_up.path().join("runs");
+    let runs = if let Some(folder) = args.next() {
+        folder.into()
+    } else {
+        let folder = made_up.path().join("runs");
+        std::fs::create_dir(&folder)?;
+        write_fight(&folder)?;
+        folder
+    };
     let runs = hotwash_store::Runs::new(runs, std::time::Duration::ZERO);
     let maps = hotwash_store::Maps::new(maps);
-    let api = hotwash_server::router(runs, maps, Vec::new(), "sheet");
+    let plugins: Vec<Box<dyn hotwash_plugin_api::Plugin>> = vec![
+        Box::new(hotwash_plugin_core::Core),
+        Box::new(hotwash_plugin_ace::Ace),
+    ];
+    let api = hotwash_server::router(runs, maps, plugins, Foreign::Shown, "sheet");
     let app = api.fallback_service(tower_http::services::ServeDir::new(page));
     let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port)).await?;
     println!("http://{}/?look=dark&map=round", listener.local_addr()?);

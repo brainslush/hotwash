@@ -1,8 +1,9 @@
 # server
 
-The viewer's HTTP API: `router(runs, maps, plugins, build)`. The contract is `docs/api.md`; `tests/api.rs` and `tests/maps.rs` hold the server to it. Change all three together.
+The viewer's HTTP API: `router(runs, maps, plugins, foreign, build)`. The contract is `docs/api.md`; `tests/api.rs` and `tests/maps.rs` hold the server to it. Change all three together.
 
 - What may leave a run is decided only in `gate` (`Served`). Replies and what plugins derive from both go through it. Never read a `Run` past it.
+- `Foreign::Shown` serves the tables of plugins the build does not have. It is for looking into a run on one's own machine (`mise run serve ... --all-tables`), never for a public server. `uid` and unknown parts of `core` stay hidden with it.
 - A new way for data to leave (another reply, a log a client can see) belongs into the test `nothing_private_leaves`.
 - `map` cuts map packs into pieces. Nothing in a map is private, so it does not pass `gate`.
 - Errors never repeat what was asked for, and their cause goes only to the log.

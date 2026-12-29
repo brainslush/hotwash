@@ -5,11 +5,16 @@ import { Deck, OrthographicView } from "@deck.gl/core";
 import { PathStyleExtension } from "@deck.gl/extensions";
 import { BitmapLayer, IconLayer, LineLayer, PathLayer, ScatterplotLayer, SolidPolygonLayer, TextLayer } from "@deck.gl/layers";
 
-import { ARROW, EDGE, INSIDE, picture, TURNS } from "./symbols.js";
+import { ARROW, symbols } from "./symbols.js";
 import { colour, LOOKS } from "./tones.js";
 
 const FONT = "'Commit Mono', ui-monospace, monospace";
 const SYMBOL_PX = 26;
+/** How much larger a thing is that stands out. */
+const STRONG = 1.3;
+const SIGN_PX = 12;
+/** From the middle of a symbol to that of its first sign, and from one sign to the next. */
+const SIGNS = [21, 13];
 /** Corners of a circle. */
 const ROUND = 72;
 /** How see-through the inside of an area is. */
@@ -63,7 +68,7 @@ export class Drawing {
     this.things = { areas: [], lines: [], symbols: [], labels: [] };
     this.list = [];
     this.picked = [0, 0];
-    this.atlas = picture();
+    this.book = symbols([]);
     this.view = { target: [0, 0, 0], zoom: 0, minZoom: -8, maxZoom: 5 };
     this.lost = (event) => {
       event.preventDefault();
@@ -124,6 +129,13 @@ export class Drawing {
     const zoom = Math.min(Math.max(Math.log2(this.shorter() / wide), this.view.minZoom), this.view.maxZoom);
     this.view = { ...this.view, target: [east, north, 0], zoom, transitionDuration: 0 };
     this.deck.setProps({ viewState: this.view });
+  }
+
+  /** The plugins' own symbols, behind the built-in ones. */
+  symbolBook(own) {
+    this.book = symbols(own);
+    this.thingLayers();
+    this.show();
   }
 
   setLook(name) {
@@ -259,20 +271,40 @@ export class Drawing {
 
   icons(id, props, of, color) {
     const { places, angles, icons, size } = of;
-    return new IconLayer({ id, ...props, iconAtlas: this.atlas, billboard: false, sizeUnits: "pixels", data: { length: icons.length, attributes: { getPosition: { value: places, size: 3 }, getAngle: { value: angles, size: 1 }, getColor: { value: color, size: 4, normalized: true } } }, getIcon: (_, { index }) => icons[index], getSize: size, updateTriggers: { getIcon: Array.from(icons).join(), getSize: size } });
+    return new IconLayer({ id, ...props, iconAtlas: this.book.atlas, billboard: false, sizeUnits: "pixels", data: { length: icons.length, attributes: { getPosition: { value: places, size: 3 }, getAngle: { value: angles, size: 1 }, getColor: { value: color, size: 4, normalized: true } } }, getIcon: (_, { index }) => icons[index], getSize: size, updateTriggers: { getIcon: Array.from(icons).join(), getSize: of.sizes ?? size, getPixelOffset: of.offsets } });
   }
 
   symbols(of, pick) {
     // Against the clock from north.
-    const angles = Float32Array.from(of.headings, (h, i) => (TURNS[of.symbols[i]] ? -h : 0));
-    const all = { places: of.places, angles, icons: of.symbols, size: SYMBOL_PX };
+    const angles = Float32Array.from(of.headings, (h, i) => (this.book.turns[of.symbols[i]] ? -h : 0));
+    const { inside, edge } = this.book;
+    const size = (_, { index }) => SYMBOL_PX * (of.strong[index] ? STRONG : 1);
+    const all = { places: of.places, angles, icons: of.symbols, size, sizes: of.strong.join() };
     const share = (i) => STATES[of.states[i]];
     const edges = new Uint8Array(of.length * 4);
     for (let i = 0; i < of.length; i++) {
       edges.set(this.look.edge, i * 4);
       edges[i * 4 + 3] *= (of.strengths[i] / 100) * share(i);
     }
-    return [this.icons(of.id + "-edge", { iconMapping: EDGE }, all, edges), this.icons(of.id, { ...pick, iconMapping: INSIDE }, all, this.colours(of, share))];
+    const layers = [this.icons(of.id + "-edge", { iconMapping: edge }, all, edges), this.icons(of.id, { ...pick, iconMapping: inside }, all, this.colours(of, share))];
+    return of.signs.at.length ? [...layers, ...this.signs(of)] : layers;
+  }
+
+  /** The small symbols to the right of the symbols they belong to. */
+  signs(of) {
+    const { at, symbols: icons, tones, slots } = of.signs;
+    const { inside, edge } = this.book;
+    const places = new Float32Array(at.length * 3);
+    at.forEach((i, k) => places.set(of.places.subarray(i * 3, i * 3 + 3), k * 3));
+    const colours = this.colours({ length: at.length, tones, strengths: Uint8Array.from(at, (i) => of.strengths[i]) });
+    const edges = new Uint8Array(at.length * 4);
+    at.forEach((i, k) => {
+      edges.set(this.look.edge, k * 4);
+      edges[k * 4 + 3] *= of.strengths[i] / 100;
+    });
+    const all = { places, angles: new Float32Array(at.length), icons, size: SIGN_PX, offsets: slots.join() };
+    const beside = { getPixelOffset: (_, { index }) => [SIGNS[0] + SIGNS[1] * slots[index], 0] };
+    return [this.icons(of.id + "-sign-edge", { ...beside, iconMapping: edge }, all, edges), this.icons(of.id + "-signs", { ...beside, iconMapping: inside }, all, colours)];
   }
 
   lines(of, pick) {
@@ -308,7 +340,7 @@ export class Drawing {
         angles[k] = (Math.atan2(y - y0, x - x0) * 180) / Math.PI - 90;
         color.set(colourOf(i), k * 4);
       });
-      layers.push(this.icons(of.id + "-arrows", { iconMapping: INSIDE }, { places, angles, icons: new Uint8Array(ends.length).fill(ARROW), size: 18 }, color));
+      layers.push(this.icons(of.id + "-arrows", { iconMapping: this.book.inside }, { places, angles, icons: new Uint8Array(ends.length).fill(ARROW), size: 18 }, color));
     }
     return layers;
   }

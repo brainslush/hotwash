@@ -30,37 +30,62 @@ const arrow = (g) => {
   g.closePath();
 };
 
-// The order is that of `symbols` in ../../src/render.rs, then the end of a line.
-const SHAPES = [man, dead, vehicle, group, arrow];
-const STROKES = new Set([dead]);
+// The order is that of `symbol_code` in ../../src/render.rs, then the end of a line. The plugins'
+// own symbols follow.
+const BUILT_IN = [
+  { draw: man, turns: true },
+  { draw: dead, turns: false, isLine: true },
+  { draw: vehicle, turns: true },
+  { draw: group, turns: false },
+  { draw: arrow, turns: true },
+];
+export const ARROW = 4;
+const IN_A_ROW = 16;
+/** From the middle of a cell to the point 1 of a plugin's symbol. */
+const REACH = 26;
 
-/** Which shapes point somewhere; the others stand upright whatever the heading. */
-export const TURNS = [true, false, true, false, true];
-export const ARROW = SHAPES.indexOf(arrow);
+/** A part of a plugin's symbol, whose points are to the right and to the front. */
+function stroke(g, { points, closed }) {
+  g.beginPath();
+  for (let i = 0; i < points.length; i += 2) g.lineTo(points[i] * REACH, -points[i + 1] * REACH);
+  if (closed) g.closePath();
+}
 
-export function picture() {
+/** All symbols: the picture, where each is in it and in that of the edges, and which point
+ * somewhere; the others stand upright whatever the heading. */
+export function symbols(own) {
+  const all = [...BUILT_IN, ...own];
+  const rows = Math.ceil(all.length / IN_A_ROW);
   const canvas = document.createElement("canvas");
-  canvas.width = CELL * SHAPES.length;
-  canvas.height = CELL * 2;
+  canvas.width = CELL * IN_A_ROW;
+  canvas.height = CELL * rows * 2;
   const g = canvas.getContext("2d");
   g.fillStyle = g.strokeStyle = "#fff";
   g.lineJoin = g.lineCap = "round";
-  for (const row of [0, 1]) {
-    SHAPES.forEach((shape, i) => {
-      const stroke = STROKES.has(shape);
+  const cell = (i, isEdge) => ({ x: (i % IN_A_ROW) * CELL, y: (Math.floor(i / IN_A_ROW) + isEdge * rows) * CELL });
+  for (const isEdge of [0, 1]) {
+    all.forEach(({ draw, isLine, strokes }, i) => {
+      const { x, y } = cell(i, isEdge);
+      const paint = (isLine) => {
+        if (!isLine) g.fill();
+        g.lineWidth = (isLine ? 8 : 1) + isEdge * 9;
+        g.stroke();
+      };
       g.save();
-      g.translate((i + 0.5) * CELL, (row + 0.5) * CELL);
-      g.beginPath();
-      shape(g);
-      if (!stroke) g.fill();
-      g.lineWidth = (stroke ? 8 : 1) + row * 9;
-      g.stroke();
+      g.translate(x + CELL / 2, y + CELL / 2);
+      if (strokes) {
+        for (const part of strokes) {
+          stroke(g, part);
+          paint(!part.closed);
+        }
+      } else {
+        g.beginPath();
+        draw(g);
+        paint(isLine);
+      }
       g.restore();
     });
   }
-  return canvas;
+  const cells = (isEdge) => Object.fromEntries(all.map((_, i) => [i, { ...cell(i, isEdge), width: CELL, height: CELL, mask: true }]));
+  return { atlas: canvas, inside: cells(0), edge: cells(1), turns: all.map((s) => s.turns) };
 }
-
-const cells = (row) => Object.fromEntries(SHAPES.map((_, i) => [i, { x: i * CELL, y: row * CELL, width: CELL, height: CELL, mask: true }]));
-export const INSIDE = cells(0);
-export const EDGE = cells(1);

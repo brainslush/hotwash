@@ -1,0 +1,16 @@
+[package]
+name = "hotwash_plugin_ace"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "What ACE adds to a run on the map: who is unconscious"
+publish = false
+
+[dependencies]
+hotwash_plugin_api = { path = "../plugin_api" }
+
+[dev-dependencies]
+hotwash_format = { path = "../format" }
+
+[lints]
+workspace = true

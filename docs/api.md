@@ -81,7 +81,7 @@ The reply is an [Arrow IPC stream](https://arrow.apache.org/docs/format/Columnar
 ### What is left out
 
 - Every column named `uid`, in any table: it holds a Steam ID.
-- Tables of plugins that this build does not have. They are unknown, and the details do not name their plugin.
+- Tables of plugins that this build does not have. They are unknown, and the details do not name their plugin. A server can be started to serve them all the same, for the table inspector on one's own machine; it warns when it starts, and the other points of this list still hold.
 - Tables and columns of `core` that this build does not know, because a newer recorder wrote them.
 - A run's tags and settings, except `gap_s`.
 

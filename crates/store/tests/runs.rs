@@ -65,6 +65,18 @@ fn set_json(run: &Path, change: impl Fn(&mut serde_json::Map<String, serde_json:
 }
 
 #[test]
+fn the_made_up_fight_is_a_finished_run() {
+    let folder = tempfile::tempdir().unwrap();
+    hotwash_synth::write_fight(folder.path()).unwrap();
+    let all = runs(folder.path()).list().unwrap();
+    let ends: Vec<(&str, i64)> = all
+        .iter()
+        .map(|r| (r.id().as_str(), r.info().end))
+        .collect();
+    assert_eq!(ends, [("fight", 240_000)]);
+}
+
+#[test]
 fn names_are_plain() {
     for bad in ["", ".", "..", ".x", "a/b", "a\\b", "a b", "ä", "a\0"] {
         assert!(RunId::try_from(bad).is_err(), "{bad:?}");

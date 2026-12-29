@@ -2,13 +2,15 @@
 
 #[cfg(not(target_arch = "wasm32"))]
 use arrow_array::RecordBatch;
-#[cfg(target_arch = "wasm32")]
-use hotwash_view_core::MissionTime;
 use hotwash_view_core::SampleGap;
 #[cfg(target_arch = "wasm32")]
-use leptos::prelude::{AnyView, ReadSignal};
+use leptos::prelude::AnyView;
 
-use crate::{Layer, Now, Read, TableError, Tables};
+#[cfg(target_arch = "wasm32")]
+use crate::View;
+use crate::{
+    Change, Fact, Layer, LayerError, Mark, Now, Opt, Read, SymbolShape, TableError, Tables, ThingId,
+};
 
 /// A viewer plugin: one crate for the browser and the server, listed in a build's `main`.
 pub trait Plugin: Send + Sync {
@@ -23,6 +25,19 @@ pub trait Plugin: Send + Sync {
         &[]
     }
 
+    /// The symbols it brings along, for its layers and its changes. One that is not valid is left
+    /// out ([`crate::SymbolBook`]).
+    fn symbols(&self) -> &'static [SymbolShape] {
+        &[]
+    }
+
+    /// What a person can choose about it, in the order shown; `whole` holds the tables loaded
+    /// whole. A table that cannot be read gives the options without what comes from it.
+    fn options(&self, whole: &Tables) -> Vec<Opt> {
+        let _ = whole;
+        Vec::new()
+    }
+
     /// Makes the scene of one time window from the tables it reads. `tables` holds what
     /// [`crate::activate`] gave for the run; an optional table may be missing.
     ///
@@ -30,11 +45,23 @@ pub trait Plugin: Send + Sync {
     /// [`TableError`] for a table or column that is not as expected.
     fn scene(&self, tables: &Tables, gap: SampleGap) -> Result<Box<dyn Scene>, TableError>;
 
-    /// Its panel beside the map, following the time; `whole` holds the tables loaded whole.
+    /// The moments it marks on the timeline; `whole` holds the tables loaded whole.
+    ///
+    /// # Errors
+    /// [`TableError`] for a table or column that is not as expected.
+    fn marks(&self, whole: &Tables) -> Result<Vec<Mark>, TableError> {
+        let _ = whole;
+        Ok(Vec::new())
+    }
+
+    /// Its panel beside the map; `whole` holds the tables loaded whole. None if it has no panel.
+    ///
+    /// # Errors
+    /// [`TableError`] for a table or column that is not as expected.
     #[cfg(target_arch = "wasm32")]
-    fn panel(&self, whole: &Tables, t: ReadSignal<MissionTime>) -> Option<AnyView> {
-        let _ = (whole, t);
-        None
+    fn panel(&self, whole: &Tables, view: View) -> Result<Option<AnyView>, TableError> {
+        let _ = (whole, view);
+        Ok(None)
     }
 
     /// Works out one of its [`Plugin::derived`] tables.
@@ -53,7 +80,24 @@ pub trait Plugin: Send + Sync {
 /// One time window of a run, ready to draw. It never changes: the next window is another scene.
 pub trait Scene {
     /// What to draw now, the lowest layer first. Asked for every picture, so it must be cheap.
-    fn layers(&self, now: &Now) -> Vec<Layer>;
+    ///
+    /// # Errors
+    /// [`LayerError`] for a layer that cannot be drawn: the page leaves the plugin out of the
+    /// picture and says why.
+    fn layers(&self, now: &Now<'_>) -> Result<Vec<Layer>, LayerError>;
+
+    /// What it changes now about things that any plugin of the build draws. Asked for every
+    /// picture.
+    fn changes(&self, now: &Now<'_>) -> Vec<Change> {
+        let _ = now;
+        Vec::new()
+    }
+
+    /// What it knows about a thing now, also about one it does not draw.
+    fn about(&self, now: &Now<'_>, thing: ThingId) -> Vec<Fact> {
+        let _ = (now, thing);
+        Vec::new()
+    }
 }
 
 /// A run's recorded tables, as the server hands them to [`Plugin::derive`].

@@ -10,6 +10,7 @@ use arrow_array::cast::AsArray;
 use arrow_array::types::{Float32Type, UInt32Type};
 use axum::Router;
 use client::get;
+use hotwash_server::Foreign;
 use hotwash_store::{Maps, Runs, SharedPart};
 use hotwash_synth::{write_map, MapPlan};
 
@@ -18,7 +19,13 @@ const SIDE: usize = 259;
 
 fn api(folder: &Path) -> Router {
     let runs = Runs::new(folder.join("runs"), Duration::ZERO);
-    hotwash_server::router(runs, Maps::new(folder.into()), Vec::new(), "test 1")
+    hotwash_server::router(
+        runs,
+        Maps::new(folder.into()),
+        Vec::new(),
+        Foreign::Hidden,
+        "test 1",
+    )
 }
 
 /// Writes a map and gives its path in the API.

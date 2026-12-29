@@ -18,6 +18,13 @@ test("shots", async ({ page }) => {
         await page.waitForTimeout(500);
         await page.screenshot({ path: join(OUT, `${look}-${width}-${name}.png`) });
       }
+      if (width < 1000) continue;
+      for (const [name, view] of [["near", "1180,1250,520"], ["far", "1200,1200,2400"]]) {
+        for (const seconds of [80, 90, 110, 160]) {
+          await open(page, `look=${look}&run=fight&t=${seconds}&at=${view}&o.core.markers=on`);
+          await page.screenshot({ path: join(OUT, `${look}-fight-${seconds}-${name}.png`) });
+        }
+      }
     }
   }
 });

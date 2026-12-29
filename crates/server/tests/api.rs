@@ -20,6 +20,7 @@ use client::{get, send, Reply};
 use common::{plugins, runs, write_run, write_table, RUN, SECRETS, TIMES};
 use hotwash_plugin_api::view_core::SampleGap;
 use hotwash_plugin_api::{DeriveError, Plugin, Read, RunRead, Scene, TableError, Tables};
+use hotwash_server::Foreign;
 use hotwash_store::Maps;
 use hotwash_synth::{write_map, MapPlan};
 
@@ -35,7 +36,13 @@ fn maps(folder: &Path) -> Maps {
 }
 
 fn api(folder: &Path) -> Router {
-    hotwash_server::router(runs(folder), maps(folder), plugins(folder).0, "test 1")
+    hotwash_server::router(
+        runs(folder),
+        maps(folder),
+        plugins(folder).0,
+        Foreign::Hidden,
+        "test 1",
+    )
 }
 
 fn table(name: &str) -> String {
@@ -63,7 +70,13 @@ async fn the_docs_examples_are_the_replies() {
     // The build of the document has only the plugin `viewer`.
     let mut plugins = plugins(folder.path()).0;
     plugins.retain(|p| p.name() == "viewer");
-    let api = hotwash_server::router(runs(folder.path()), maps(folder.path()), plugins, "test 1");
+    let api = hotwash_server::router(
+        runs(folder.path()),
+        maps(folder.path()),
+        plugins,
+        Foreign::Hidden,
+        "test 1",
+    );
     let doc = include_str!("../../../docs/api.md");
     let mut examples = 0;
     for part in doc.split("<!-- GET ").skip(1) {
@@ -146,6 +159,36 @@ async fn a_column_named_uid_is_left_out_and_the_others_stay() {
     let rows = seen.rows();
     let read = rows[0].column(1).as_string::<i32>();
     assert!(read.iter().all(|column| column == Some("t")) && !read.is_empty());
+}
+
+#[tokio::test]
+async fn tables_of_unknown_plugins_are_served_only_on_request() {
+    let folder = run();
+    let build = |foreign| {
+        let (runs, maps) = (runs(folder.path()), maps(folder.path()));
+        hotwash_server::router(runs, maps, plugins(folder.path()).0, foreign, "test 1")
+    };
+    for (foreign, is_shown) in [(Foreign::Hidden, false), (Foreign::Shown, true)] {
+        let api = build(foreign);
+        let details = get(&api, &format!("/api/runs/{RUN}")).await.json();
+        for (list, name) in [("plugins", "hidden"), ("tables", "hidden.thing")] {
+            let mut entries = details[list].as_array().unwrap().iter();
+            let is_named = entries.any(|entry| entry["name"] == name);
+            assert_eq!(is_named, is_shown, "{name} in the details, {foreign:?}");
+        }
+        let thing = get(&api, &table("hidden.thing")).await;
+        if is_shown {
+            assert_eq!(columns(&thing), ["t", "name"]);
+            assert_eq!(times(&thing.rows()), TIMES);
+            assert_eq!(columns(&get(&api, &table("core.mark")).await), ["t"]);
+        } else {
+            assert_eq!(thing.code(), (404, "unknown_table".into()));
+        }
+        for name in ["core.secret", "hidden.none"] {
+            let reply = get(&api, &table(name)).await.code();
+            assert_eq!(reply, (404, "unknown_table".into()), "{name}");
+        }
+    }
 }
 
 #[tokio::test]
@@ -293,6 +336,7 @@ async fn only_the_current_rev_may_be_kept() {
         runs(folder.path()),
         maps(folder.path()),
         plugins(folder.path()).0,
+        Foreign::Hidden,
         "test 2",
     );
     assert_ne!(rev(&next).await, new);
@@ -324,7 +368,13 @@ async fn a_failing_derive_fails_only_its_table() {
 async fn a_derived_table_is_made_once() {
     let folder = run();
     let (plugins, made) = plugins(folder.path());
-    let api = hotwash_server::router(runs(folder.path()), maps(folder.path()), plugins, "test 1");
+    let api = hotwash_server::router(
+        runs(folder.path()),
+        maps(folder.path()),
+        plugins,
+        Foreign::Hidden,
+        "test 1",
+    );
     let asked: Vec<_> = (0..8)
         .map(|i| {
             let api = api.clone();
@@ -387,6 +437,7 @@ async fn requests_given_up_still_count_as_readers() {
         runs(folder.path()),
         maps(folder.path()),
         vec![Box::new(slow)],
+        Foreign::Hidden,
         "test 1",
     );
     for half in names.chunks(8) {

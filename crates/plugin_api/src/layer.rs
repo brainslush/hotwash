@@ -1,6 +1,6 @@
 //! What a scene draws: what things are and where, in world metres, no type of the renderer.
 
-use crate::{Share, ThingId, Tone};
+use crate::{Share, SymbolName, ThingId, Tone};
 
 /// An entry that cannot be drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -108,6 +108,8 @@ pub enum SymbolKind {
     Vehicle,
     /// A group seen from far.
     Group,
+    /// One of a plugin of the build ([`crate::SymbolBook`]).
+    Own(SymbolName),
 }
 
 /// How a man or vehicle is. The later one counts for more.

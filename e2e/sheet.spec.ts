@@ -29,6 +29,26 @@ test("a click names the thing", async ({ page }) => {
   await expect(page.locator("#clicked")).toHaveText("nothing");
 });
 
+test("own symbols and signs are drawn", async ({ page }) => {
+  // Men 100 to 107: two own symbols, one to three signs, strong, faint, four signs.
+  const place = (man: number) => onScreen(page, [620 + (man - 100) * 150, 840], SHEET);
+  for (const look of ["dark", "game"]) {
+    await open(page, `look=${look}&map=round&things=no`);
+    const spots: [number, number][] = [];
+    for (const man of [100, 101]) spots.push(await place(man));
+    const [x, y] = await place(107);
+    spots.push([x + 21, y], [x + 34, y], [x + 47, y], [x + 60, y]);
+    const { at: without } = await colours(page, spots);
+    await open(page, `look=${look}&map=round`);
+    const { at: with_ } = await colours(page, spots);
+    // The fourth sign is one too many.
+    expect(with_.map((colour, i) => colour.join() !== without[i].join())).toEqual([true, true, true, true, true, false]);
+  }
+  const [x, y] = await place(100);
+  await page.locator("#map").click({ position: { x, y } });
+  await expect(page.locator("#clicked")).toHaveText("Man(100)");
+});
+
 test("only pieces in view are loaded", async ({ page }) => {
   const asked = new Set<string>();
   page.on("request", (request) => {

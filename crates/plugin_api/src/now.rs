@@ -2,24 +2,32 @@
 
 use hotwash_view_core::MissionTime;
 
-use crate::ThingId;
+use crate::{Settings, ThingId};
 
 /// What a scene is asked about: the time shown and what else decides what to draw.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Now {
+pub struct Now<'a> {
     t: MissionTime,
     metres_per_pixel: f32,
     picked: Option<ThingId>,
+    settings: &'a Settings,
 }
 
-impl Now {
-    /// The moment `t`, seen from so far away, with this thing picked.
+impl<'a> Now<'a> {
+    /// The moment `t`, seen from so far away, with this thing picked and this chosen for the
+    /// plugin.
     #[must_use]
-    pub fn new(t: MissionTime, metres_per_pixel: f32, picked: Option<ThingId>) -> Self {
+    pub fn new(
+        t: MissionTime,
+        metres_per_pixel: f32,
+        picked: Option<ThingId>,
+        settings: &'a Settings,
+    ) -> Self {
         Self {
             t,
             metres_per_pixel,
             picked,
+            settings,
         }
     }
 
@@ -39,5 +47,11 @@ impl Now {
     #[must_use]
     pub fn picked(&self) -> Option<ThingId> {
         self.picked
+    }
+
+    /// What is chosen for the plugin whose scene is asked.
+    #[must_use]
+    pub fn settings(&self) -> &'a Settings {
+        self.settings
     }
 }

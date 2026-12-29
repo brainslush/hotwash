@@ -97,7 +97,9 @@ const RULES: &[Rule] = &[
     rule(
         "hotwash_sheet",
         &[
+            "hotwash_plugin_ace",
             "hotwash_plugin_api",
+            "hotwash_plugin_core",
             "hotwash_server",
             "hotwash_store",
             "hotwash_web",

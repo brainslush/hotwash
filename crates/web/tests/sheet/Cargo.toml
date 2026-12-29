@@ -6,13 +6,18 @@ license.workspace = true
 description = "The picture sheet: a test page that shows every kind of layer on a made-up map"
 publish = false
 
-[target.'cfg(target_arch = "wasm32")'.dependencies]
+[dependencies]
+hotwash_plugin_ace = { path = "../../../plugin_ace" }
 hotwash_plugin_api = { path = "../../../plugin_api" }
+hotwash_plugin_core = { path = "../../../plugin_core" }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
 hotwash_web = { path = "../.." }
 console_error_panic_hook = "0.1"
+leptos = { version = "=0.8.23", features = ["csr"] }
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
-web-sys = { version = "0.3", features = ["Document", "Element", "HtmlElement", "Location", "UrlSearchParams", "Window"] }
+web-sys = { version = "0.3", features = ["Document", "Element", "HtmlElement", "Location", "Performance", "UrlSearchParams", "Window"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 hotwash_server = { path = "../../../server" }

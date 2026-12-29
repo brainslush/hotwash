@@ -1470,6 +1470,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "hotwash_plugin_ace"
+version = "0.1.0"
+dependencies = [
+ "hotwash_format",
+ "hotwash_plugin_api",
+]
+
+[[package]]
 name = "hotwash_plugin_api"
 version = "0.1.0"
 dependencies = [
@@ -1479,6 +1487,15 @@ dependencies = [
  "leptos",
  "proptest",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "hotwash_plugin_core"
+version = "0.1.0"
+dependencies = [
+ "hotwash_plugin_api",
+ "leptos",
+ "serde_json",
 ]
 
 [[package]]
@@ -1517,10 +1534,13 @@ dependencies = [
  "axum",
  "console_error_panic_hook",
  "hotwash-synth",
+ "hotwash_plugin_ace",
  "hotwash_plugin_api",
+ "hotwash_plugin_core",
  "hotwash_server",
  "hotwash_store",
  "hotwash_web",
+ "leptos",
  "tempfile",
  "tokio",
  "tower-http",
@@ -1563,10 +1583,13 @@ dependencies = [
  "arrow-ipc",
  "arrow-schema",
  "gloo-net",
+ "hotwash_format",
  "hotwash_plugin_api",
  "js-sys",
+ "leptos",
  "proptest",
  "serde",
+ "serde_json",
  "thiserror 2.0.21",
  "wasm-bindgen",
  "wasm-bindgen-futures",

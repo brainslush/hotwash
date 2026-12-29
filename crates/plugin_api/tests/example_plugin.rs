@@ -3,18 +3,21 @@
 
 use std::sync::Arc;
 
-use hotwash_plugin_api::arrow_array::types::{Float32Type, Int64Type};
-use hotwash_plugin_api::arrow_array::{ArrayRef, Float32Array, Int64Array, ListArray, RecordBatch};
+use hotwash_plugin_api::arrow_array::types::{Float32Type, Int64Type, UInt32Type};
+use hotwash_plugin_api::arrow_array::{
+    ArrayRef, Float32Array, Int64Array, ListArray, RecordBatch, UInt32Array,
+};
 use hotwash_plugin_api::view_core::{MissionTime, SampleGap};
 use hotwash_plugin_api::{
-    Layer, Lead, Load, Need, Now, Plugin, Point, Points, Read, Scene, Share, TableError, Tables,
-    Tone,
+    Change, Layer, LayerError, Lead, Load, Need, Now, Plugin, Point, Points, Read, Scene, Settings,
+    Share, State, Stress, Stroke, SymbolName, SymbolShape, TableError, Tables, ThingId, Tone,
 };
 
-/// Shows each ping for two seconds.
+/// Shows each ping for two seconds and gives the man who sent it a triangle as his symbol.
 struct Pings;
 
 const SHOWN_MS: u32 = 2000;
+const SENDER: SymbolName = SymbolName::new("demo.sender");
 
 impl Plugin for Pings {
     fn name(&self) -> &'static str {
@@ -44,13 +47,26 @@ impl Plugin for Pings {
         &["demo.per_minute"]
     }
 
+    fn symbols(&self) -> &'static [SymbolShape] {
+        &[SymbolShape {
+            name: SENDER,
+            turns: true,
+            strokes: &[Stroke::Closed(&[[0.0, 0.9], [0.7, -0.7], [-0.7, -0.7]])],
+        }]
+    }
+
     fn scene(&self, tables: &Tables, _: SampleGap) -> Result<Box<dyn Scene>, TableError> {
         let mut pings = Vec::new();
         for batch in tables.table("demo.ping")?.batches() {
             let t = batch.numbers::<Int64Type>("t")?;
             let x = batch.numbers::<Float32Type>("x")?;
             let y = batch.numbers::<Float32Type>("y")?;
-            pings.extend((0..batch.rows()).map(|i| (t.value(i), [x.value(i), y.value(i), 0.0])));
+            let unit = batch.numbers::<UInt32Type>("unit")?;
+            pings.extend((0..batch.rows()).map(|i| Ping {
+                t: t.value(i),
+                place: [x.value(i), y.value(i), 0.0],
+                sender: ThingId::Man(unit.value(i)),
+            }));
         }
         Ok(Box::new(PingScene { pings }))
     }
@@ -59,10 +75,11 @@ impl Plugin for Pings {
     fn panel(
         &self,
         _whole: &Tables,
-        t: leptos::prelude::ReadSignal<MissionTime>,
-    ) -> Option<leptos::prelude::AnyView> {
+        view: hotwash_plugin_api::View,
+    ) -> Result<Option<leptos::prelude::AnyView>, TableError> {
         use leptos::prelude::*;
-        Some(view! { <p>"Second " {move || t.get().ms() / 1000}</p> }.into_any())
+        let second = move || view.t().get().ms() / 1000;
+        Ok(Some(view! { <p>"Second " {second}</p> }.into_any()))
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -90,28 +107,46 @@ impl Plugin for Pings {
     }
 }
 
-/// One window's pings: when and where.
+struct Ping {
+    t: i64,
+    place: [f32; 3],
+    sender: ThingId,
+}
+
+/// One window's pings.
 struct PingScene {
-    pings: Vec<(i64, [f32; 3])>,
+    pings: Vec<Ping>,
+}
+
+impl PingScene {
+    fn shown(&self, now: &Now<'_>) -> impl Iterator<Item = &Ping> {
+        let t = now.t().ms();
+        let shown = move |ping: &&Ping| (0..i64::from(SHOWN_MS)).contains(&(t - ping.t));
+        self.pings.iter().filter(shown)
+    }
 }
 
 impl Scene for PingScene {
-    fn layers(&self, now: &Now) -> Vec<Layer> {
-        let shown = self
-            .pings
-            .iter()
-            .filter(|(at, _)| (0..i64::from(SHOWN_MS)).contains(&(now.t().ms() - at)));
-        let points = shown.map(|(_, place)| Point {
-            place: *place,
+    fn layers(&self, now: &Now<'_>) -> Result<Vec<Layer>, LayerError> {
+        let points = self.shown(now).map(|ping| Point {
+            place: ping.place,
             tone: Tone::Warning,
             radius_m: 5.0,
             strength: Share::FULL,
             thing: None,
         });
-        Points::new("pings", points.collect())
-            .map(Layer::Points)
-            .into_iter()
-            .collect()
+        let points = Points::new("pings", points.collect())?;
+        Ok(vec![Layer::Points(points)])
+    }
+
+    fn changes(&self, now: &Now<'_>) -> Vec<Change> {
+        let change = |ping: &Ping| Change {
+            thing: ping.sender,
+            symbol: Some((State::Other, SENDER)),
+            signs: Vec::new(),
+            stress: Stress::Normal,
+        };
+        self.shown(now).map(change).collect()
     }
 }
 
@@ -120,7 +155,8 @@ fn pings() -> RecordBatch {
     let t: ArrayRef = Arc::new(Int64Array::from(vec![1000, 2500, 61_000]));
     let x: ArrayRef = Arc::new(Float32Array::from(vec![1.0, 2.0, 3.0]));
     let y: ArrayRef = Arc::new(Float32Array::from(vec![10.0, 20.0, 30.0]));
-    RecordBatch::try_from_iter([("t", t), ("x", x), ("y", y)]).unwrap()
+    let unit: ArrayRef = Arc::new(UInt32Array::from(vec![7, 8, 7]));
+    RecordBatch::try_from_iter([("t", t), ("x", x), ("y", y), ("unit", unit)]).unwrap()
 }
 
 fn tables(batches: Vec<RecordBatch>) -> Tables {
@@ -132,7 +168,9 @@ fn tables(batches: Vec<RecordBatch>) -> Tables {
 /// The places drawn at `ms`.
 fn drawn(tables: &Tables, ms: i64) -> Vec<[f32; 3]> {
     let scene = Pings.scene(tables, SampleGap::default()).unwrap();
-    let layers = scene.layers(&Now::new(MissionTime::try_from(ms).unwrap(), 1.0, None));
+    let settings = Settings::default();
+    let now = Now::new(MissionTime::try_from(ms).unwrap(), 1.0, None, &settings);
+    let layers = scene.layers(&now).unwrap();
     let [Layer::Points(points)] = &layers[..] else {
         panic!("want one points layer, got {layers:?}");
     };
@@ -160,6 +198,20 @@ fn a_scene_draws_what_is_there_at_the_time() {
         vec![[1.0, 10.0, 0.0], [2.0, 20.0, 0.0]]
     );
     assert_eq!(drawn(&tables, 3000), vec![[2.0, 20.0, 0.0]]);
+}
+
+#[test]
+fn a_change_names_the_man_and_the_symbol() {
+    let scene = Pings.scene(&tables(vec![pings()]), SampleGap::default());
+    let settings = Settings::default();
+    let now = Now::new(MissionTime::try_from(1500).unwrap(), 1.0, None, &settings);
+    let want = Change {
+        thing: ThingId::Man(7),
+        symbol: Some((State::Other, SENDER)),
+        signs: vec![],
+        stress: Stress::Normal,
+    };
+    assert_eq!(scene.unwrap().changes(&now), [want]);
 }
 
 #[test]

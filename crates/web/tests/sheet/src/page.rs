@@ -1,27 +1,30 @@
 //! The page: `/?look=dark|game&map=round|wide|none&at=<east>,<north>,<metres wide>&things=no`.
-//! It writes what was clicked, the progress and what went wrong below the map.
+//! `/?run=...` is in `run`, `/?tables=...` in `tables`. It writes what was clicked, the progress and what went wrong below the map.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
 use hotwash_plugin_api::view_core::MissionTime;
-use hotwash_plugin_api::{Now, Scene, ThingId};
-use hotwash_web::{Camera, Event, Ground, Look, MapNote, NoWebGl2, Render};
+use hotwash_plugin_api::{Now, Scene, Settings, SymbolBook, ThingId};
+use hotwash_web::{Camera, Event, Ground, Look, MapNote, NoWebGl2, Part, Picture, Render};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
 use web_sys::{HtmlElement, UrlSearchParams};
 
 use crate::scene::Sheet;
 
+pub const LOST: &str = "The browser took the map away. Reload the page.";
+pub const NO_WEBGL2: &str = "This browser cannot draw the map: no WebGL2.";
+
 /// What is marked as picked at the start: the first man.
 const FIRST: ThingId = ThingId::Man(0);
 
-fn element(id: &str) -> Option<HtmlElement> {
+pub fn element(id: &str) -> Option<HtmlElement> {
     let document = web_sys::window()?.document()?;
     document.get_element_by_id(id)?.dyn_into().ok()
 }
 
-fn say(id: &str, text: &str) {
+pub fn say(id: &str, text: &str) {
     if let Some(element) = element(id) {
         if element.text_content().as_deref() != Some(text) {
             element.set_text_content(Some(text));
@@ -29,12 +32,12 @@ fn say(id: &str, text: &str) {
     }
 }
 
-fn asked(name: &str) -> Option<String> {
+pub fn asked(name: &str) -> Option<String> {
     let search = web_sys::window()?.location().search().ok()?;
     UrlSearchParams::new_with_str(&search).ok()?.get(name)
 }
 
-fn camera() -> Option<Camera> {
+pub fn camera() -> Option<Camera> {
     let at = asked("at")?;
     let numbers: Vec<f64> = at.split(',').filter_map(|n| n.parse().ok()).collect();
     let [east, north, wide_m] = numbers[..] else {
@@ -46,8 +49,26 @@ fn camera() -> Option<Camera> {
     })
 }
 
+pub fn look() -> Look {
+    match asked("look").as_deref() {
+        Some("game") => Look::Game,
+        _ => Look::Dark,
+    }
+}
+
 pub fn start() {
     console_error_panic_hook::set_once();
+    if let Some(run) = asked("run") {
+        spawn_local(crate::run::start(run));
+    } else if let Some(run) = asked("tables") {
+        spawn_local(crate::tables::start(run));
+    } else {
+        sheet();
+    }
+}
+
+/// The picture sheet itself.
+fn sheet() {
     let picked = Rc::new(RefCell::new(Some(FIRST)));
     let of_events = picked.clone();
     let on = move |event| match event {
@@ -58,7 +79,7 @@ pub fn start() {
                 &thing.map_or("nothing".into(), |t| format!("{t:?}")),
             );
         }
-        Event::Lost => say("message", "The browser took the map away. Reload the page."),
+        Event::Lost => say("message", LOST),
         Event::Moved(_) => {}
     };
     let (Some(parent), Ok(start)) = (element("map"), MissionTime::try_from(0)) else {
@@ -66,12 +87,9 @@ pub fn start() {
     };
     let render = match Render::new(&parent, on) {
         Ok(render) => render,
-        Err(NoWebGl2) => return say("message", "This browser cannot draw the map: no WebGL2."),
+        Err(NoWebGl2) => return say("message", NO_WEBGL2),
     };
-    let look = match asked("look").as_deref() {
-        Some("game") => Look::Game,
-        _ => Look::Dark,
-    };
+    let look = look();
     spawn_local(async move {
         let map = asked("map").unwrap_or_else(|| "round".into());
         let ground = match Ground::open(&map, None).await {
@@ -93,6 +111,8 @@ pub fn start() {
             wide_m: 1500.0,
         };
         render.look_at(camera().unwrap_or(sheet));
+        let (book, _) = SymbolBook::new(&[&Sheet]);
+        render.set_symbols(&book);
         let scene = (asked("things").as_deref() != Some("no")).then_some(Sheet);
         frames(move || {
             ground.frame(&render, look, true);
@@ -105,9 +125,15 @@ pub fn start() {
             say("progress", &progress.unwrap_or(missing));
             #[expect(clippy::cast_possible_truncation, reason = "a zoom")]
             let zoom = render.camera().metres_per_pixel(render.screen()) as f32;
-            let now = Now::new(start, zoom, *picked.borrow());
-            let layers = scene.iter().map(|scene| ("sheet", scene.layers(&now)));
-            render.draw(&layers.collect::<Vec<_>>(), now.picked());
+            let settings = Settings::default();
+            let now = Now::new(start, zoom, *picked.borrow(), &settings);
+            let part = |scene: &Sheet| Part {
+                plugin: "sheet",
+                layers: scene.layers(&now),
+                changes: scene.changes(&now),
+            };
+            let parts = scene.iter().map(part).collect();
+            render.draw(Picture::join(parts, &book, now.picked()));
         });
     });
 }
@@ -116,7 +142,7 @@ pub fn start() {
 type Again = Rc<RefCell<Option<Closure<dyn FnMut()>>>>;
 
 /// Calls for every picture, for as long as the page is open.
-fn frames(mut each: impl FnMut() + 'static) {
+pub fn frames(mut each: impl FnMut() + 'static) {
     fn next(call: &Closure<dyn FnMut()>) {
         if let Some(window) = web_sys::window() {
             // Fails only for something that cannot be called.

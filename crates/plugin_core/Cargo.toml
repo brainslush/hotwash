@@ -1,0 +1,17 @@
+[package]
+name = "hotwash_plugin_core"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "The core tables of a run on the map: men, vehicles, groups, the fallen, shots and markers"
+publish = false
+
+[dependencies]
+hotwash_plugin_api = { path = "../plugin_api" }
+serde_json = "1"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+leptos = { version = "=0.8.23", features = ["csr"] }
+
+[lints]
+workspace = true

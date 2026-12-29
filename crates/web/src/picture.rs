@@ -1,0 +1,213 @@
+//! One picture of all plugins: their layers, with what they change about each other's things.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use hotwash_plugin_api::{
+    Change, Entries, Entry, Layer, LayerError, Share, State, Stress, SymbolBook, SymbolKind,
+    SymbolName, ThingId, Tone,
+};
+
+/// The most signs beside a thing.
+const SIGNS: usize = 3;
+/// What a faint thing keeps of its strength.
+const DIM: f32 = 0.35;
+
+/// What one plugin has to say for a picture.
+#[derive(Debug, Clone)]
+pub struct Part {
+    /// The plugin.
+    pub plugin: &'static str,
+    /// Its layers, or why there are none.
+    pub layers: Result<Vec<Layer>, LayerError>,
+    /// Its changes.
+    pub changes: Vec<Change>,
+}
+
+/// Something that is missing in a picture, and why.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Problem {
+    /// The plugin it is missing from.
+    pub plugin: &'static str,
+    /// Why.
+    pub why: String,
+}
+
+/// A picture, ready to draw.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Picture {
+    layers: Vec<(&'static str, Vec<Layer>)>,
+    changed: BTreeMap<ThingId, Changed>,
+    picked: Option<ThingId>,
+    problems: Vec<Problem>,
+}
+
+/// All changes of one thing together.
+#[derive(Debug, Clone, Default, PartialEq)]
+struct Changed {
+    symbol: Option<(State, SymbolName)>,
+    signs: Vec<(SymbolName, Tone)>,
+    stress: Stress,
+}
+
+impl Changed {
+    fn add(&mut self, change: &Change, known: impl Fn(SymbolName) -> bool) {
+        if let Some((state, name)) = change.symbol.filter(|(_, name)| known(*name)) {
+            if self.symbol.is_none_or(|(highest, _)| state > highest) {
+                self.symbol = Some((state, name));
+            }
+        }
+        let signs = change.signs.iter().filter(|(name, _)| known(*name));
+        self.signs.extend(signs);
+        self.signs.truncate(SIGNS);
+        self.stress = match (self.stress, change.stress) {
+            (Stress::Dim, _) | (_, Stress::Dim) => Stress::Dim,
+            (Stress::Strong, _) | (_, Stress::Strong) => Stress::Strong,
+            _ => Stress::Normal,
+        };
+    }
+}
+
+impl Picture {
+    /// Joins what the plugins say, which come in the order of the build (`docs/plugins.md`,
+    /// Changing another plugin's thing).
+    #[must_use]
+    pub fn join(parts: Vec<Part>, book: &SymbolBook, picked: Option<ThingId>) -> Self {
+        let mut picture = Self {
+            picked,
+            ..Self::default()
+        };
+        let mut changed: BTreeMap<ThingId, Changed> = BTreeMap::new();
+        for part in parts {
+            let layers = match part.layers {
+                Ok(layers) => layers,
+                Err(why) => {
+                    picture.problem(part.plugin, why.to_string());
+                    continue;
+                }
+            };
+            for name in used(&layers, &part.changes) {
+                if book.index(name).is_none() {
+                    picture.problem(part.plugin, format!("this build has no symbol {name}"));
+                }
+            }
+            for change in &part.changes {
+                let all = changed.entry(change.thing).or_default();
+                all.add(change, |name| book.index(name).is_some());
+            }
+            picture.layers.push((part.plugin, layers));
+        }
+        let mut there = BTreeSet::new();
+        for (_, layers) in &mut picture.layers {
+            for layer in layers {
+                things(layer, &mut there);
+                apply(layer, &changed, book);
+            }
+        }
+        changed.retain(|thing, _| there.contains(thing));
+        picture.changed = changed;
+        picture
+    }
+
+    fn problem(&mut self, plugin: &'static str, why: String) {
+        self.problems.push(Problem { plugin, why });
+    }
+
+    /// The layers of each plugin in the order of the build, with the changes in them.
+    #[must_use]
+    pub fn layers(&self) -> &[(&'static str, Vec<Layer>)] {
+        &self.layers
+    }
+
+    /// The small symbols beside a thing.
+    #[must_use]
+    pub fn signs(&self, thing: ThingId) -> &[(SymbolName, Tone)] {
+        self.changed.get(&thing).map_or(&[], |all| &all.signs)
+    }
+
+    /// Whether a plugin wants the thing to stand out.
+    #[must_use]
+    pub fn is_strong(&self, thing: ThingId) -> bool {
+        let all = self.changed.get(&thing);
+        all.is_some_and(|all| all.stress == Stress::Strong)
+    }
+
+    /// What the person picked.
+    #[must_use]
+    pub fn picked(&self) -> Option<ThingId> {
+        self.picked
+    }
+
+    /// What is missing.
+    #[must_use]
+    pub fn problems(&self) -> &[Problem] {
+        &self.problems
+    }
+}
+
+/// The own symbols a plugin asks for, each once.
+fn used(layers: &[Layer], changes: &[Change]) -> BTreeSet<SymbolName> {
+    let in_layers = layers.iter().flat_map(|layer| match layer {
+        Layer::Symbols(all) => all.entries(),
+        _ => &[],
+    });
+    let in_layers = in_layers.filter_map(|symbol| match symbol.kind {
+        SymbolKind::Own(name) => Some(name),
+        _ => None,
+    });
+    let in_changes = changes.iter().flat_map(|change| {
+        let symbol = change.symbol.iter().map(|(_, name)| *name);
+        symbol.chain(change.signs.iter().map(|(name, _)| *name))
+    });
+    in_layers.chain(in_changes).collect()
+}
+
+/// Adds the things of a layer.
+fn things(layer: &Layer, to: &mut BTreeSet<ThingId>) {
+    match layer {
+        Layer::Symbols(all) => to.extend(all.entries().iter().filter_map(|e| e.thing)),
+        Layer::Lines(all) => to.extend(all.entries().iter().filter_map(|e| e.thing)),
+        Layer::Areas(all) => to.extend(all.entries().iter().filter_map(|e| e.thing)),
+        Layer::Points(all) => to.extend(all.entries().iter().filter_map(|e| e.thing)),
+        // Labels stand for nothing, and kinds this crate does not know yet are not drawn.
+        _ => {}
+    }
+}
+
+/// Puts the changes into a layer.
+fn apply(layer: &mut Layer, changed: &BTreeMap<ThingId, Changed>, book: &SymbolBook) {
+    let dim = |strength: &mut Share, thing: Option<ThingId>| {
+        let all = thing.and_then(|thing| changed.get(&thing));
+        if all.is_some_and(|all| all.stress == Stress::Dim) {
+            *strength = Share::new(strength.get() * DIM);
+        }
+    };
+    match layer {
+        Layer::Symbols(all) => touch(all, |symbol| {
+            dim(&mut symbol.strength, symbol.thing);
+            let change = symbol.thing.and_then(|thing| changed.get(&thing)?.symbol);
+            match (change, symbol.kind) {
+                (Some((state, name)), _) if state >= symbol.state => {
+                    symbol.state = state;
+                    symbol.kind = SymbolKind::Own(name);
+                }
+                (_, SymbolKind::Own(name)) if book.index(name).is_none() => {
+                    symbol.kind = SymbolKind::Man;
+                }
+                _ => {}
+            }
+        }),
+        Layer::Lines(all) => touch(all, |e| dim(&mut e.strength, e.thing)),
+        Layer::Areas(all) => touch(all, |e| dim(&mut e.strength, e.thing)),
+        Layer::Points(all) => touch(all, |e| dim(&mut e.strength, e.thing)),
+        _ => {}
+    }
+}
+
+/// Changes the entries of a layer. No change here makes one that is refused.
+fn touch<T: Entry + Clone>(layer: &mut Entries<T>, change: impl Fn(&mut T)) {
+    let mut all = layer.entries().to_vec();
+    all.iter_mut().for_each(change);
+    if let Ok(new) = Entries::new(layer.id(), all) {
+        *layer = new;
+    }
+}

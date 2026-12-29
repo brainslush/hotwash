@@ -36,7 +36,7 @@ dir = "{{config_root}}"
 run = "cargo xwin build --release -p hotwash --target x86_64-pc-windows-msvc"
 
 [tasks.serve]
-description = "serve a folder of finished runs and one of map packs on this machine only, to try the API by hand (mise run serve <runs> <maps> [port])"
+description = "serve a folder of finished runs and one of map packs on this machine only, to try the API by hand (mise run serve <runs> <maps> [port] [--all-tables])"
 run = "cargo run --release -q -p hotwash_server --example serve --"
 
 [tasks.build-bake]
@@ -83,6 +83,8 @@ run = "cargo clippy --workspace --all-targets --locked -- -D warnings"
 description = "Lint the parts that are built only for the browser"
 run = [
     "cargo clippy -p hotwash_plugin_api --lib --test example_plugin --target wasm32-unknown-unknown --locked -- -D warnings",
+    "cargo clippy -p hotwash_plugin_core --lib --target wasm32-unknown-unknown --locked -- -D warnings",
+    "cargo clippy -p hotwash_plugin_ace --lib --target wasm32-unknown-unknown --locked -- -D warnings",
     "cargo clippy -p hotwash_web --lib --target wasm32-unknown-unknown --locked -- -D warnings",
     "cargo clippy -p hotwash_sheet --target wasm32-unknown-unknown --locked -- -D warnings",
 ]

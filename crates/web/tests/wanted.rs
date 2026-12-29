@@ -7,19 +7,21 @@ fn ask(wanted: &mut Wanted<u32>, now_ms: f64) -> Vec<u32> {
     wanted.next(now_ms, true).ask
 }
 
+const NONE: [u32; 0] = [];
+
 #[test]
 fn a_view_asks_after_it_rested() {
     let mut wanted = Wanted::new(0);
     wanted.view(1000.0, vec![3, 1, 2]);
-    assert_eq!(ask(&mut wanted, 1129.0), []);
+    assert_eq!(ask(&mut wanted, 1129.0), NONE);
     wanted.view(1129.0, vec![3, 1, 2]);
-    assert_eq!(wanted.next(1130.0, false).ask, []);
+    assert_eq!(wanted.next(1130.0, false).ask, NONE);
     assert_eq!(ask(&mut wanted, 1130.0), [3, 1, 2]);
 
     let mut wanted = Wanted::new(0);
     wanted.view(1000.0, vec![1]);
     wanted.view(1100.0, vec![2]);
-    assert_eq!(ask(&mut wanted, 1200.0), []);
+    assert_eq!(ask(&mut wanted, 1200.0), NONE);
     assert_eq!(ask(&mut wanted, 1230.0), [2]);
 }
 
@@ -28,14 +30,14 @@ fn nothing_is_asked_twice_and_six_at_most_at_once() {
     let mut wanted = Wanted::new(1000);
     wanted.view(0.0, (0..9).collect());
     assert_eq!(ask(&mut wanted, 200.0), [0, 1, 2, 3, 4, 5]);
-    assert_eq!(ask(&mut wanted, 300.0), []);
+    assert_eq!(ask(&mut wanted, 300.0), NONE);
     wanted.arrived(4, 10);
     wanted.arrived(0, 10);
     assert_eq!(ask(&mut wanted, 400.0), [6, 7]);
     // Back in view, and still here.
     wanted.view(500.0, vec![]);
     wanted.view(600.0, vec![4]);
-    assert_eq!(ask(&mut wanted, 800.0), []);
+    assert_eq!(ask(&mut wanted, 800.0), NONE);
 }
 
 #[test]
@@ -61,7 +63,7 @@ fn a_failed_piece_waits_longer_each_time_and_does_not_hold_up_others() {
     let mut now = 200.0;
     for wait in [2.0, 4.0, 8.0, 16.0, 30.0, 30.0] {
         wanted.failed(now, 1);
-        assert_eq!(ask(&mut wanted, now + wait * 1000.0 - 1.0), []);
+        assert_eq!(ask(&mut wanted, now + wait * 1000.0 - 1.0), NONE);
         now += wait * 1000.0;
         assert_eq!(ask(&mut wanted, now), [1]);
     }
@@ -96,7 +98,7 @@ fn the_longest_unused_go_first_and_never_what_is_in_view() {
     }
     wanted.view(5.0, vec![1]);
     assert_eq!(wanted.dropped(), [2, 3]);
-    assert_eq!(wanted.dropped(), []);
+    assert_eq!(wanted.dropped(), NONE);
     wanted.view(6.0, vec![5, 6, 7]);
     for key in 5..=7 {
         wanted.arrived(key, 10);
@@ -124,7 +126,7 @@ fn a_piece_without_an_answer_makes_room_and_has_longer_the_next_time() {
     let mut wanted = Wanted::new(0);
     wanted.view(0.0, (0..7).collect());
     assert_eq!(ask(&mut wanted, 1000.0), [0, 1, 2, 3, 4, 5]);
-    assert_eq!(wanted.next(30_999.0, true).stop, []);
+    assert_eq!(wanted.next(30_999.0, true).stop, NONE);
     let next = wanted.next(31_000.0, true);
     assert_eq!((next.stop, next.ask), (vec![0, 1, 2, 3, 4, 5], vec![6]));
     assert_eq!(ask(&mut wanted, 33_000.0), [0, 1, 2, 3, 4]);

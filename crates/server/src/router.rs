@@ -17,7 +17,7 @@ use tokio::sync::Semaphore;
 use tower_http::compression::CompressionLayer;
 use tower_http::cors::CorsLayer;
 
-use crate::gate::{Gate, Part, Served};
+use crate::gate::{Foreign, Gate, Part, Served};
 use crate::keep::{Keep, Layer, Stream};
 use crate::map::{MapDetails, Opened, Piece, Versions};
 use crate::reply::{Details, Failure, RunList, Summary, NO_CACHE};
@@ -38,15 +38,31 @@ struct Api {
 }
 
 /// The API under `/api` for a folder of finished runs and one of map packs, with the plugins of
-/// this build.
+/// this build. `foreign` says what happens with the tables of other plugins.
 /// `build` names the build and its version: with another one, clients ask again for what they
 /// kept.
-pub fn router(runs: Runs, maps: Maps, plugins: Vec<Box<dyn Plugin>>, build: &str) -> Router {
+pub fn router(
+    runs: Runs,
+    maps: Maps,
+    plugins: Vec<Box<dyn Plugin>>,
+    foreign: Foreign,
+    build: &str,
+) -> Router {
+    // What a plugin derives may depend on what it can read.
+    let build = match foreign {
+        Foreign::Hidden => build.to_owned(),
+        Foreign::Shown => {
+            tracing::warn!(
+                "serving tables of plugins this build does not know; only for your own machine"
+            );
+            format!("{build}, all tables")
+        }
+    };
     let api = Arc::new(Api {
         runs,
         maps,
-        gate: Arc::new(Gate::new(plugins)),
-        build: build.to_owned(),
+        gate: Arc::new(Gate::new(plugins, foreign)),
+        build,
         keep: Keep::new(),
         readers: Arc::new(Semaphore::new(READERS)),
     });

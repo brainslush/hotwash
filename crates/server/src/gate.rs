@@ -74,14 +74,26 @@ impl Part {
     }
 }
 
+/// What happens with the tables of plugins that are not in the build.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Foreign {
+    /// They are unknown, and nothing says that the run has them.
+    #[default]
+    Hidden,
+    /// They are served like those of the build's plugins. Only for a server on one's own
+    /// machine: nobody knows what is in them.
+    Shown,
+}
+
 /// A build's rules: its plugins, and the core tables it knows with their columns.
 pub(crate) struct Gate {
     plugins: Vec<Box<dyn Plugin>>,
     core: BTreeMap<String, BTreeSet<String>>,
+    foreign: Foreign,
 }
 
 impl Gate {
-    pub(crate) fn new(plugins: Vec<Box<dyn Plugin>>) -> Self {
+    pub(crate) fn new(plugins: Vec<Box<dyn Plugin>>, foreign: Foreign) -> Self {
         let columns = |def: &hotwash_format::TableDef| {
             let names = def.columns.iter().map(|c| c.name.clone());
             names.collect()
@@ -90,11 +102,17 @@ impl Gate {
             .iter()
             .map(|def| (def.name.clone(), columns(def)))
             .collect();
-        Self { plugins, core }
+        Self {
+            plugins,
+            core,
+            foreign,
+        }
     }
 
+    /// Whether it shows what a plugin of this name recorded.
     fn has(&self, namespace: &str) -> bool {
-        namespace == CORE || self.plugins.iter().any(|p| p.name() == namespace)
+        let is_foreign_shown = self.foreign == Foreign::Shown;
+        namespace == CORE || is_foreign_shown || self.plugins.iter().any(|p| p.name() == namespace)
     }
 
     /// Whether the build knows the table, so that a run without it has no rows of it.
@@ -160,7 +178,7 @@ impl Served {
         self.derived.contains_key(table.as_str())
     }
 
-    /// Whether a recorded table may leave: of a plugin in the build that the run lists, and of
+    /// Whether a recorded table may leave: of a plugin the gate has and the run lists, and of
     /// core only what this build knows.
     fn may_show(&self, table: &TableName) -> bool {
         let namespace = table.namespace();

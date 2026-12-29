@@ -6,15 +6,15 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use hotwash_plugin_api::{
-    Area, AreaShape, Fill, Label, Layer, Line, MarkerColour, Point, Share, Side, State, Symbol,
-    SymbolKind, ThingId, Tone,
+    Area, AreaShape, Fill, Label, Layer, Line, MarkerColour, Point, Share, Side, State, Stroke,
+    Symbol, SymbolBook, SymbolKind, ThingId, Tone,
 };
 use js_sys::{Array, Float32Array, Object, Reflect, Uint32Array, Uint8Array};
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlElement;
 
 use crate::view::CELLS;
-use crate::{Camera, Contours, Look, PieceId, PiecePlace, Screen, ShapeKind, Shapes};
+use crate::{Camera, Contours, Look, Picture, PieceId, PiecePlace, Screen, ShapeKind, Shapes};
 
 #[wasm_bindgen(module = "/js/dist/render.js")]
 extern "C" {
@@ -48,6 +48,8 @@ extern "C" {
     fn contours(this: &Drawing, thin: Float32Array, strong: Float32Array, coast: Float32Array);
     #[wasm_bindgen(method)]
     fn plain(this: &Drawing, on: bool);
+    #[wasm_bindgen(method, js_name = symbolBook)]
+    fn symbol_book(this: &Drawing, own: Array);
     #[wasm_bindgen(method)]
     fn draw(this: &Drawing, layers: Array, picked_kind: u32, picked_number: u32);
     #[wasm_bindgen(method)]
@@ -70,16 +72,17 @@ pub enum Event {
     Lost,
 }
 
-type Picture = Rc<Vec<u8>>;
-type Drawn = (Vec<(&'static str, Vec<Layer>)>, Option<ThingId>);
+type Pixels = Rc<Vec<u8>>;
 
 /// The drawn map in an element of the page. Dropping it takes the map away.
 pub struct Render {
     drawing: Drawing,
     /// The pieces of ground the other side has.
-    ground: RefCell<BTreeMap<PieceId, Picture>>,
+    ground: RefCell<BTreeMap<PieceId, Pixels>>,
     /// What was drawn last.
-    drawn: RefCell<Option<Drawn>>,
+    drawn: RefCell<Option<Picture>>,
+    /// The plugins' own symbols.
+    book: RefCell<SymbolBook>,
     _moved: Closure<dyn FnMut(f64, f64, f64)>,
     _clicked: Closure<dyn FnMut(u32, u32)>,
     _lost: Closure<dyn FnMut()>,
@@ -127,6 +130,7 @@ impl Render {
             drawing,
             ground: RefCell::default(),
             drawn: RefCell::default(),
+            book: RefCell::default(),
             _moved: moved,
             _clicked: clicked,
             _lost: lost,
@@ -161,7 +165,7 @@ impl Render {
 
     /// Shows these pieces of ground and no others, the first at the bottom. The pictures are
     /// those of [`crate::paint`]; one that is there already is not handed over again.
-    pub fn ground(&self, pieces: &[(PieceId, PiecePlace, Picture)]) {
+    pub fn ground(&self, pieces: &[(PieceId, PiecePlace, Pixels)]) {
         let mut there = self.ground.borrow_mut();
         let name = |id: PieceId| format!("{}-{}-{}", id.level, id.x, id.y);
         for (id, place, picture) in pieces {
@@ -225,25 +229,50 @@ impl Render {
         self.drawing.plain(on);
     }
 
-    /// Draws a picture: the layers of each plugin by its name, in the build's order. What is
-    /// picked gets a ring. The same picture again costs nothing, so that a paused replay rests.
-    pub fn draw(&self, plugins: &[(&'static str, Vec<Layer>)], picked: Option<ThingId>) {
+    /// Takes the own symbols of the build's plugins, before the first picture that has one.
+    pub fn set_symbols(&self, book: &SymbolBook) {
+        let shape = |shape: &hotwash_plugin_api::SymbolShape| {
+            let of = Object::new();
+            set(&of, "turns", shape.turns);
+            let strokes = shape.strokes.iter().map(|stroke| {
+                let (points, closed) = match stroke {
+                    Stroke::Closed(points) => (points, true),
+                    Stroke::Open(points) => (points, false),
+                };
+                let of = Object::new();
+                set(&of, "points", floats(points.as_flattened()));
+                set(&of, "closed", closed);
+                JsValue::from(of)
+            });
+            set(&of, "strokes", strokes.collect::<Array>());
+            JsValue::from(of)
+        };
+        self.drawing
+            .symbol_book(book.shapes().iter().map(shape).collect());
+        *self.book.borrow_mut() = book.clone();
+        *self.drawn.borrow_mut() = None;
+    }
+
+    /// Draws a picture. What is picked gets a ring. The same picture again costs nothing, so that
+    /// a paused replay rests.
+    pub fn draw(&self, picture: Picture) {
         let mut drawn = self.drawn.borrow_mut();
-        if matches!(&*drawn, Some((old, ring)) if old == plugins && *ring == picked) {
+        if drawn.as_ref() == Some(&picture) {
             return;
         }
-        *drawn = Some((plugins.to_vec(), picked));
+        let book = self.book.borrow();
         let list = Array::new();
-        for (plugin, layers) in plugins {
+        for (plugin, layers) in picture.layers() {
             for layer in layers {
-                if let Some((id, of)) = pack(layer) {
+                if let Some((id, of)) = pack(layer, &picture, &book) {
                     set(&of, "id", format!("{plugin}.{id}"));
                     list.push(&of);
                 }
             }
         }
-        let (kind, number) = thing_code(picked);
+        let (kind, number) = thing_code(picture.picked());
         self.drawing.draw(list, kind, number);
+        *drawn = Some(picture);
     }
 }
 
@@ -367,11 +396,11 @@ fn bytes<T>(entries: &[T], of: impl Fn(&T) -> u8) -> Uint8Array {
 }
 
 /// A layer as the other side takes it, and its id.
-fn pack(layer: &Layer) -> Option<(&'static str, Object)> {
+fn pack(layer: &Layer, picture: &Picture, book: &SymbolBook) -> Option<(&'static str, Object)> {
     let of = Object::new();
     let id = match layer {
         Layer::Symbols(layer) => {
-            symbols(&of, layer.entries());
+            symbols(&of, layer.entries(), picture, book);
             layer.id()
         }
         Layer::Lines(layer) => {
@@ -396,7 +425,20 @@ fn pack(layer: &Layer) -> Option<(&'static str, Object)> {
     Some((id, of))
 }
 
-fn symbols(of: &Object, all: &[Symbol]) {
+/// The number of a symbol in `js/src/symbols.js`: the built-in ones, the end of a line, and then
+/// the plugins' own.
+fn symbol_code(kind: SymbolKind, book: &SymbolBook) -> usize {
+    match kind {
+        SymbolKind::Dead => 1,
+        SymbolKind::Vehicle => 2,
+        SymbolKind::Group => 3,
+        SymbolKind::Own(name) => book.index(name).map_or(0, |own| own + 5),
+        // A man, and kinds that this crate does not know yet.
+        _ => 0,
+    }
+}
+
+fn symbols(of: &Object, all: &[Symbol], picture: &Picture, book: &SymbolBook) {
     set(of, "kind", "symbols");
     common(of, all, |s| (s.tone, s.strength), |s| s.thing);
     set(of, "places", places(all.iter().map(|s| &s.place)));
@@ -405,20 +447,39 @@ fn symbols(of: &Object, all: &[Symbol]) {
         "headings",
         floats(&all.iter().map(|s| s.heading).collect::<Vec<_>>()),
     );
-    let kind = |s: &Symbol| match s.kind {
-        SymbolKind::Dead => 1,
-        SymbolKind::Vehicle => 2,
-        SymbolKind::Group => 3,
-        // A man, and kinds that this crate does not know yet.
-        _ => 0,
-    };
-    set(of, "symbols", bytes(all, kind));
+    let kinds = all.iter().map(|s| symbol_code(s.kind, book));
+    set(of, "symbols", numbers(kinds));
+    let strong = |s: &Symbol| s.thing.is_some_and(|thing| picture.is_strong(thing));
+    set(of, "strong", bytes(all, |s| u8::from(strong(s))));
+    set(of, "signs", signs(all, picture, book));
     let state = |s: &Symbol| match s.state {
         State::Other => 0,
         State::Unconscious => 1,
         State::Dead => 2,
     };
     set(of, "states", bytes(all, state));
+}
+
+/// The signs beside the symbols: whose each is, which symbol, its tone and its place in the row.
+fn signs(all: &[Symbol], picture: &Picture, book: &SymbolBook) -> Object {
+    let signs: Vec<(usize, usize, u8, usize)> = all
+        .iter()
+        .enumerate()
+        .filter_map(|(at, symbol)| Some((at, picture.signs(symbol.thing?))))
+        .flat_map(|(at, signs)| {
+            let sign = signs.iter().enumerate();
+            sign.map(move |(slot, (name, tone))| {
+                let symbol = symbol_code(SymbolKind::Own(*name), book);
+                (at, symbol, tone_code(*tone), slot)
+            })
+        })
+        .collect();
+    let of = Object::new();
+    set(&of, "at", numbers(signs.iter().map(|s| s.0)));
+    set(&of, "symbols", numbers(signs.iter().map(|s| s.1)));
+    set(&of, "tones", bytes(&signs, |s| s.2));
+    set(&of, "slots", numbers(signs.iter().map(|s| s.3)));
+    of
 }
 
 fn lines(of: &Object, all: &[Line]) {

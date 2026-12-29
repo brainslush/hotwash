@@ -234,7 +234,7 @@ metres. A layer keeps its id from picture to picture. There are five kinds:
 | `Areas` | a circle, or an outline with holes; its inside, its edge or both | on the ground, below roads |
 | `Lines` | two points or more, solid or dashed, with an arrow at the end or not, a width in pixels | above buildings |
 | `Points` | a place and a radius in metres, at least 2 pixels | with the lines |
-| `Symbols` | a `Man`, `Dead`, `Vehicle` or `Group` with a heading and a state (`Other`, `Unconscious`, `Dead`) | above lines, as large at every zoom |
+| `Symbols` | a `Man`, `Dead`, `Vehicle`, `Group` or a plugin's own (`Own`) with a heading and a state (`Other`, `Unconscious`, `Dead`) | above lines, as large at every zoom |
 | `Labels` | a text beside a place, shown as it is | on top |
 
 Within a kind, layers lie in the order given, and plugins in the order of the build. An entry has a
@@ -247,8 +247,39 @@ colour for each: `Side` for what belongs to a side, `Plain`, `Muted`, `Good`, `W
 `Shot`, `Scale` from 0 (bad) to 1 (good), and `Marker` for the colours a map marker has in the game.
 
 **The moment** (`Now`) has the time shown, the metres of the map in a pixel, so that a crowd seen from
-far can become one symbol, and what the person picked, which the page marks itself. No type of the
-renderer appears, and a plugin never calls it.
+far can become one symbol, what the person picked, which the page marks itself, and the plugin's
+settings. No type of the renderer appears, and a plugin never calls it. If a layer is refused, `layers`
+gives the error, and the page leaves the plugin out of that picture and says why.
+
+**Options** (`Plugin::options`) are what a person can choose about a plugin: a key, a label, and a
+`Switch` or a `Choice` with its values. The page draws them and keeps the choice in its link; a scene
+reads it from `now.settings()`. A value in a link that the option does not have counts as the default.
+
+**Own symbols** (`Plugin::symbols`). A name in the plugin's namespace (`ace.unconscious`), whether it
+turns with the heading, and closed outlines and open lines with points to the right and to the front
+from -1 to 1. It has no colour: it gets the tone of the thing. A symbol with a foreign name, a name
+that is there twice, too few points or a point outside is left out, and the page says so.
+
+**Changing another plugin's thing** (`Scene::changes`). A `Change` names a thing, and the page joins it
+with what the layers draw for that thing:
+
+- `symbol`: another symbol and the state it stands for. It replaces the thing's symbol if its state is
+  equal or higher (`Other`, `Unconscious`, `Dead`), so a dead man stays a dead man. Of several changes
+  the highest state wins, among equal ones the plugin listed first in the build.
+- `signs`: small symbols beside it, each with a tone. Those of all plugins stand side by side in the
+  build's order, three at most.
+- `stress`: `Dim` for faint, `Strong` for larger; `Dim` wins.
+
+A change cannot move or hide a thing, and does nothing for one that is not on the map.
+
+**Facts** (`Scene::about`) are labels and texts about a thing that a person picked. Every plugin may
+know something about it, not only the one that draws it.
+
+**Timeline** (`Plugin::marks`): moments of the whole run, each with a tone.
+
+**Panel** (`Plugin::panel`, browser only): a view beside the map. Its `View` has the shown time, the
+plugin's settings and the picked thing to read, and two requests, `go` to another time and `pick`. The
+page decides, so a panel never sets the time itself.
 
 **Browser and server.** One crate serves both, split by `#[cfg(target_arch = "wasm32")]`: `panel` is
 built only for the browser, `derive` only for the server. A derived table is named
@@ -266,17 +297,18 @@ leptos = { version = "=0.8.23", features = ["csr"] }
 ```
 
 **Not designed yet:** how a build lists its plugins, once for both sides, also in a project of its own
-(#15); timeline marks, options, symbols of a plugin's own and the table inspector (#17).
+(#15). **Approved, not built yet:** shadings and lines a plugin adds to the map itself.
 
 ### Example
 
 Tested in `crates/plugin_api/tests/example_plugin.rs`.
 
 ```rust
-/// Shows each ping for two seconds.
+/// Shows each ping for two seconds and gives the man who sent it a triangle as his symbol.
 struct Pings;
 
 const SHOWN_MS: u32 = 2000;
+const SENDER: SymbolName = SymbolName::new("demo.sender");
 
 impl Plugin for Pings {
     fn name(&self) -> &'static str {
@@ -306,13 +338,26 @@ impl Plugin for Pings {
         &["demo.per_minute"]
     }
 
+    fn symbols(&self) -> &'static [SymbolShape] {
+        &[SymbolShape {
+            name: SENDER,
+            turns: true,
+            strokes: &[Stroke::Closed(&[[0.0, 0.9], [0.7, -0.7], [-0.7, -0.7]])],
+        }]
+    }
+
     fn scene(&self, tables: &Tables, _: SampleGap) -> Result<Box<dyn Scene>, TableError> {
         let mut pings = Vec::new();
         for batch in tables.table("demo.ping")?.batches() {
             let t = batch.numbers::<Int64Type>("t")?;
             let x = batch.numbers::<Float32Type>("x")?;
             let y = batch.numbers::<Float32Type>("y")?;
-            pings.extend((0..batch.rows()).map(|i| (t.value(i), [x.value(i), y.value(i), 0.0])));
+            let unit = batch.numbers::<UInt32Type>("unit")?;
+            pings.extend((0..batch.rows()).map(|i| Ping {
+                t: t.value(i),
+                place: [x.value(i), y.value(i), 0.0],
+                sender: ThingId::Man(unit.value(i)),
+            }));
         }
         Ok(Box::new(PingScene { pings }))
     }
@@ -321,10 +366,11 @@ impl Plugin for Pings {
     fn panel(
         &self,
         _whole: &Tables,
-        t: leptos::prelude::ReadSignal<MissionTime>,
-    ) -> Option<leptos::prelude::AnyView> {
+        view: hotwash_plugin_api::View,
+    ) -> Result<Option<leptos::prelude::AnyView>, TableError> {
         use leptos::prelude::*;
-        Some(view! { <p>"Second " {move || t.get().ms() / 1000}</p> }.into_any())
+        let second = move || view.t().get().ms() / 1000;
+        Ok(Some(view! { <p>"Second " {second}</p> }.into_any()))
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -352,28 +398,46 @@ impl Plugin for Pings {
     }
 }
 
-/// One window's pings: when and where.
+struct Ping {
+    t: i64,
+    place: [f32; 3],
+    sender: ThingId,
+}
+
+/// One window's pings.
 struct PingScene {
-    pings: Vec<(i64, [f32; 3])>,
+    pings: Vec<Ping>,
+}
+
+impl PingScene {
+    fn shown(&self, now: &Now<'_>) -> impl Iterator<Item = &Ping> {
+        let t = now.t().ms();
+        let shown = move |ping: &&Ping| (0..i64::from(SHOWN_MS)).contains(&(t - ping.t));
+        self.pings.iter().filter(shown)
+    }
 }
 
 impl Scene for PingScene {
-    fn layers(&self, now: &Now) -> Vec<Layer> {
-        let shown = self
-            .pings
-            .iter()
-            .filter(|(at, _)| (0..i64::from(SHOWN_MS)).contains(&(now.t().ms() - at)));
-        let points = shown.map(|(_, place)| Point {
-            place: *place,
+    fn layers(&self, now: &Now<'_>) -> Result<Vec<Layer>, LayerError> {
+        let points = self.shown(now).map(|ping| Point {
+            place: ping.place,
             tone: Tone::Warning,
             radius_m: 5.0,
             strength: Share::FULL,
             thing: None,
         });
-        Points::new("pings", points.collect())
-            .map(Layer::Points)
-            .into_iter()
-            .collect()
+        let points = Points::new("pings", points.collect())?;
+        Ok(vec![Layer::Points(points)])
+    }
+
+    fn changes(&self, now: &Now<'_>) -> Vec<Change> {
+        let change = |ping: &Ping| Change {
+            thing: ping.sender,
+            symbol: Some((State::Other, SENDER)),
+            signs: Vec::new(),
+            stress: Stress::Normal,
+        };
+        self.shown(now).map(change).collect()
     }
 }
 ```
