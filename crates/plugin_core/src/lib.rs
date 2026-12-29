@@ -52,7 +52,11 @@ impl Plugin for Core {
         const READS: &[Read] = &[
             read("core.s", Load::Window(Lead::SampleGap)),
             read("core.vs", Load::Window(Lead::SampleGap)),
-            read("core.shot", Load::Window(Lead::Ms(shots::SHOWN_MS as u32))),
+            Read {
+                // Most of a minute's rows: the men show before they are here.
+                need: Need::May,
+                ..read("core.shot", Load::Window(Lead::Ms(shots::SHOWN_MS as u32)))
+            },
             read("core.unit", Load::Whole),
             read("core.group", Load::Whole),
             read("core.vehicle", Load::Whole),

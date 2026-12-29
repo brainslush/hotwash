@@ -36,8 +36,9 @@ dir = "{{config_root}}"
 run = "cargo xwin build --release -p hotwash --target x86_64-pc-windows-msvc"
 
 [tasks.serve]
-description = "serve a folder of finished runs and one of map packs on this machine only, to try the API by hand (mise run serve <runs> <maps> [port] [--all-tables])"
-run = "cargo run --release -q -p hotwash_server --example serve --"
+description = "Build the viewer and start it: mise run serve --runs <folder> --maps <folder> [--address <ip:port>] [--all-tables]"
+depends = ["build:view"]
+run = "cargo run --release -q --locked -p hotwash-view -- --page target/view"
 
 [tasks.build-bake]
 description = "release build of the baker (target/release/hotwash-bake)"
@@ -86,6 +87,7 @@ run = [
     "cargo clippy -p hotwash_plugin_core --lib --target wasm32-unknown-unknown --locked -- -D warnings",
     "cargo clippy -p hotwash_plugin_ace --lib --target wasm32-unknown-unknown --locked -- -D warnings",
     "cargo clippy -p hotwash_web --lib --target wasm32-unknown-unknown --locked -- -D warnings",
+    "cargo clippy -p hotwash-view --target wasm32-unknown-unknown --locked -- -D warnings",
     "cargo clippy -p hotwash_sheet --target wasm32-unknown-unknown --locked -- -D warnings",
 ]
 
@@ -106,6 +108,11 @@ set -eu
 node build.mjs ../../../target/check-bundle/render.js
 cmp -s dist/render.js ../../../target/check-bundle/render.js || { echo "crates/web/js/dist/render.js is not what js/src gives: run mise run build:bundle"; exit 1; }"""
 
+[tasks."build:view"]
+description = "Build the viewer's page into target/view"
+dir = "{{config_root}}/crates/app"
+run = "trunk build --locked"
+
 [tasks."build:sheet"]
 description = "Build the picture sheet into target/sheet"
 dir = "{{config_root}}/crates/web/tests/sheet"
@@ -117,8 +124,8 @@ depends = ["build:sheet"]
 run = "cargo run -q --locked -p hotwash_sheet -- target/sheet 3221"
 
 [tasks."check:browser"]
-description = "Check the drawing in a browser with Playwright, on the picture sheet"
-depends = ["build:sheet"]
+description = "Check the drawing and the page in a browser with Playwright"
+depends = ["build:sheet", "build:view"]
 dir = "{{config_root}}/e2e"
 run = """
 set -eu
@@ -127,8 +134,8 @@ npx playwright install chromium
 npx playwright test"""
 
 [tasks.shots]
-description = "Pictures of the picture sheet per look and width into target/shots, to look at"
-depends = ["build:sheet"]
+description = "Pictures of the picture sheet and the page per look and width into target/shots, to look at"
+depends = ["build:sheet", "build:view"]
 dir = "{{config_root}}/e2e"
 run = """
 set -eu

@@ -31,8 +31,8 @@ enum Loaded {
 
 /// Asks for a minute of a table, or for all of one without times.
 async fn load(run: &RunDetails, table: &str, minute: u32) -> Loaded {
-    let (rows, is_whole) = match api::table(run, table, Rows::Minute(minute)).await {
-        Err(ApiError::NoTime) => (api::table(run, table, Rows::Whole).await, true),
+    let (rows, is_whole) = match api::table(run, table, Rows::Minute(minute), None).await {
+        Err(ApiError::NoTime) => (api::table(run, table, Rows::Whole, None).await, true),
         rows => (rows, false),
     };
     match rows {
@@ -42,7 +42,7 @@ async fn load(run: &RunDetails, table: &str, minute: u32) -> Loaded {
 }
 
 /// The minute a time in ms is in.
-fn minute_of(ms: i64) -> u32 {
+pub(crate) fn minute_of(ms: i64) -> u32 {
     u32::try_from(ms / 60_000).unwrap_or(u32::MAX)
 }
 

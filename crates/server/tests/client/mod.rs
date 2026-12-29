@@ -4,7 +4,7 @@ use std::io::Cursor;
 
 use arrow_array::RecordBatch;
 use arrow_ipc::reader::StreamReader;
-use axum::body::Body;
+use axum::body::{Body, Bytes};
 use axum::http::header::{HeaderName, CACHE_CONTROL, CONTENT_TYPE};
 use axum::http::{HeaderMap, Method, Request, StatusCode};
 use axum::Router;
@@ -15,7 +15,7 @@ use tower::ServiceExt;
 pub struct Reply {
     pub status: StatusCode,
     pub headers: HeaderMap,
-    pub body: Vec<u8>,
+    pub body: Bytes,
 }
 
 impl Reply {
@@ -54,12 +54,15 @@ impl Reply {
 
 pub async fn send(api: &Router, method: Method, path: &str) -> Reply {
     let request = Request::builder().method(method).uri(path);
-    let request = request.body(Body::empty()).unwrap();
+    ask(api, request.body(Body::empty()).unwrap()).await
+}
+
+pub async fn ask(api: &Router, request: Request<Body>) -> Reply {
     let (reply, body) = api.clone().oneshot(request).await.unwrap().into_parts();
     Reply {
         status: reply.status,
         headers: reply.headers,
-        body: body.collect().await.unwrap().to_bytes().to_vec(),
+        body: body.collect().await.unwrap().to_bytes(),
     }
 }
 

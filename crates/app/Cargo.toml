@@ -1,0 +1,37 @@
+[package]
+name = "hotwash-view"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "The viewer: serves the page, the runs and the maps, and is the page"
+publish = false
+default-run = "hotwash-view"
+
+[dependencies]
+hotwash_plugin_ace = { path = "../plugin_ace" }
+hotwash_plugin_api = { path = "../plugin_api" }
+hotwash_plugin_core = { path = "../plugin_core" }
+hotwash_web = { path = "../web" }
+thiserror = "2"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+console_error_panic_hook = "0.1"
+wasm-bindgen = "0.2"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+hotwash_server = { path = "../server" }
+hotwash_store = { path = "../store" }
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+flate2 = "1"
+sha2 = "0.11"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal"] }
+tracing = "0.1"
+tracing-subscriber = "0.3"
+tss_ui_assets = { git = "https://github.com/brainslush/tss-ui", rev = "2173228d50d98d852eec512040b1c78a83259abc" }
+zstd = { version = "0.14", default-features = false }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

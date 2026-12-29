@@ -214,6 +214,10 @@ on for a run that lists the plugin of every `Must` table in a version it knows. 
 and says why; the others go on. A `May` table whose plugin is not listed or in an unknown version is
 not loaded. A table without rows has no file; the plugin gets it empty and stays on.
 
+A `May` table that is read by the window also comes after the `Must` ones: once those are here, the
+scene is made without it and shown, and made again when it has come. Give `May` to what is large and
+can come a moment later, as the core plugin does with the shots.
+
 **What it can read.** Core tables and those of plugins in the same build. A plugin that must have a
 table of another one is off. A column named `uid` holds a Steam ID (`docs/format.md`) and never leaves
 the server: neither `scene` nor `derive` gets it, and it is taken out of a derived table. Do not put
@@ -279,7 +283,7 @@ know something about it, not only the one that draws it.
 
 **Panel** (`Plugin::panel`, browser only): a view beside the map. Its `View` has the shown time, the
 plugin's settings and the picked thing to read, and two requests, `go` to another time and `pick`. The
-page decides, so a panel never sets the time itself.
+page decides, so a panel never sets the time itself. A panel begins with its own heading, an `<h2>`.
 
 **Browser and server.** One crate serves both, split by `#[cfg(target_arch = "wasm32")]`: `panel` is
 built only for the browser, `derive` only for the server. A derived table is named
@@ -296,8 +300,35 @@ hotwash_plugin_api = { git = "https://github.com/brainslush/hotwash" }
 leptos = { version = "=0.8.23", features = ["csr"] }
 ```
 
-**Not designed yet:** how a build lists its plugins, once for both sides, also in a project of its own
-(#15). **Approved, not built yet:** shadings and lines a plugin adds to the map itself.
+**Approved, not built yet:** shadings and lines a plugin adds to the map itself.
+
+### A build of your own
+
+The public viewer has the plugins of this repository. Another set is another program: a crate with
+this `main.rs` and its own list, where a name may be there only once.
+
+```rust
+//! The public viewer: its list of plugins.
+
+use hotwash_plugin_ace::Ace;
+use hotwash_plugin_api::Plugin;
+use hotwash_plugin_core::Core;
+
+fn plugins() -> Vec<Box<dyn Plugin>> {
+    vec![Box::new(Core), Box::new(Ace)]
+}
+
+fn main() -> Result<(), hotwash_view::RunError> {
+    hotwash_view::run(plugins())
+}
+```
+
+It is the server when it is built for your machine, and the page when it is built for the browser.
+`Cargo.toml` needs `hotwash-view`, `hotwash_plugin_api` and the plugins, all from the same commit
+of this repository. Beside it stand a copy of `crates/app/index.html`, with the name of your program
+in `data-bin`, and for [Trunk](https://trunkrs.dev/) a `Trunk.toml` with `release = true`. The page
+is built with `trunk build`, and its `dist` folder is what the server gets as `--page`
+([viewer.md](viewer.md)).
 
 ### Example
 

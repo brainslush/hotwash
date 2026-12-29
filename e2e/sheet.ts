@@ -11,8 +11,8 @@ export async function open(page: Page, query: string) {
 export type Colour = [number, number, number];
 
 /** The map as it is on the screen: how many colours it has, and those at some places in pixels. */
-export async function colours(page: Page, places: [number, number][] = []): Promise<{ at: Colour[]; count: number; text: string }> {
-  const text = (await page.locator("#map").screenshot()).toString("base64");
+export async function colours(page: Page, places: [number, number][] = [], map = "#map"): Promise<{ at: Colour[]; count: number; text: string }> {
+  const text = (await page.locator(map).screenshot()).toString("base64");
   const seen = await page.evaluate(async ({ text, places }) => {
     const image = await createImageBitmap(await (await fetch("data:image/png;base64," + text)).blob());
     const context = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
@@ -25,8 +25,8 @@ export async function colours(page: Page, places: [number, number][] = []): Prom
 }
 
 /** Where a place of the map is on the screen, seen from a camera. */
-export async function onScreen(page: Page, place: [number, number], camera: [number, number, number]): Promise<[number, number]> {
-  const box = (await page.locator("#map").boundingBox())!;
+export async function onScreen(page: Page, place: [number, number], camera: [number, number, number], map = "#map"): Promise<[number, number]> {
+  const box = (await page.locator(map).boundingBox())!;
   const metres = camera[2] / Math.min(box.width, box.height);
   return [box.width / 2 + (place[0] - camera[0]) / metres, box.height / 2 - (place[1] - camera[1]) / metres];
 }

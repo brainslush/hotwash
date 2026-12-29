@@ -1459,6 +1459,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "hotwash-view"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "console_error_panic_hook",
+ "flate2",
+ "hotwash_plugin_ace",
+ "hotwash_plugin_api",
+ "hotwash_plugin_core",
+ "hotwash_server",
+ "hotwash_store",
+ "hotwash_web",
+ "sha2 0.11.3",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "tss_ui_assets",
+ "wasm-bindgen",
+ "zstd",
+]
+
+[[package]]
 name = "hotwash_format"
 version = "0.1.0"
 dependencies = [
@@ -1507,6 +1531,7 @@ dependencies = [
  "arrow-schema",
  "arrow-select",
  "axum",
+ "flate2",
  "hotwash-synth",
  "hotwash_format",
  "hotwash_plugin_api",
@@ -1525,6 +1550,7 @@ dependencies = [
  "tower",
  "tower-http",
  "tracing",
+ "zstd",
 ]
 
 [[package]]
@@ -1582,6 +1608,7 @@ dependencies = [
  "arrow-array",
  "arrow-ipc",
  "arrow-schema",
+ "futures-util",
  "gloo-net",
  "hotwash_format",
  "hotwash_plugin_api",
@@ -1591,6 +1618,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "tss_ui",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
@@ -3156,6 +3184,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
+name = "signal-hook-registry"
+version = "1.4.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e8688983a5d291cd2220e0f2823aa7b29a2c221ae7066b5815408ea3a3808a34"
+dependencies = [
+ "errno",
+ "libc",
+]
+
+[[package]]
 name = "signature"
 version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3327,7 +3365,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys",
@@ -3434,6 +3472,7 @@ dependencies = [
  "libc",
  "mio",
  "pin-project-lite",
+ "signal-hook-registry",
  "socket2",
  "tokio-macros",
  "windows-link 0.101.0",
@@ -3627,6 +3666,20 @@ dependencies = [
  "tracing-core",
  "tracing-log",
 ]
+
+[[package]]
+name = "tss_ui"
+version = "0.1.0"
+source = "git+https://github.com/brainslush/tss-ui?rev=2173228d50d98d852eec512040b1c78a83259abc#2173228d50d98d852eec512040b1c78a83259abc"
+dependencies = [
+ "leptos",
+ "web-sys",
+]
+
+[[package]]
+name = "tss_ui_assets"
+version = "0.1.0"
+source = "git+https://github.com/brainslush/tss-ui?rev=2173228d50d98d852eec512040b1c78a83259abc#2173228d50d98d852eec512040b1c78a83259abc"
 
 [[package]]
 name = "twox-hash"

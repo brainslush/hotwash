@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use axum::extract::rejection::{PathRejection, QueryRejection};
 use axum::extract::{Path, Query, State};
-use axum::http::{header, HeaderName, HeaderValue};
+use axum::http::{header, HeaderMap, HeaderName, HeaderValue};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get, MethodRouter};
 use axum::{Json, Router};
@@ -14,9 +14,11 @@ use hotwash_store::{Checksum, Maps, RunId, Runs, Stamp, TableName, TerrainName};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use tokio::sync::Semaphore;
-use tower_http::compression::CompressionLayer;
+use tower_http::compression::predicate::{NotForContentType, Predicate as _};
+use tower_http::compression::{CompressionLayer, DefaultPredicate};
 use tower_http::cors::CorsLayer;
 
+use crate::coding::Coding;
 use crate::gate::{Foreign, Gate, Part, Served};
 use crate::keep::{Keep, Layer, Stream};
 use crate::map::{MapDetails, Opened, Piece, Versions};
@@ -24,9 +26,11 @@ use crate::reply::{Details, Failure, RunList, Summary, NO_CACHE};
 
 /// How many requests read files or derive tables at once; others wait.
 const READERS: usize = 8;
+/// How many of them derive tables, which may take seconds.
+const DERIVERS: usize = 2;
 const FOR_A_YEAR: HeaderValue = HeaderValue::from_static("public, max-age=31536000, immutable");
-const BYTES: HeaderValue = HeaderValue::from_static("application/octet-stream");
-const ARROW: HeaderValue = HeaderValue::from_static("application/vnd.apache.arrow.stream");
+const BYTES: &str = "application/octet-stream";
+const ARROW: &str = "application/vnd.apache.arrow.stream";
 
 struct Api {
     runs: Runs,
@@ -35,6 +39,7 @@ struct Api {
     build: String,
     keep: Keep,
     readers: Arc<Semaphore>,
+    derivers: Arc<Semaphore>,
 }
 
 /// The API under `/api` for a folder of finished runs and one of map packs, with the plugins of
@@ -65,6 +70,7 @@ pub fn router(
         build,
         keep: Keep::new(),
         readers: Arc::new(Semaphore::new(READERS)),
+        derivers: Arc::new(Semaphore::new(DERIVERS)),
     });
     let only = |route: MethodRouter<Arc<Api>>| {
         route.fallback(|| async {
@@ -72,6 +78,10 @@ pub fn router(
             (allow, Failure::WrongMethod)
         })
     };
+    // Rows and pieces are kept packed (`coding`); this is for the JSON.
+    let not_packed = DefaultPredicate::new()
+        .and(NotForContentType::const_new(ARROW))
+        .and(NotForContentType::const_new(BYTES));
     let unknown = || any(|| async { Failure::UnknownPath });
     Router::new()
         .route("/api/runs", only(get(list)))
@@ -94,7 +104,7 @@ pub fn router(
         )
         .route("/api", unknown())
         .route("/api/{*rest}", unknown())
-        .layer(CompressionLayer::new())
+        .layer(CompressionLayer::new().compress_when(not_packed))
         .layer(CorsLayer::new().allow_origin(tower_http::cors::Any))
         .with_state(api)
 }
@@ -102,11 +112,26 @@ pub fn router(
 type Names<T> = Result<Path<T>, PathRejection>;
 /// Terrain, version, level, x and y.
 type PieceName = (String, String, u8, u32, u32);
-type Asked = Result<Query<Rev>, QueryRejection>;
+type Revs = Result<Query<Rev>, QueryRejection>;
 
 #[derive(Deserialize)]
 struct Rev {
     rev: Option<String>,
+}
+
+/// What a request for rows or a piece says beside its path.
+struct Asked {
+    rev: Option<String>,
+    coding: Coding,
+}
+
+impl Asked {
+    fn new(rev: Revs, headers: &HeaderMap) -> Self {
+        Self {
+            rev: rev.ok().and_then(|Query(Rev { rev })| rev),
+            coding: Coding::of(headers),
+        }
+    }
 }
 
 async fn list(State(api): State<Arc<Api>>) -> Result<Response, Failure> {
@@ -132,8 +157,10 @@ async fn details(State(api): State<Arc<Api>>, names: Names<String>) -> Result<Re
 async fn whole(
     State(api): State<Arc<Api>>,
     names: Names<(String, String)>,
-    asked: Asked,
+    rev: Revs,
+    headers: HeaderMap,
 ) -> Result<Response, Failure> {
+    let asked = Asked::new(rev, &headers);
     let Path((run, table)) = names.map_err(|_| Failure::BadRequest)?;
     api.table(&run, &table, Part::Whole, asked).await
 }
@@ -141,8 +168,10 @@ async fn whole(
 async fn minute(
     State(api): State<Arc<Api>>,
     names: Names<(String, String, String)>,
-    asked: Asked,
+    rev: Revs,
+    headers: HeaderMap,
 ) -> Result<Response, Failure> {
+    let asked = Asked::new(rev, &headers);
     let Path((run, table, minute)) = names.map_err(|_| Failure::BadRequest)?;
     let minute = minute.parse().map_err(|_| Failure::BadRequest)?;
     api.table(&run, &table, Part::Minute(minute), asked).await
@@ -175,37 +204,51 @@ async fn map(
 async fn heights(
     State(api): State<Arc<Api>>,
     names: Names<PieceName>,
-    asked: Asked,
+    rev: Revs,
+    headers: HeaderMap,
 ) -> Result<Response, Failure> {
+    let asked = Asked::new(rev, &headers);
     api.piece(Layer::Heights, names, asked).await
 }
 
 async fn shapes(
     State(api): State<Arc<Api>>,
     names: Names<PieceName>,
-    asked: Asked,
+    rev: Revs,
+    headers: HeaderMap,
 ) -> Result<Response, Failure> {
+    let asked = Asked::new(rev, &headers);
     api.piece(Layer::Shapes, names, asked).await
 }
 
 async fn rocks(
     State(api): State<Arc<Api>>,
     names: Names<(String, String, u32, u32)>,
-    asked: Asked,
+    rev: Revs,
+    headers: HeaderMap,
 ) -> Result<Response, Failure> {
+    let asked = Asked::new(rev, &headers);
     let names = names.map(|Path((terrain, version, x, y))| Path((terrain, version, 0, x, y)));
     api.piece(Layer::Rocks, names, asked).await
 }
 
 impl Stream {
     /// The reply. Only one that lasts and was asked for with the current `rev` may be kept.
-    fn reply(self, kind: HeaderValue, asked: Asked, rev: &str) -> Response {
-        let keep = match asked {
-            Ok(Query(Rev { rev: Some(asked) })) if self.lasting && asked == rev => FOR_A_YEAR,
-            _ => NO_CACHE,
+    fn reply(self, kind: &'static str, asked: &Asked, rev: &str) -> Response {
+        let is_current = asked.rev.as_deref() == Some(rev);
+        let keep = if self.lasting && is_current {
+            FOR_A_YEAR
+        } else {
+            NO_CACHE
         };
-        let headers = [(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, keep)];
-        (headers, self.bytes).into_response()
+        let headers = [
+            (header::CONTENT_TYPE, HeaderValue::from_static(kind)),
+            (header::CACHE_CONTROL, keep),
+            (header::VARY, HeaderValue::from_static("accept-encoding")),
+        ];
+        let coding = self.packed.coding.header();
+        let coding = coding.map(|coding| [(header::CONTENT_ENCODING, coding)]);
+        (headers, coding, self.packed.bytes).into_response()
     }
 }
 
@@ -223,8 +266,9 @@ impl Api {
             Layer::Shapes | Layer::Rocks => ARROW,
         };
         let work = move |api: &Self, opened: &Opened, rev: &str| {
-            let piece = api.keep.piece(opened, rev, layer, Piece { level, x, y })?;
-            Ok(piece.reply(kind, asked, rev))
+            let piece = Piece { level, x, y };
+            let piece = api.keep.piece(opened, rev, layer, piece, asked.coding)?;
+            Ok(piece.reply(kind, &asked, rev))
         };
         self.map(&terrain, &version, work).await
     }
@@ -256,20 +300,38 @@ impl Api {
     ) -> Result<Response, Failure> {
         let run = RunId::try_from(run).map_err(|_| Failure::BadRequest)?;
         let table = TableName::try_from(table).map_err(|_| Failure::BadRequest)?;
-        self.read(move |api| {
+        // None if a plugin has to derive it first and that is not allowed yet.
+        let work = move |api: &Self, may_derive: bool| {
             let served = api.open(&run)?;
             let rev = api.rev(served.run().stamp());
-            let stream = api.keep.stream(&served, &rev, &table, part)?;
-            Ok(stream.reply(ARROW, asked, &rev))
-        })
-        .await
+            let coding = asked.coding;
+            if !may_derive && api.keep.must_derive(&served, &rev, &table, part, coding) {
+                return Ok(None);
+            }
+            let stream = api.keep.stream(&served, &rev, &table, part, coding)?;
+            Ok(Some(stream.reply(ARROW, &asked, &rev)))
+        };
+        let work = Arc::new(work);
+        let at_once = work.clone();
+        let reply = self.clone().read(move |api| at_once(api, false)).await?;
+        if let Some(reply) = reply {
+            return Ok(reply);
+        }
+        // Before a place among the readers, so that those who wait for this one leave them to
+        // others. The work holds it, as in `read`.
+        let deriver = self.derivers.clone().acquire_owned().await;
+        let derive = move |api: &Self| {
+            let _deriver = deriver;
+            work(api, true)
+        };
+        self.read(derive).await?.ok_or(Failure::Internal)
     }
 
     /// Does work that reads files beside the async part, a few at a time.
-    async fn read(
+    async fn read<T: Send + 'static>(
         self: Arc<Self>,
-        work: impl FnOnce(&Self) -> Result<Response, Failure> + Send + 'static,
-    ) -> Result<Response, Failure> {
+        work: impl FnOnce(&Self) -> Result<T, Failure> + Send + 'static,
+    ) -> Result<T, Failure> {
         // Never closed, so it is always given. The work holds it, not the request: work goes on
         // when its client is gone.
         let reader = self.readers.clone().acquire_owned().await;

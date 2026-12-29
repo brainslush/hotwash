@@ -1,7 +1,7 @@
 {
   "name": "hotwash-e2e",
   "private": true,
-  "description": "Playwright checks of the picture sheet",
+  "description": "Playwright checks of the picture sheet and the page",
   "devDependencies": {
     "@playwright/test": "1.65.1"
   }

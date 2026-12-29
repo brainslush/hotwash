@@ -7,16 +7,18 @@ mod common;
 use std::io::Cursor;
 use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::Arc;
+use std::sync::{mpsc, Arc, Mutex};
 use std::time::Duration;
 
 use arrow_array::cast::AsArray;
 use arrow_array::types::Int64Type;
 use arrow_array::{Array, ArrayRef, Int64Array, RecordBatch};
 use arrow_ipc::reader::StreamReader;
-use axum::http::{Method, StatusCode};
+use axum::body::Body;
+use axum::http::header::{ACCEPT_ENCODING, CONTENT_ENCODING, VARY};
+use axum::http::{Method, Request, StatusCode};
 use axum::Router;
-use client::{get, send, Reply};
+use client::{ask, get, send, Reply};
 use common::{plugins, runs, write_run, write_table, RUN, SECRETS, TIMES};
 use hotwash_plugin_api::view_core::SampleGap;
 use hotwash_plugin_api::{DeriveError, Plugin, Read, RunRead, Scene, TableError, Tables};
@@ -425,7 +427,7 @@ impl Plugin for Slow {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn requests_given_up_still_count_as_readers() {
+async fn deriving_given_up_still_holds_its_place() {
     let folder = run();
     let (now, most) = (Arc::new(AtomicU32::new(0)), Arc::new(AtomicU32::new(0)));
     let slow = Slow {
@@ -457,8 +459,133 @@ async fn requests_given_up_still_count_as_readers() {
         }
     }
     let most = most.load(Ordering::SeqCst);
-    assert!((1..=8).contains(&most), "{most} at once");
+    assert!((1..=2).contains(&most), "{most} at once");
     while now.load(Ordering::SeqCst) > 0 {
         tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
+/// Asks for a table in the codings a client takes.
+async fn coded(api: &Router, name: &str, takes: &str) -> Reply {
+    let request = Request::builder().uri(table(name));
+    let request = request.header(ACCEPT_ENCODING, takes);
+    ask(api, request.body(Body::empty()).unwrap()).await
+}
+
+fn coding(reply: &Reply) -> &str {
+    let coding = reply.headers.get(CONTENT_ENCODING);
+    coding.map_or("", |coding| coding.to_str().unwrap())
+}
+
+/// A run with a table large enough to be worth packing.
+fn run_with_large_table() -> tempfile::TempDir {
+    let folder = run();
+    let many: ArrayRef = Arc::new(Int64Array::from(vec![90_000; 1000]));
+    write_table(&folder.path().join(RUN), "demo.ping", [("t", many)]);
+    folder
+}
+
+#[tokio::test]
+async fn a_table_comes_in_the_coding_asked_for() {
+    let folder = run_with_large_table();
+    let api = api(folder.path());
+    let plain = get(&api, &table("demo.ping")).await.body;
+    for (takes, want) in [
+        ("zstd, gzip", "zstd"),
+        ("gzip, deflate, br, ZSTD", "zstd"),
+        ("gzip", "gzip"),
+        ("zstd;q=0, gzip;q=0.5", "gzip"),
+        ("zstd; q=0.000", ""),
+        ("br", ""),
+        ("", ""),
+    ] {
+        let reply = coded(&api, "demo.ping", takes).await;
+        assert_eq!(coding(&reply), want, "{takes}");
+        let vary: Vec<_> = reply.headers.get_all(VARY).iter().collect();
+        let is_there = |v: &&axum::http::HeaderValue| **v == "accept-encoding";
+        assert_eq!(vary.into_iter().filter(is_there).count(), 1, "{takes}");
+        let mut unpacked = Vec::new();
+        match want {
+            "zstd" => zstd::stream::copy_decode(&*reply.body, &mut unpacked).unwrap(),
+            "gzip" => {
+                let mut reader = flate2::read::GzDecoder::new(&*reply.body);
+                std::io::Read::read_to_end(&mut reader, &mut unpacked).unwrap();
+            }
+            _ => unpacked = reply.body.to_vec(),
+        }
+        assert_eq!(unpacked, plain, "{takes}");
+    }
+    let small = coded(&api, "core.mark", "zstd, gzip").await;
+    assert_eq!(coding(&small), "", "too small to be worth it");
+}
+
+#[tokio::test]
+async fn a_kept_reply_is_not_compressed_again() {
+    let folder = run_with_large_table();
+    let api = api(folder.path());
+    for takes in ["zstd", "gzip"] {
+        let first = coded(&api, "demo.ping", takes).await.body;
+        let again = coded(&api, "demo.ping", takes).await.body;
+        assert_eq!(first.as_ptr(), again.as_ptr(), "{takes}: the same memory");
+    }
+}
+
+/// Derives eight tables, each only once the test lets it.
+struct Stuck(Mutex<mpsc::Receiver<()>>);
+
+impl Plugin for Stuck {
+    fn name(&self) -> &'static str {
+        "stuck"
+    }
+
+    fn reads(&self) -> &'static [Read] {
+        &[]
+    }
+
+    fn derived(&self) -> &'static [&'static str] {
+        &[
+            "stuck.a", "stuck.b", "stuck.c", "stuck.d", "stuck.e", "stuck.f", "stuck.g", "stuck.h",
+        ]
+    }
+
+    fn scene(&self, _: &Tables, _: SampleGap) -> Result<Box<dyn Scene>, TableError> {
+        unreachable!("the server draws nothing")
+    }
+
+    fn derive(&self, _: &str, _: &dyn RunRead) -> Result<RecordBatch, DeriveError> {
+        // An error once the test has dropped its end.
+        let _ = self.0.lock().unwrap().recv();
+        let one: ArrayRef = Arc::new(Int64Array::from(vec![1]));
+        Ok(RecordBatch::try_from_iter([("one", one)]).unwrap())
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn slow_deriving_does_not_hold_up_the_rest() {
+    let folder = run();
+    let (go, wait) = mpsc::channel();
+    let stuck = Stuck(Mutex::new(wait));
+    let names = stuck.derived();
+    let api = hotwash_server::router(
+        runs(folder.path()),
+        maps(folder.path()),
+        vec![Box::new(stuck)],
+        Foreign::Hidden,
+        "test 1",
+    );
+    let ask = |name: &&str| {
+        let (api, path) = (api.clone(), table(name));
+        tokio::spawn(async move { get(&api, &path).await.status })
+    };
+    let derived: Vec<_> = names.iter().map(ask).collect();
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    for path in ["/api/runs".to_owned(), table("core.player/2")] {
+        let reply = tokio::time::timeout(Duration::from_secs(5), get(&api, &path)).await;
+        assert_eq!(reply.unwrap().status, StatusCode::OK, "{path}");
+    }
+    assert!(derived.iter().all(|reply| !reply.is_finished()));
+    drop(go);
+    for reply in derived {
+        assert_eq!(reply.await.unwrap(), StatusCode::OK);
     }
 }

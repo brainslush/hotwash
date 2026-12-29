@@ -2,7 +2,7 @@
 
 How a client reads finished runs and maps. `crates/server` implements it; `crates/server/tests/api.rs` and `maps.rs` hold it to this document, and the JSON examples here are what it replies for the test's made-up run and map. Change all three together.
 
-Everything is public and read only: `GET` and `HEAD`, no login, readable from any site (`Access-Control-Allow-Origin: *`). Replies are compressed with zstd or gzip if the client accepts it.
+Everything is public and read only: `GET` and `HEAD`, no login, readable from any site (`Access-Control-Allow-Origin: *`). Replies are compressed with zstd or gzip if the client accepts it, except small ones; those of tables and pieces say `Vary: Accept-Encoding`.
 
 | Path | Reply |
 |---|---|

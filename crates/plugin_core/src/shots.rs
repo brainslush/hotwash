@@ -25,9 +25,14 @@ struct Shot {
 pub(crate) struct Shots(Vec<Shot>);
 
 impl Shots {
+    /// None while their table is not there.
     pub(crate) fn of(tables: &Tables) -> Result<Self, TableError> {
         let mut all = Vec::new();
-        for batch in tables.table("core.shot")?.batches() {
+        let table = match tables.table("core.shot") {
+            Err(TableError::Missing { .. }) => return Ok(Self(all)),
+            table => table?,
+        };
+        for batch in table.batches() {
             let t = batch.numbers::<Int64Type>("t")?;
             let shooter = batch.numbers::<UInt32Type>("u")?;
             let number = |column| batch.numbers::<Float32Type>(column);

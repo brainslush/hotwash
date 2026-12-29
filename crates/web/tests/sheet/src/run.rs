@@ -1,6 +1,6 @@
 //! A run at one moment:
 //! `/?run=<run>&t=<seconds>&o.<plugin>.<option>=<value>&look=dark|game&at=...`. What the plugins
-//! say is written beside the map. Playing it and loading it by the minute belong to the page (#15).
+//! say is written beside the map. Playing it and loading it by the minute belong to the page.
 
 use hotwash_plugin_ace::Ace;
 use hotwash_plugin_api::view_core::{MissionTime, SampleGap};
@@ -82,12 +82,12 @@ fn reads(run: &RunDetails) -> (Vec<On>, Vec<String>) {
 async fn load(run: &RunDetails, on: &[On], moment: MissionTime) -> Result<Tables, ApiError> {
     let mut tables = Tables::default();
     for read in on.iter().flat_map(|(_, reads)| reads) {
-        let mut rows = hotwash_web::table(run, read.table, Rows::Whole).await;
+        let mut rows = hotwash_web::table(run, read.table, Rows::Whole, None).await;
         if rows == Err(ApiError::TooLarge) && matches!(read.load, Load::Window(_)) {
             let minute = u32::try_from(moment.ms() / 60_000).unwrap_or(0);
             let mut some = Vec::new();
             for minute in minute.saturating_sub(1)..=minute {
-                some.extend(hotwash_web::table(run, read.table, Rows::Minute(minute)).await?);
+                some.extend(hotwash_web::table(run, read.table, Rows::Minute(minute), None).await?);
             }
             rows = Ok(some);
         }

@@ -3,14 +3,20 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use hotwash_plugin_api::{
-    Change, Entries, Entry, Layer, LayerError, Share, State, Stress, SymbolBook, SymbolKind,
-    SymbolName, ThingId, Tone,
+    Change, Entries, Entry, Layer, LayerError, Share, State, Stress, Symbol, SymbolBook,
+    SymbolKind, SymbolName, ThingId, Tone,
 };
+
+use crate::{Camera, Screen};
 
 /// The most signs beside a thing.
 const SIGNS: usize = 3;
 /// What a faint thing keeps of its strength.
 const DIM: f32 = 0.35;
+/// How much more than the place of all men the first view shows.
+const AROUND: f64 = 1.2;
+/// The first view shows at least this many metres.
+const CLOSEST_M: f64 = 300.0;
 
 /// What one plugin has to say for a picture.
 #[derive(Debug, Clone)]
@@ -129,6 +135,34 @@ impl Picture {
     pub fn is_strong(&self, thing: ThingId) -> bool {
         let all = self.changed.get(&thing);
         all.is_some_and(|all| all.stress == Stress::Strong)
+    }
+
+    /// A view of everyone alive, with some space around; of the dead if nobody is; none if there
+    /// is no one.
+    #[must_use]
+    pub fn around_men(&self, on: Screen) -> Option<Camera> {
+        let layers = self.layers.iter().flat_map(|(_, layers)| layers);
+        let symbols = layers.filter_map(|layer| match layer {
+            Layer::Symbols(all) => Some(all.entries()),
+            _ => None,
+        });
+        let (dead, alive): (Vec<&Symbol>, Vec<&Symbol>) = symbols
+            .flatten()
+            .partition(|symbol| symbol.state == State::Dead);
+        let all = if alive.is_empty() { dead } else { alive };
+        let along = |axis: usize| {
+            let places = all.iter().map(|symbol| f64::from(symbol.place[axis]));
+            let ends = places.map(|m| (m, m));
+            let (from, to) = ends.reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))?;
+            Some((f64::midpoint(from, to), (to - from) * AROUND))
+        };
+        let ((east, across), (north, up)) = (along(0)?, along(1)?);
+        let metres_per_pixel = (across / on.width.max(1.0)).max(up / on.height.max(1.0));
+        let wide_m = metres_per_pixel * on.width.min(on.height).max(1.0);
+        Some(Camera {
+            middle: [east, north],
+            wide_m: wide_m.max(CLOSEST_M),
+        })
     }
 
     /// What the person picked.

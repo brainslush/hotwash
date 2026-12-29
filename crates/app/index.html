@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" class="scheme-a">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hotwash</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/ui.css" />
+    <link rel="stylesheet" href="/page.css" />
+    <script>
+      // Until the page is there, whatever goes wrong means that it will not come.
+      const failed = () => {
+        const text = document.querySelector("#boot p");
+        if (!text) return;
+        text.textContent = "The viewer could not be loaded. Reload the page.";
+        document.querySelector("#boot progress")?.remove();
+      };
+      // Also for files that do not load: those errors do not rise to the window.
+      addEventListener("error", failed, true);
+      addEventListener("unhandledrejection", failed);
+    </script>
+    <link data-trunk rel="rust" data-wasm-opt="z" data-bin="hotwash-view" data-integrity="none" />
+  </head>
+  <body>
+    <div id="boot" class="loading" role="status">
+      <p>Loading the viewer</p>
+      <progress aria-label="Loading"></progress>
+    </div>
+    <noscript>The viewer needs JavaScript.</noscript>
+  </body>
+</html>

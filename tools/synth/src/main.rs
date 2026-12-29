@@ -15,7 +15,7 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use hotwash_format::{core_tables, Column, TableDef, Ty, FORMAT_VERSION};
-use hotwash_synth::{write_map, MapPlan};
+use hotwash_synth::{write_fight, write_map, MapPlan};
 use hotwash_writer::{EndReason, Row, RunMeta, RunWriter, TableId, Value, WriterOpts};
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -522,8 +522,21 @@ fn map(args: &[String]) -> Res<()> {
     Ok(())
 }
 
+/// `fight <runs>`: writes the made-up fight.
+fn fight(args: &[String]) -> Res<()> {
+    let [runs] = args else {
+        return Err("usage: hotwash-synth fight <runs>".into());
+    };
+    std::fs::create_dir_all(runs)?;
+    println!("{}", write_fight(Path::new(runs))?.display());
+    Ok(())
+}
+
 fn run() -> Res<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|a| a == "fight") {
+        return fight(&args[1..]);
+    }
     if args.first().is_some_and(|a| a == "map") {
         return map(&args[1..]);
     }

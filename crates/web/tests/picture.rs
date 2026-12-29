@@ -6,7 +6,7 @@ use hotwash_plugin_api::{
     Change, Layer, LayerError, Plugin, Read, Scene, Share, Side, State, Stress, Stroke, Symbol,
     SymbolBook, SymbolKind, SymbolName, SymbolShape, Symbols, TableError, Tables, ThingId, Tone,
 };
-use hotwash_web::{Part, Picture};
+use hotwash_web::{Part, Picture, Screen};
 
 const MEDIC: SymbolName = SymbolName::new("a.medic");
 const OUT: SymbolName = SymbolName::new("a.out");
@@ -223,4 +223,56 @@ fn a_symbol_the_build_does_not_have_is_named_and_changes_nothing() {
     };
     assert_eq!(problem.plugin, "a");
     assert!(problem.why.contains("a.gone"));
+}
+
+/// Symbols at these places, dead or alive.
+fn picture_of(places: &[([f32; 2], State)]) -> Picture {
+    let symbol = |(place, state): &([f32; 2], State)| Symbol {
+        place: [place[0], place[1], 0.0],
+        heading: 0.0,
+        tone: Tone::Plain,
+        kind: SymbolKind::Man,
+        state: *state,
+        strength: Share::FULL,
+        thing: None,
+    };
+    let all = Symbols::new("men", places.iter().map(symbol).collect()).unwrap();
+    let part = Part {
+        plugin: "a",
+        layers: Ok(vec![Layer::Symbols(all)]),
+        changes: Vec::new(),
+    };
+    let (book, _) = SymbolBook::new(&[]);
+    Picture::join(vec![part], &book, None)
+}
+
+#[test]
+fn the_first_view_has_all_men_with_space() {
+    let wide = Screen {
+        width: 1000.0,
+        height: 500.0,
+    };
+    let tall = Screen {
+        width: 500.0,
+        height: 1000.0,
+    };
+    let (far, alive, dead) = ([9000.0, 9000.0], State::Other, State::Dead);
+    let men = picture_of(&[
+        ([1000.0, 2000.0], alive),
+        ([3000.0, 2500.0], alive),
+        (far, dead),
+    ]);
+    // 2000 m and a fifth more, across the width.
+    let camera = men.around_men(wide).unwrap();
+    assert_eq!((camera.middle, camera.wide_m), ([2000.0, 2250.0], 1200.0));
+    assert_eq!(men.around_men(tall).unwrap().wide_m, 2400.0);
+    let one = picture_of(&[([1000.0, 2000.0], State::Unconscious)]);
+    assert_eq!(
+        one.around_men(wide).unwrap().wide_m,
+        300.0,
+        "not closer than that"
+    );
+    let fallen = picture_of(&[(far, dead)]);
+    assert_eq!(fallen.around_men(wide).unwrap().middle, [9000.0, 9000.0]);
+    assert_eq!(picture_of(&[]).around_men(wide), None);
 }

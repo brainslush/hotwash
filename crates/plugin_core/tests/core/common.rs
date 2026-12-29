@@ -9,7 +9,7 @@ use hotwash_plugin_api::arrow_array::{
 };
 use hotwash_plugin_api::view_core::{MissionTime, SampleGap};
 use hotwash_plugin_api::{
-    DeriveError, Label, Layer, Now, Plugin, RunRead, Scene, Settings, State, Symbol, Tables,
+    DeriveError, Label, Layer, Now, Plugin, Read, RunRead, Scene, Settings, State, Symbol, Tables,
     ThingId, Tone,
 };
 use hotwash_plugin_core::Core;
@@ -220,8 +220,13 @@ impl Run {
 
     /// All tables the plugin reads.
     pub fn tables(&self) -> Tables {
+        self.tables_it(|_| true)
+    }
+
+    /// Some of the tables the plugin reads.
+    pub fn tables_it(&self, reads: impl Fn(&Read) -> bool) -> Tables {
         let mut tables = Tables::default();
-        for read in Core.reads() {
+        for read in Core.reads().iter().filter(|read| reads(read)) {
             let batch = match read.table {
                 "core.fallen" => self.fallen(),
                 recorded => self.recorded(recorded),

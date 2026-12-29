@@ -1,5 +1,9 @@
 use hotwash_plugin_api::{Layer, Line, Tone};
 
+use hotwash_plugin_api::view_core::SampleGap;
+use hotwash_plugin_api::{Need, Plugin as _};
+use hotwash_plugin_core::Core;
+
 use crate::common::Run;
 
 /// Man 1 shoots at 10 s, man 5 at 60 s.
@@ -67,4 +71,12 @@ fn a_shot_with_a_place_that_is_no_number_costs_only_itself() {
     let mut run = run();
     run.shots.push((10_000, 1, [f32::NAN, 0.0], 0.0, None));
     assert_eq!(shots(&run, 10_000, &[]).len(), 1);
+}
+
+/// They are most of a minute's rows, so the page shows the men before them.
+#[test]
+fn the_men_show_without_the_shots() {
+    let must = run().tables_it(|read| read.need == Need::Must);
+    assert!(must.table("core.shot").is_err());
+    assert!(Core.scene(&must, SampleGap::default()).is_ok());
 }

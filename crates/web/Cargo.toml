@@ -3,7 +3,7 @@ name = "hotwash_web"
 version = "0.1.0"
 edition.workspace = true
 license.workspace = true
-description = "The viewer's front end: the map and the drawing; later the page"
+description = "The viewer's front end: the map, the drawing and the page"
 publish = false
 
 [dependencies]
@@ -17,12 +17,14 @@ serde_json = "1"
 thiserror = "2"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 gloo-net = { version = "0.6", default-features = false, features = ["http", "json"] }
 js-sys = "0.3"
 leptos = { version = "=0.8.23", features = ["csr"] }
+tss_ui = { git = "https://github.com/brainslush/tss-ui", rev = "2173228d50d98d852eec512040b1c78a83259abc" }
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
-web-sys = { version = "0.3", features = ["AbortController", "AbortSignal", "HtmlElement", "Performance", "Window"] }
+web-sys = { version = "0.3", features = ["AbortController", "AbortSignal", "Document", "Element", "EventTarget", "History", "HtmlDivElement", "HtmlElement", "HtmlSelectElement", "KeyboardEvent", "Location", "Performance", "Window"] }
 
 [dev-dependencies]
 proptest = "1"

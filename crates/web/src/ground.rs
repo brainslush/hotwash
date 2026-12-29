@@ -9,6 +9,7 @@ use serde::Deserialize;
 use wasm_bindgen_futures::spawn_local;
 use web_sys::AbortController;
 
+use crate::api::now_ms;
 use crate::render::Render;
 use crate::{
     choose, contour_step, contours, exact_rocks, paint, Camera, Contours, Grid, Look, MapNote,
@@ -442,9 +443,4 @@ fn checked(reply: Response) -> Result<Response, GroundError> {
     } else {
         Err(GroundError::Status(reply.status()))
     }
-}
-
-fn now_ms() -> f64 {
-    let clock = web_sys::window().and_then(|window| window.performance());
-    clock.map_or_else(js_sys::Date::now, |clock| clock.now())
 }

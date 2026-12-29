@@ -1,0 +1,328 @@
+import { expect } from "@playwright/test";
+import { clickAt, clock, fight, MAP, minutesAsked, open, seen, settled, test, timeline } from "./viewer";
+
+const NOT_LOADED = /Failed to load resource/;
+
+test("a run is opened from the list and plays", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "made_up_fight" }).click();
+  await settled(page);
+  await expect(clock(page)).toHaveText("0:00:00/0:04:00");
+  await page.getByRole("button", { name: "Play" }).click();
+  await expect(clock(page)).toHaveText(/^0:00:[1-5]\d/);
+  await page.getByRole("button", { name: "Pause" }).click();
+  const stands = await clock(page).textContent();
+  await page.waitForTimeout(700);
+  expect(await clock(page).textContent()).toBe(stands);
+  // Back leads to the list, not through the moments that were played.
+  await page.goBack();
+  await expect(page.getByRole("link", { name: "made_up_fight" })).toBeVisible();
+});
+
+test.describe("a run as it is recorded", () => {
+  // It has no map.
+  test.use({ caused: [/404/] });
+
+  test("the map goes to the men once there are any", async ({ page, context }) => {
+    // Nobody has been seen at the start of a real run.
+    const at = (one: typeof page) => /at=(\d+),(\d+)/.exec(one.url())?.slice(1).map(Number);
+    await page.goto("/run/late");
+    await expect(page.getByText("There is no map of this terrain.")).toBeVisible();
+    await page.waitForTimeout(1000);
+    expect(at(page)).toBeUndefined();
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => at(page)).toBeDefined();
+    for (const metres of at(page)!) expect(metres).toBeGreaterThan(1000);
+
+    // Not for a person who has moved it meanwhile.
+    const other = await context.newPage();
+    await other.goto("/run/late");
+    await expect(other.locator(`${MAP} canvas`)).toBeVisible();
+    const box = (await other.locator(MAP).boundingBox())!;
+    await other.mouse.move(box.x + 300, box.y + 300);
+    await other.mouse.down();
+    await other.mouse.move(box.x + 250, box.y + 300, { steps: 5 });
+    await other.mouse.up();
+    await expect.poll(() => at(other)).toBeDefined();
+    await other.keyboard.press("ArrowRight");
+    await expect(clock(other)).toHaveText(/^0:00:05/);
+    await other.waitForTimeout(1000);
+    expect(at(other)![1]).toBeLessThan(500);
+  });
+});
+
+test("a copied link opens the same moment", async ({ page, context }) => {
+  await open(page, fight(80));
+  await page.getByRole("button", { name: "5 seconds forth" }).click();
+  await clickAt(page, [1127, 1300]);
+  await expect(page.getByTestId("picked")).toContainText("Anna");
+  const box = (await page.locator(MAP).boundingBox())!;
+  await page.mouse.move(box.x + 400, box.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 330, box.y + 100, { steps: 5 });
+  await page.mouse.up();
+  await page.getByLabel("Side").selectOption("west");
+  await page.waitForTimeout(1500);
+  await settled(page);
+  expect(page.url()).toMatch(/pick=man\.1/);
+
+  const other = await context.newPage();
+  await open(other, page.url());
+  await expect(clock(other)).toHaveText((await clock(page).textContent())!);
+  await expect(other.getByLabel("Side")).toHaveValue("west");
+  const facts = (one: typeof page) => one.getByTestId("picked").locator("dl").innerText();
+  expect(await facts(other)).toBe(await facts(page));
+  const places: [number, number][] = [];
+  for (let i = 0; i < 20; i++) places.push([40 + ((i * 97) % (box.width - 80)), 60 + ((i * 61) % (box.height - 80))]);
+  // The link has whole metres, so the other map may lie part of a pixel beside this one.
+  const around = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => [dx, dy]));
+  const near = places.flatMap(([x, y]) => around.map(([dx, dy]): [number, number] => [x + dx, y + dy]));
+  const others = (await seen(other, near)).at;
+  for (const [i, colour] of (await seen(page, places)).at.entries()) {
+    const off = others.slice(i * 9, i * 9 + 9).map((one) => Math.max(...one.map((part, k) => Math.abs(part - colour[k]))));
+    expect(Math.min(...off), `at ${places[i]}`).toBeLessThanOrEqual(3);
+  }
+});
+
+test("a kill in the panel goes five seconds before it", async ({ page }) => {
+  await open(page, fight(100));
+  await page.getByRole("button", { name: "Anna › Egon" }).click();
+  await expect(clock(page)).toHaveText(/^0:01:25/);
+  await expect(page.getByTestId("picked")).toContainText("Egon");
+});
+
+test("the arrows and buttons go five seconds", async ({ page }) => {
+  await open(page, fight(80));
+  await page.keyboard.press("ArrowRight");
+  await expect(clock(page)).toHaveText(/^0:01:25/);
+  await page.getByRole("button", { name: "5 seconds back" }).click();
+  await expect(clock(page)).toHaveText(/^0:01:20/);
+  // The map and the timeline have keys of their own.
+  const picture = (await seen(page)).text;
+  await page.locator(MAP).click({ position: { x: 300, y: 40 } });
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowLeft");
+  await expect(clock(page)).toHaveText(/^0:01:20/);
+  await page.waitForTimeout(500);
+  expect((await seen(page)).text).toBe(picture);
+  await timeline(page).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(clock(page)).toHaveText(/^0:01:25/);
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+});
+
+test("the keys still work after a choice with the mouse", async ({ page }) => {
+  await open(page, fight(80));
+  const speed = page.getByLabel("Speed");
+  await speed.click();
+  await speed.selectOption("20");
+  await page.keyboard.press("ArrowRight");
+  await expect(clock(page)).toHaveText(/^0:01:25/);
+  await expect(speed).toHaveValue("20");
+  // By the keyboard the choice keeps the focus.
+  await speed.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(speed).toHaveValue("60");
+  await expect(speed).toBeFocused();
+});
+
+test("dragging jumps when it rests", async ({ page }) => {
+  await open(page, fight(239));
+  const asked = minutesAsked(page);
+  const box = (await timeline(page).boundingBox())!;
+  const at = (share: number) => box.x + 12 + (box.width - 24) * share;
+  await page.mouse.move(at(239 / 240), box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(at(0.05), box.y + box.height / 2, { steps: 12 });
+  expect(asked).toEqual([]);
+  await expect(clock(page)).toHaveText(/^0:00:1\d/);
+  await expect.poll(() => asked[0]).toBe(0);
+  await page.mouse.up();
+  await expect(clock(page)).toHaveText(/^0:00:1\d/);
+});
+
+test.describe("minutes that do not come", () => {
+  test.use({ caused: [NOT_LOADED] });
+
+  test("a server that is gone is waited for", async ({ page }) => {
+    const minute = /\/tables\/core\.s\/3/;
+    await page.route(minute, (route) => route.abort());
+    await open(page, fight(170));
+    await page.getByRole("button", { name: "Play" }).click();
+    await expect(page.getByTestId("wait")).toHaveText("The server does not answer. Trying again.");
+    // At the start of the minute that is missing, or one picture into it.
+    await expect(clock(page)).toHaveText(/^0:03:0[0-3]/);
+    const stands = await clock(page).textContent();
+    await page.waitForTimeout(700);
+    expect(await clock(page).textContent()).toBe(stands);
+    await page.unroute(minute);
+    await expect(clock(page)).toHaveText(/^0:03:[1-5]/);
+    await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+    await expect(page.getByTestId("wait")).toHaveText("");
+  });
+});
+
+test.describe("a server that fails", () => {
+  test.use({ caused: [NOT_LOADED] });
+  const failure = {
+    status: 500,
+    contentType: "application/json",
+    body: JSON.stringify({ error: "internal", message: "The server could not read this." }),
+  };
+
+  test("is asked again", async ({ page }) => {
+    await page.route(/\/tables\/core\.s\/1/, (route) => route.fulfill(failure), { times: 1 });
+    await page.route(/\/tables\/ace\.uncon/, (route) => route.fulfill(failure), { times: 1 });
+    await open(page, fight(110, "&pick=man.2"));
+    await expect(page.getByTestId("not-shown")).toHaveCount(0);
+    await expect(page.getByTestId("picked")).toContainText("Unconscious since");
+  });
+
+  test("again and again costs only what it does not give", async ({ page }) => {
+    await page.route(/\/tables\/ace\.uncon/, (route) => route.fulfill(failure));
+    await page.goto(fight(110, "&pick=man.2"));
+    await expect(page.getByTestId("not-shown")).toContainText("The server could not read this.");
+    await expect(page.getByTestId("picked")).toContainText("Björn");
+  });
+});
+
+test("a slow minute keeps the last picture", async ({ page }) => {
+  let go = () => {};
+  const held = new Promise<void>((resolve) => (go = resolve));
+  await page.route(/\/tables\/core\.s\/3/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await open(page, fight(20));
+  const before = (await seen(page)).text;
+  await timeline(page).focus();
+  await page.keyboard.press("End");
+  await expect(page.getByTestId("wait")).toHaveText("Loading");
+  await expect(clock(page)).toHaveText(/^0:04:00/);
+  expect((await seen(page)).text).toBe(before);
+  go();
+  await expect(page.getByTestId("wait")).toHaveText("");
+  await expect.poll(async () => (await seen(page)).text).not.toBe(before);
+});
+
+test("no WebGL2: timeline and kills work", async ({ page }) => {
+  await page.addInitScript(() => {
+    const context = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...more: unknown[]) {
+      return kind === "webgl2" ? null : Reflect.apply(context, this, [kind, ...more]);
+    } as typeof context;
+  });
+  await page.goto(fight(100));
+  await expect(page.getByTestId("map-state")).toHaveText("This browser cannot draw the map (WebGL2 is missing).");
+  await page.getByRole("button", { name: "Anna › Egon" }).click();
+  await expect(clock(page)).toHaveText(/^0:01:25/);
+  await expect(page.getByTestId("picked")).toContainText("Egon");
+  await page.getByRole("button", { name: "Play" }).click();
+  await expect(clock(page)).toHaveText(/^0:01:[345]/);
+});
+
+test("a plugin that is off says why", async ({ page }) => {
+  await page.route("**/api/runs/fight", async (route) => {
+    const reply = await route.fetch();
+    const details = await reply.json();
+    const plugins = details.plugins.filter((plugin: { name: string }) => plugin.name !== "ace");
+    await route.fulfill({ response: reply, json: { ...details, plugins } });
+  });
+  await open(page, fight(80));
+  await expect(page.getByTestId("not-shown")).toContainText("ace: ");
+  await expect(page.getByTestId("not-shown")).toContainText("ace.uncon");
+  await clickAt(page, [1120, 1300]);
+  await expect(page.getByTestId("picked")).toContainText("Anna");
+});
+
+test.describe("a table that is refused", () => {
+  test.use({ caused: [NOT_LOADED] });
+
+  test("turns off its plugin only", async ({ page }) => {
+    const body = JSON.stringify({ error: "forbidden", message: "This is not for you." });
+    await page.route("**/tables/ace.uncon*", (route) => route.fulfill({ status: 403, contentType: "application/json", body }));
+    await open(page, fight(110));
+    await expect(page.getByTestId("not-shown").getByRole("listitem")).toHaveCount(1);
+    await expect(page.getByTestId("not-shown")).toContainText("This is not for you.");
+    await clickAt(page, [1000, 1250]);
+    await expect(page.getByTestId("picked")).toContainText("Björn");
+    await expect(page.getByTestId("picked")).not.toContainText("Unconscious");
+  });
+});
+
+test.describe("addresses that lead nowhere", () => {
+  test.use({ caused: [/404/] });
+
+  test("an unknown run", async ({ page }) => {
+    await page.goto("/run/nothing");
+    await expect(page.getByRole("alert")).toHaveText("There is no such finished run.");
+    await page.getByRole("link", { name: "All runs" }).click();
+    await expect(page.getByRole("link", { name: "made_up_fight" })).toBeVisible();
+  });
+
+  test("an unknown page", async ({ page }) => {
+    await page.goto("/nothing");
+    await expect(page.getByRole("alert")).toHaveText("There is no such page.");
+  });
+});
+
+test.describe("a program that does not load", () => {
+  test.use({ caused: [/./] });
+
+  test("says so", async ({ page }) => {
+    await page.route("**/*.wasm", (route) => route.abort());
+    await page.goto("/");
+    await expect(page.getByRole("status")).toHaveText("The viewer could not be loaded. Reload the page.");
+    await expect(page.getByRole("progressbar")).toHaveCount(0);
+  });
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 360, height: 740 }, hasTouch: true });
+
+  test("everything is in reach", async ({ page }) => {
+    const button = page.getByTestId("open-panel");
+    for (const address of ["/", fight(100), "/run/fight/tables"]) {
+      await page.goto(address);
+      await expect(page.getByRole("main")).toBeVisible();
+      if (address.includes("t=")) await button.click();
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(wide, address).toBeLessThanOrEqual(360);
+      const small = await page.evaluate(() => {
+        const all = [...document.querySelectorAll("a, button, select, input, label")].filter((one) => one.checkVisibility());
+        const tall = (one: Element) => Math.max(one.getBoundingClientRect().height, one.closest("label")?.getBoundingClientRect().height ?? 0);
+        return all.filter((one) => tall(one) < 24).map((one) => one.outerHTML);
+      });
+      expect(small, address).toEqual([]);
+    }
+  });
+
+  test("the panel opens and closes", async ({ page }) => {
+    await open(page, fight(100));
+    const button = page.getByTestId("open-panel");
+    const side = page.getByRole("complementary", { name: "Run" });
+    await expect(side).toBeHidden();
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+    await button.click();
+    await expect(side).toBeVisible();
+    await expect(button).toHaveAttribute("aria-expanded", "true");
+    await side.getByLabel("Shots").focus();
+    await page.keyboard.press("Escape");
+    await expect(side).toBeHidden();
+    await expect(button).toBeFocused();
+  });
+});
+
+test("the tables keep the moment", async ({ page }) => {
+  await open(page, fight(100, "&core.side=west"));
+  await page.keyboard.press("ArrowRight");
+  await expect(clock(page)).toHaveText(/^0:01:45/);
+  await page.waitForTimeout(1000);
+  await page.getByRole("link", { name: "Tables" }).click();
+  await page.getByRole("button", { name: /^core\.shot / }).click();
+  await expect(page.getByLabel("Minute", { exact: true })).toHaveValue("1");
+  await page.getByRole("link", { name: "Back to the map" }).click();
+  await expect(clock(page)).toHaveText(/^0:01:45/);
+  await expect(page.getByLabel("Side")).toHaveValue("west");
+});

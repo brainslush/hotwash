@@ -12,6 +12,7 @@ use axum::body::Bytes;
 use hotwash_store::{Checksum, Map, RunId, TableName, TerrainName};
 use moka::sync::Cache;
 
+use crate::coding::{Coding, Packed};
 use crate::gate::{Part, Refused, Served};
 use crate::map::{ground, Ground, Opened, Piece};
 
@@ -37,13 +38,13 @@ pub(crate) enum Layer {
 /// A finished reply.
 #[derive(PartialEq, Eq, Hash)]
 enum Reply {
-    Rows(Name, Part),
-    Map(MapName, Layer, Piece),
+    Rows(Name, Part, Coding),
+    Map(MapName, Layer, Piece, Coding),
 }
 
-/// A reply's bytes: rows as an Arrow IPC stream, or heights.
+/// A reply's bytes, packed: rows as an Arrow IPC stream, or heights.
 pub(crate) struct Stream {
-    pub(crate) bytes: Bytes,
+    pub(crate) packed: Packed,
     /// Whether the files of the run or map were the same all along, so that it may be kept.
     pub(crate) lasting: bool,
 }
@@ -57,7 +58,7 @@ enum Not<V> {
 
 /// What is kept.
 pub(crate) struct Keep {
-    replies: Cache<Reply, Bytes>,
+    replies: Cache<Reply, Packed>,
     derived: Cache<Name, RecordBatch>,
     grounds: Cache<MapName, Option<Arc<Ground>>>,
 }
@@ -65,7 +66,7 @@ pub(crate) struct Keep {
 impl Keep {
     pub(crate) fn new() -> Self {
         Self {
-            replies: cache(Bytes::len),
+            replies: cache(|packed: &Packed| packed.bytes.len()),
             derived: cache(RecordBatch::get_array_memory_size),
             grounds: cache(|ground| ground.as_ref().map_or(0, |ground| ground.bytes())),
         }
@@ -78,23 +79,39 @@ impl Keep {
         rev: &str,
         table: &TableName,
         part: Part,
+        coding: Coding,
     ) -> Result<Stream, Refused> {
-        let name: Name = (served.run().id().clone(), rev.to_owned(), table.clone());
+        let name = name(served, rev, table);
         let unchanged = || served.run().unchanged();
-        let made = if served.is_derived(table) {
-            Some(
-                kept(&self.derived, name.clone(), unchanged, || {
-                    served.derive(table)
-                })?
-                .0,
-            )
-        } else {
-            None
+        let make = || {
+            let made = if served.is_derived(table) {
+                let derive = || served.derive(table);
+                Some(kept(&self.derived, name.clone(), unchanged, derive)?.0)
+            } else {
+                None
+            };
+            pack(encode(&served.rows(table, part, made.as_ref())?)?, coding)
         };
-        let (bytes, lasting) = kept(&self.replies, Reply::Rows(name, part), unchanged, || {
-            encode(&served.rows(table, part, made.as_ref())?)
-        })?;
-        Ok(Stream { bytes, lasting })
+        let reply = Reply::Rows(name.clone(), part, coding);
+        let (packed, lasting) = kept(&self.replies, reply, unchanged, make)?;
+        Ok(Stream { packed, lasting })
+    }
+
+    /// Whether [`Keep::stream`] would have a plugin derive the table, which may take long.
+    pub(crate) fn must_derive(
+        &self,
+        served: &Served,
+        rev: &str,
+        table: &TableName,
+        part: Part,
+        coding: Coding,
+    ) -> bool {
+        let name = name(served, rev, table);
+        let is_kept = || {
+            self.derived.contains_key(&name)
+                || (self.replies).contains_key(&Reply::Rows(name.clone(), part, coding))
+        };
+        served.is_derived(table) && !is_kept()
     }
 
     /// A map with its heights, kept or read now.
@@ -111,6 +128,7 @@ impl Keep {
         rev: &str,
         layer: Layer,
         piece: Piece,
+        coding: Coding,
     ) -> Result<Stream, Refused> {
         let unchanged = || opened.map.unchanged();
         let cut = || {
@@ -120,17 +138,25 @@ impl Keep {
             let rows = match layer {
                 Layer::Heights => {
                     let bytes = opened.heights(piece).ok_or(Refused::UnknownPiece)?;
-                    return Ok(bytes.into());
+                    return pack(bytes.into(), coding);
                 }
                 Layer::Shapes => opened.shapes(piece),
                 Layer::Rocks => opened.rocks(piece),
             };
-            encode(&[rows.map_err(Refused::internal)?])
+            pack(encode(&[rows.map_err(Refused::internal)?])?, coding)
         };
-        let reply = Reply::Map(map_name(&opened.map, rev), layer, piece);
-        let (bytes, lasting) = kept(&self.replies, reply, unchanged, cut)?;
-        Ok(Stream { bytes, lasting })
+        let reply = Reply::Map(map_name(&opened.map, rev), layer, piece, coding);
+        let (packed, lasting) = kept(&self.replies, reply, unchanged, cut)?;
+        Ok(Stream { packed, lasting })
     }
+}
+
+fn name(served: &Served, rev: &str, table: &TableName) -> Name {
+    (served.run().id().clone(), rev.to_owned(), table.clone())
+}
+
+fn pack(bytes: Bytes, coding: Coding) -> Result<Packed, Refused> {
+    coding.pack(bytes).map_err(Refused::internal)
 }
 
 fn map_name(map: &Map, rev: &str) -> MapName {

@@ -1,4 +1,4 @@
-//! What the server says about a run.
+//! What the server says about runs.
 
 use std::collections::BTreeMap;
 
@@ -6,16 +6,28 @@ use hotwash_format::Version;
 use hotwash_plugin_api::view_core::{MissionTime, SampleGap};
 use serde::Deserialize;
 
-/// Details that make no sense.
+/// A list or details that make no sense.
 #[derive(Debug, thiserror::Error)]
-#[error("the run's details are wrong: {0}")]
+#[error("what the server says about runs is wrong: {0}")]
 pub struct DetailsError(Box<dyn std::error::Error + Send + Sync>);
+
+/// A run in the list (`docs/api.md`, "Runs").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunSummary {
+    run: String,
+    mission: String,
+    world: String,
+    started_utc: String,
+    length: MissionTime,
+}
 
 /// A run's details (`docs/api.md`, "One run").
 #[derive(Debug, Clone, PartialEq)]
 pub struct RunDetails {
     run: String,
+    mission: String,
     world: String,
+    started_utc: String,
     world_version: Option<String>,
     t0: MissionTime,
     end: MissionTime,
@@ -39,7 +51,9 @@ pub struct TableInfo {
 #[derive(Deserialize)]
 struct Reply {
     run: String,
+    mission: String,
     world: String,
+    started_utc: String,
     world_version: Option<String>,
     t0: i64,
     end: i64,
@@ -50,9 +64,74 @@ struct Reply {
 }
 
 #[derive(Deserialize)]
+struct ListReply {
+    runs: Vec<Listed>,
+}
+
+#[derive(Deserialize)]
+struct Listed {
+    run: String,
+    mission: String,
+    world: String,
+    started_utc: String,
+    duration_ms: i64,
+}
+
+#[derive(Deserialize)]
 struct Named {
     name: String,
     version: String,
+}
+
+impl RunSummary {
+    /// Reads the server's list, the newest first as it comes.
+    ///
+    /// # Errors
+    /// [`DetailsError`] when it is not what `docs/api.md` describes.
+    pub fn parse_list(json: &str) -> Result<Vec<Self>, DetailsError> {
+        let reply: ListReply = serde_json::from_str(json).map_err(|e| DetailsError(e.into()))?;
+        let summary = |listed: Listed| {
+            let length = MissionTime::try_from(listed.duration_ms);
+            Ok(Self {
+                run: listed.run,
+                mission: listed.mission,
+                world: listed.world,
+                started_utc: listed.started_utc,
+                length: length.map_err(|e| DetailsError(e.into()))?,
+            })
+        };
+        reply.runs.into_iter().map(summary).collect()
+    }
+
+    /// Its id.
+    #[must_use]
+    pub fn run(&self) -> &str {
+        &self.run
+    }
+
+    /// The mission's name.
+    #[must_use]
+    pub fn mission(&self) -> &str {
+        &self.mission
+    }
+
+    /// The terrain it was played on.
+    #[must_use]
+    pub fn world(&self) -> &str {
+        &self.world
+    }
+
+    /// When the recording started, as the server writes it.
+    #[must_use]
+    pub fn started_utc(&self) -> &str {
+        &self.started_utc
+    }
+
+    /// How long it is.
+    #[must_use]
+    pub fn length(&self) -> MissionTime {
+        self.length
+    }
 }
 
 impl RunDetails {
@@ -75,7 +154,9 @@ impl RunDetails {
         let plugins: Result<_, DetailsError> = reply.plugins.into_iter().map(plugin).collect();
         Ok(Self {
             run: reply.run,
+            mission: reply.mission,
             world: reply.world,
+            started_utc: reply.started_utc,
             world_version: reply.world_version,
             t0,
             end,
@@ -96,6 +177,18 @@ impl RunDetails {
     #[must_use]
     pub fn world(&self) -> &str {
         &self.world
+    }
+
+    /// The mission's name.
+    #[must_use]
+    pub fn mission(&self) -> &str {
+        &self.mission
+    }
+
+    /// When the recording started, as the server writes it.
+    #[must_use]
+    pub fn started_utc(&self) -> &str {
+        &self.started_utc
     }
 
     /// The terrain's version, if it was recorded.

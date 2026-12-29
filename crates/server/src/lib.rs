@@ -2,6 +2,7 @@
 //!
 //! [`router`] is all there is, with [`Foreign`] for what it does with unknown plugins. What may leave a run is decided in one place, `gate`.
 
+mod coding;
 mod gate;
 mod keep;
 mod map;

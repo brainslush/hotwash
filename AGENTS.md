@@ -2,7 +2,7 @@
 
 Arma 3 after-action recording and replay: a CBA server addon with an arma-rs extension that records missions as Parquet runs, a web viewer with plugins, and a baker that turns terrains into map packs. One Rust workspace (monorepo). Design (local, not in git): `docs/superpowers/specs/2026-12-26-hotwash-design.md`.
 
-Status: the recorder is in (`crates/format`, `crates/writer`, `crates/extension`, `addons/`, `tools/`) and so is the baker (`crates/baker`). Of the viewer, `view_core`, `plugin_api`, `store` (reading), `server`, the plugins `plugin_core` and `plugin_ace`, and the drawing and the table inspector in `web` are in; the page comes with its issue.
+Status: the recorder is in (`crates/format`, `crates/writer`, `crates/extension`, `addons/`, `tools/`) and so is the baker (`crates/baker`). Of the viewer, `view_core`, `plugin_api`, `store` (reading), `server`, the plugins `plugin_core` and `plugin_ace`, the drawing, the table inspector and the page in `web`, and the program `app` are in; uploads come with their issue.
 
 ## Vocabulary
 - **Run**: one recorded mission, a folder of Parquet tables in format v1 (`docs/format.md` once moved in).
@@ -12,7 +12,7 @@ Status: the recorder is in (`crates/format`, `crates/writer`, `crates/extension`
 - **Companion tool**: a private project that uses hotwash crates and has its own viewer build. Never named here.
 
 ## Crate layout
-`app` does not exist yet. `hotwash_sheet` (`crates/web/tests/sheet`) is the test page of the drawing, not an example: nothing is copied from it.
+`hotwash_sheet` (`crates/web/tests/sheet`) is the test page of the drawing, not an example: nothing is copied from it.
 | Crate | Owns |
 |---|---|
 | `format` | run format v1: tables, columns, versions |
@@ -22,11 +22,11 @@ Status: the recorder is in (`crates/format`, `crates/writer`, `crates/extension`
 | `view_core` | playback model: time, interpolation, what exists at time t; no I/O, no UI |
 | `store` | finished runs and map packs on disk; later uploads |
 | `server` | axum: run list, run details, tables by the minute as Arrow IPC, what may leave a run, and maps in pieces; later uploads |
-| `web` | the front end: which pieces of a map a view needs, the ground, `web::render` as the only bridge to deck.gl, the table inspector; later the page (Leptos) |
+| `web` | the front end: which pieces of a map a view needs, the ground, `web::render` as the only bridge to deck.gl, the table inspector, and the page with its loop, timeline and links (Leptos) |
 | `plugin_api` | the traits a viewer plugin implements |
 | `plugin_core` | the `core.*` tables as a plugin |
 | `plugin_ace` | the `ace.*` tables as a plugin: who is unconscious; later wounds and causes of death |
-| `app` | the public viewer binary: wiring, config, its plugin list |
+| `app` | `hotwash-view`, the public viewer: its plugin list, config, serving the page's files; server and page are one program built twice |
 | `hotwash_sheet` | the picture sheet: every kind of layer on a made-up map, and a made-up run with the plugins, for `check:browser` and for looking at |
 | `xtask` | repository tooling: the architecture check, `test:changed` |
 
@@ -42,7 +42,7 @@ The SQF addon lives in `addons/` (HEMTT).
 | Uploads: `store`, `server` | not designed yet | #13 |
 | HTTP API: `server`, `docs/api.md` | settled | #14, maps #16 |
 | Layers and the map: `plugin_api` (`Layer`, `Tone`), `web::render`, `web::Ground` | settled | #16 |
-| Page, timeline, URL: `web` | approved, not built yet | #15 |
+| Page, timeline, URL: `web`; program and builds of one's own: `app`, `docs/viewer.md` | settled | #15 |
 | Core plugin: `plugin_core`; table inspector: `web::Inspector` | settled | #17 |
 | What a plugin adds: own symbols, changes to other things, options, marks, facts | settled | #17 |
 | Layers a plugin adds to the map itself | approved, not built yet | with its first user |
@@ -91,7 +91,7 @@ Parse Parquet rows, uploads, map pack files, URLs and config this way.
 - **Review:** a reviewer checks new tests against these rules. `cargo-mutants` may be run by hand on one crate to find code no test catches; it is not part of the gate.
 
 ## The gate and workflow
-- **Definition of done: `mise run check` exits 0.** It runs `check:fmt`, `check:clippy` (pedantic, `-D warnings`), `check:test` (nextest), `check:deny`, `check:machete`, `check:arch` (xtask), `check:typos`, `check:gitleaks` and `check:private`, `check:clippy-wasm` for the code built only for the browser, `check:bundle` (the JavaScript bundle in git is what its source gives) and `check:browser` (Playwright on the picture sheet).
+- **Definition of done: `mise run check` exits 0.** It runs `check:fmt`, `check:clippy` (pedantic, `-D warnings`), `check:test` (nextest), `check:deny`, `check:machete`, `check:arch` (xtask), `check:typos`, `check:gitleaks` and `check:private`, `check:clippy-wasm` for the code built only for the browser, `check:bundle` (the JavaScript bundle in git is what its source gives) and `check:browser` (Playwright on the picture sheet and the page, with the page's budgets).
 - Run cargo only through `mise run ...` or `mise exec -- ...`. The toolchain is pinned in `mise.toml` and `rust-toolchain.toml`.
 - Git hooks run through `hk` (fmt, clippy, typos, gitleaks, private names before commit). Do not bypass them.
 - Commits: short imperative subject, then a blank line and the trailer `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` when an agent wrote the change. Never push unless asked.

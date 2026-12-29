@@ -29,4 +29,6 @@ unknown-git = "deny"
 allow-git = [
     "https://github.com/brainslush/arma-terrain",
     "https://github.com/brainslush/arma-file-formats-rs",
+    # The components of the page. Public, and not on crates.io.
+    "https://github.com/brainslush/tss-ui",
 ]

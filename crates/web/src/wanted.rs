@@ -192,13 +192,17 @@ impl<K: Copy + Ord> Wanted<K> {
     }
 }
 
+/// How long to wait before another try, after so many failures before the last one.
+pub(crate) fn wait_ms(failures: u16) -> f64 {
+    (FIRST_WAIT_MS * f64::from(failures).exp2()).min(LONGEST_WAIT_MS)
+}
+
 impl State {
     /// It failed once more.
     fn failed(now_ms: f64, failures: u16) -> Self {
-        let wait = FIRST_WAIT_MS * f64::from(failures).exp2();
         Self::Failed {
             failures: failures.saturating_add(1),
-            again_ms: now_ms + wait.min(LONGEST_WAIT_MS),
+            again_ms: now_ms + wait_ms(failures),
         }
     }
 

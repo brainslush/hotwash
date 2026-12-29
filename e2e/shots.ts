@@ -1,9 +1,11 @@
-// `mise run shots`: pictures of the sheet per look and width, to look at. The checks find what is
+// `mise run shots`: pictures of the sheet and the page per look and width, to look at. The checks find what is
 // missing, not what is ugly.
 import { rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { test } from "@playwright/test";
+import { VIEWER } from "./playwright.config";
 import { open } from "./sheet";
+import { fight, open as openViewer } from "./viewer";
 
 const OUT = resolve(__dirname, "../target/shots");
 
@@ -26,5 +28,27 @@ test("shots", async ({ page }) => {
         }
       }
     }
+  }
+});
+
+test("shots of the page", async ({ page }) => {
+  test.setTimeout(5 * 60_000);
+  for (const [width, height] of [[1400, 900], [360, 740]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(VIEWER);
+    await page.getByRole("link", { name: "made_up_fight" }).waitFor();
+    await page.screenshot({ path: join(OUT, `page-${width}-list.png`) });
+    for (const look of ["dark", "game"]) {
+      await openViewer(page, `${VIEWER}${fight(100, `&look=${look}&pick=man.2`)}`);
+      await page.screenshot({ path: join(OUT, `page-${width}-run-${look}.png`) });
+    }
+    if (width < 760) {
+      await page.getByTestId("open-panel").click();
+      await page.screenshot({ path: join(OUT, `page-${width}-panel.png`) });
+    }
+    await page.goto(`${VIEWER}/run/fight/tables?t=0:01:40`);
+    await page.getByRole("button", { name: /^core\.s / }).click();
+    await page.getByRole("table").waitFor();
+    await page.screenshot({ path: join(OUT, `page-${width}-tables.png`) });
   }
 });

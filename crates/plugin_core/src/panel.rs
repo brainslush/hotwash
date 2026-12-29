@@ -33,6 +33,7 @@ pub(crate) fn panel(kills: Kills, view: View) -> AnyView {
         view! { <li><button type="button" on:click=press>{text}</button></li> }
     };
     view! {
+        <h2>"Kills"</h2>
         <Show
             when=move || last.with(|last| !last.is_empty())
             fallback=|| view! { <p>"Nobody has been killed yet."</p> }

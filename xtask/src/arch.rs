@@ -110,6 +110,7 @@ const RULES: &[Rule] = &[
     rule(
         "hotwash-view",
         &[
+            "hotwash_plugin_api",
             "hotwash_server",
             "hotwash_store",
             "hotwash_web",

@@ -1,0 +1,294 @@
+/*
+ * What the viewer adds to the stylesheet of tss_ui, which comes first. Its breakpoint is that of
+ * the library: below 760px the panel lies over the map.
+ */
+
+/* The colours of the sides and of what is good or bad: those of the dark map
+   (js/src/tones.js), whatever the map looks like, since the page itself stays dark. */
+.mark.west { color: rgb(92 156 235); }
+.mark.east { color: rgb(226 92 84); }
+.mark.independent { color: rgb(104 190 104); }
+.mark.civilian { color: rgb(184 122 214); }
+.mark.good { color: rgb(112 196 120); }
+.mark.warning { color: rgb(240 184 64); }
+.mark.bad { color: rgb(236 92 76); }
+.mark.muted { color: rgb(140 134 122); }
+.mark.plain { color: rgb(222 216 200); }
+
+.loading {
+  margin: auto;
+  padding: var(--space-3);
+  color: var(--muted);
+}
+
+/* The runs. */
+.row-list.runs {
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+}
+
+/* As tall as its row, for a finger. */
+.runs a {
+  display: block;
+  padding: 2px 0;
+}
+
+/* A run fills the window; only its panel scrolls. */
+html:has(.run) {
+  scrollbar-gutter: auto;
+}
+
+.run {
+  display: grid;
+  grid-template: "side map" minmax(0, 1fr) "bar bar" auto / 20rem minmax(0, 1fr);
+  height: 100dvh;
+  font-family: var(--font-data);
+}
+
+.map {
+  grid-area: map;
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.map-place {
+  position: absolute;
+  inset: 0;
+}
+
+.over-map {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  right: var(--space-2);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+
+/* Below the button, which is not opaque in every state, and the map may be light. */
+.opener {
+  display: none;
+  background: var(--bg);
+  pointer-events: auto;
+}
+
+.map-state {
+  margin: 0;
+  padding: 0 var(--space-2);
+  background: var(--bg);
+}
+
+.map-state:empty {
+  display: none;
+}
+
+.side {
+  grid-area: side;
+  overflow-y: auto;
+  padding: var(--space-3);
+  border-right: var(--rule);
+  background: var(--panel-bg);
+  overflow-wrap: anywhere;
+}
+
+.side section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.side :is(h2, p, ul, ol, dl, dd) {
+  margin: 0;
+}
+
+.side h2 {
+  color: var(--accent);
+  font-size: var(--text-base);
+}
+
+.side .mission {
+  font-weight: 700;
+}
+
+.side :is(ul, ol) {
+  padding: 0;
+  list-style: none;
+}
+
+.side dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 var(--space-3);
+}
+
+.side dt {
+  color: var(--muted);
+}
+
+/* A list of moments: each line is a button as wide as the panel. */
+.side li > button {
+  width: 100%;
+  padding: 2px 0;
+  border: 0;
+  color: var(--fg);
+  text-align: left;
+}
+
+.bar {
+  grid-area: bar;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-top: var(--rule);
+  background: var(--panel-bg);
+}
+
+.bar-buttons {
+  display: flex;
+}
+
+/* Every digit has one width in this font, so nothing moves while the time does. */
+.clock {
+  white-space: nowrap;
+}
+
+.clock .of {
+  margin: 0 1ch;
+}
+
+.timeline {
+  flex: 1;
+  min-width: 0;
+}
+
+.bar select {
+  width: auto;
+}
+
+.wait {
+  color: var(--err);
+}
+
+.wait:empty {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .run {
+    grid-template: "map" minmax(0, 1fr) "bar" auto / minmax(0, 1fr);
+  }
+
+  .opener {
+    display: block;
+  }
+
+  .side {
+    display: none;
+  }
+
+  /* Over the map, below the button that closes it. */
+  .open .side {
+    grid-area: map;
+    z-index: 1;
+    display: block;
+    margin-top: 2.5rem;
+    border-right: 0;
+    border-top: var(--rule);
+  }
+
+  .bar {
+    flex-wrap: wrap;
+    padding: var(--space-2);
+  }
+
+  /* So that one row holds buttons, clock and speed. */
+  .clock .of {
+    margin: 0;
+  }
+
+  /* A row of its own: as long as it can be, for a finger. */
+  .timeline {
+    flex: 1 0 100%;
+    order: 1;
+  }
+
+  .wait {
+    order: 2;
+  }
+}
+
+/* The tables. */
+.tables {
+  flex: 1;
+  width: 100%;
+  padding: var(--space-3);
+}
+
+.inspector {
+  display: grid;
+  grid-template-columns: 18rem minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.inspector ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inspector nav button {
+  width: 100%;
+  padding: 2px var(--space-2);
+  border: 0;
+  color: var(--fg);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.inspector nav button[aria-current="true"] {
+  color: var(--accent);
+}
+
+.inspector small {
+  color: var(--muted);
+}
+
+.inspector section > :first-child {
+  margin-top: 0;
+}
+
+/* Wide tables scroll by themselves, not the page. */
+.inspector section {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.inspector :is(.minutes, .pages) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+}
+
+.inspector input {
+  width: 6rem;
+}
+
+.inspector :is(td, th) {
+  padding: 2px var(--space-2);
+  border-bottom: 1px dashed var(--border-color);
+  text-align: left;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .inspector {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
