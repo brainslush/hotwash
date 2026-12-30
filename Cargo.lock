@@ -177,7 +177,7 @@ dependencies = [
 [[package]]
 name = "arma_terrain"
 version = "0.1.0"
-source = "git+https://github.com/brainslush/arma-terrain?rev=06d6ec9b4bab780a273aa97c95e9632b03f23da8#06d6ec9b4bab780a273aa97c95e9632b03f23da8"
+source = "git+https://github.com/brainslush/arma-terrain?rev=da7163a63ff60781b6d378510acedc550cf0fef8#da7163a63ff60781b6d378510acedc550cf0fef8"
 dependencies = [
  "arma-file-formats",
  "thiserror 2.0.21",
@@ -186,7 +186,7 @@ dependencies = [
 [[package]]
 name = "arma_terrain_bake"
 version = "0.1.0"
-source = "git+https://github.com/brainslush/arma-terrain?rev=06d6ec9b4bab780a273aa97c95e9632b03f23da8#06d6ec9b4bab780a273aa97c95e9632b03f23da8"
+source = "git+https://github.com/brainslush/arma-terrain?rev=da7163a63ff60781b6d378510acedc550cf0fef8#da7163a63ff60781b6d378510acedc550cf0fef8"
 dependencies = [
  "arma_terrain",
  "arma_terrain_pack",
@@ -198,7 +198,7 @@ dependencies = [
 [[package]]
 name = "arma_terrain_pack"
 version = "0.1.0"
-source = "git+https://github.com/brainslush/arma-terrain?rev=06d6ec9b4bab780a273aa97c95e9632b03f23da8#06d6ec9b4bab780a273aa97c95e9632b03f23da8"
+source = "git+https://github.com/brainslush/arma-terrain?rev=da7163a63ff60781b6d378510acedc550cf0fef8#da7163a63ff60781b6d378510acedc550cf0fef8"
 dependencies = [
  "arrow-array",
  "arrow-buffer",
@@ -214,7 +214,7 @@ dependencies = [
 [[package]]
 name = "arma_terrain_testkit"
 version = "0.1.0"
-source = "git+https://github.com/brainslush/arma-terrain?rev=06d6ec9b4bab780a273aa97c95e9632b03f23da8#06d6ec9b4bab780a273aa97c95e9632b03f23da8"
+source = "git+https://github.com/brainslush/arma-terrain?rev=da7163a63ff60781b6d378510acedc550cf0fef8#da7163a63ff60781b6d378510acedc550cf0fef8"
 
 [[package]]
 name = "array-init"
@@ -3365,7 +3365,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix",
  "windows-sys",

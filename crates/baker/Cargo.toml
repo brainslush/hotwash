@@ -6,15 +6,15 @@ license.workspace = true
 publish = false
 
 [dependencies]
-arma_terrain = { git = "https://github.com/brainslush/arma-terrain", rev = "06d6ec9b4bab780a273aa97c95e9632b03f23da8" }
-arma_terrain_bake = { git = "https://github.com/brainslush/arma-terrain", rev = "06d6ec9b4bab780a273aa97c95e9632b03f23da8" }
-arma_terrain_pack = { git = "https://github.com/brainslush/arma-terrain", rev = "06d6ec9b4bab780a273aa97c95e9632b03f23da8" }
+arma_terrain = { git = "https://github.com/brainslush/arma-terrain", rev = "da7163a63ff60781b6d378510acedc550cf0fef8" }
+arma_terrain_bake = { git = "https://github.com/brainslush/arma-terrain", rev = "da7163a63ff60781b6d378510acedc550cf0fef8" }
+arma_terrain_pack = { git = "https://github.com/brainslush/arma-terrain", rev = "da7163a63ff60781b6d378510acedc550cf0fef8" }
 clap = { version = "4.6", features = ["derive"] }
 thiserror = "2"
 thread-priority = "3.1"
 
 [dev-dependencies]
-arma_terrain_testkit = { git = "https://github.com/brainslush/arma-terrain", rev = "06d6ec9b4bab780a273aa97c95e9632b03f23da8" }
+arma_terrain_testkit = { git = "https://github.com/brainslush/arma-terrain", rev = "da7163a63ff60781b6d378510acedc550cf0fef8" }
 tempfile = "3"
 
 [lints]

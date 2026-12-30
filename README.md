@@ -71,7 +71,8 @@ hotwash-bake --game "C:\Games\Arma 3" --mod "C:\Games\Arma 3\@CUP" --world Altis
 - Messages go to stderr; stdout has one line, the pack's folder.
 - Exit code 0: the pack is there. It may have holes where files of the game are missing or damaged; the messages name some of them, `index.json` in the pack all. 1: it failed. 2: wrong arguments.
 - Running it again builds only what has changed. It stops instead of making a pack poorer, for example when a mod was forgotten.
-- Altis takes about 10 seconds and 1.1 GB of memory. The program runs at low priority. It does not check whether an Arma server is running.
+- After an update of the program, run it again for each map: the viewer does not show parts of an older version, so buildings, walls and rocks would be missing.
+- Altis takes a bit over 2 minutes, most of it for the rocks, and 1.1 GB of memory; Stratis about 20 seconds. The program runs at low priority. It does not check whether an Arma server is running.
 - The icon pictures of a dedicated server are blank. A pack with icons has to be baked from the full game.
 
 Docs: [docs/recorder.md](docs/recorder.md) (design), [docs/format.md](docs/format.md) (the run format),

@@ -8,7 +8,7 @@ publish = false
 
 [dependencies]
 hotwash_format = { path = "../format" }
-arma_terrain_pack = { git = "https://github.com/brainslush/arma-terrain", rev = "06d6ec9b4bab780a273aa97c95e9632b03f23da8" }
+arma_terrain_pack = { git = "https://github.com/brainslush/arma-terrain", rev = "da7163a63ff60781b6d378510acedc550cf0fef8" }
 arrow-array = "60"
 arrow-schema = "60"
 parquet = { version = "60", default-features = false, features = ["arrow", "zstd"] }
