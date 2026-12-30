@@ -57,6 +57,12 @@ function split(kind) {
 
 const polygon = (d) => (d.holes.length ? { positions: d.points, holeIndices: d.holes } : d.points);
 
+/** Men who are picked with others stand close, so their rings are small. */
+const SMALL_RING_PX = 11;
+
+/** The thing at a place of a list of kinds and numbers, as one number. */
+const code = (things, i) => things[i * 2] * 2 ** 32 + things[i * 2 + 1];
+
 export class Drawing {
   constructor(parent, moved, clicked, lost) {
     this.parent = parent;
@@ -67,7 +73,10 @@ export class Drawing {
     this.isPlain = false;
     this.things = { areas: [], lines: [], symbols: [], labels: [] };
     this.list = [];
-    this.picked = [0, 0];
+    /** The layers made of each entry of the list: the same one comes again while nothing changes. */
+    this.made = new WeakMap();
+    /** The picked things, as `code` gives them. */
+    this.picked = new Set();
     this.book = symbols([]);
     this.view = { target: [0, 0, 0], zoom: 0, minZoom: -8, maxZoom: 5 };
     this.lost = (event) => {
@@ -134,6 +143,7 @@ export class Drawing {
   /** The plugins' own symbols, behind the built-in ones. */
   symbolBook(own) {
     this.book = symbols(own);
+    this.made = new WeakMap();
     this.thingLayers();
     this.show();
   }
@@ -144,6 +154,7 @@ export class Drawing {
     this.background();
     this.shapeLayers();
     this.lineLayers();
+    this.made = new WeakMap();
     this.thingLayers();
     this.show();
   }
@@ -228,22 +239,26 @@ export class Drawing {
     return bits("grid", new Float32Array(ends), this.look.grid, 1);
   }
 
-  draw(list, kind, number) {
+  /** The things are pairs of a kind and a number. */
+  draw(list, things) {
     this.list = list;
-    this.picked = [kind, number];
+    this.picked = new Set(Array.from({ length: things.length / 2 }, (_, i) => code(things, i)));
     this.thingLayers();
     this.show();
   }
 
   thingLayers() {
     const layers = { areas: [], lines: [], symbols: [], labels: [] };
-    const [kind, number] = this.picked;
     for (const of of this.list) {
       of.length = of.tones.length;
       const pick = { pickable: of.things.some((n, i) => i % 2 === 0 && n > 0), things: of.things };
-      layers[of.kind === "points" ? "lines" : of.kind].push(...this[of.kind](of, pick));
-      if (kind > 0 && (of.kind === "symbols" || of.kind === "points")) {
-        const at = Array.from({ length: of.length }, (_, i) => i).filter((i) => of.things[i * 2] === kind && of.things[i * 2 + 1] === number);
+      if (!this.made.has(of)) this.made.set(of, this[of.kind](of, pick));
+      // A layer that fades keeps what it has on the graphics card.
+      const made = this.made.get(of);
+      if (made.some((layer) => layer.props.opacity !== of.opacity)) this.made.set(of, made.map((layer) => layer.clone({ opacity: of.opacity })));
+      layers[of.kind === "points" ? "lines" : of.kind].push(...this.made.get(of));
+      if (this.picked.size && (of.kind === "symbols" || of.kind === "points")) {
+        const at = Array.from({ length: of.length }, (_, i) => i).filter((i) => of.marked?.[i] || this.picked.has(code(of.things, i)));
         if (at.length) layers.symbols.push(this.ring(of, at));
       }
     }
@@ -261,7 +276,10 @@ export class Drawing {
   }
 
   ring(of, at) {
-    return new ScatterplotLayer({ id: of.id + "-ring", data: at, getPosition: (i) => [of.places[i * 3], of.places[i * 3 + 1]], radiusUnits: "pixels", getRadius: 17, filled: false, stroked: true, lineWidthUnits: "pixels", getLineWidth: 2, getLineColor: this.look.ring, updateTriggers: { getLineColor: this.look.column } });
+    // A point is small itself, and men who are picked together stand close.
+    const isAlone = (i) => this.picked.size === 1 && this.picked.has(code(of.things, i));
+    const isSmall = (i) => of.kind === "points" || (of.marked?.[i] === 2 && !isAlone(i));
+    return new ScatterplotLayer({ id: of.id + "-ring", data: at, getPosition: (i) => [of.places[i * 3], of.places[i * 3 + 1]], radiusUnits: "pixels", getRadius: (i) => (isSmall(i) ? SMALL_RING_PX : 17), filled: false, stroked: true, lineWidthUnits: "pixels", getLineWidth: (i) => (isSmall(i) ? 1 : 2), getLineColor: this.look.ring, updateTriggers: { getLineColor: this.look.column } });
   }
 
   points(of, pick) {

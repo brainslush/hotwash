@@ -1,6 +1,8 @@
 //! How the changes of all plugins and the things on the map become one picture.
 #![expect(clippy::unwrap_used, reason = "tests: a panic is the failure")]
 
+use std::sync::Arc;
+
 use hotwash_plugin_api::view_core::SampleGap;
 use hotwash_plugin_api::{
     Change, Layer, LayerError, Plugin, Read, Scene, Share, Side, State, Stress, Stroke, Symbol,
@@ -52,6 +54,8 @@ fn men() -> Layer {
         state,
         strength: Share::FULL,
         thing: Some(thing),
+        men: Arc::default(),
+        is_picked: false,
     };
     let all = vec![
         man(MAN, SymbolKind::Man, State::Other),
@@ -81,7 +85,7 @@ fn joined(first: Vec<Change>, second: Vec<Change>) -> Picture {
         part("a", Vec::new(), first),
         part("b", Vec::new(), second),
     ];
-    Picture::join(parts, &SymbolBook::new(&[&A]).0, None)
+    Picture::join(parts, &SymbolBook::new(&[&A]).0, &[])
 }
 
 fn symbols(picture: &Picture) -> &[Symbol] {
@@ -203,7 +207,7 @@ fn a_plugin_that_fails_leaves_the_others() {
             }],
         },
     ];
-    let picture = Picture::join(parts, &SymbolBook::default(), None);
+    let picture = Picture::join(parts, &SymbolBook::default(), &[]);
     assert_eq!(symbols(&picture).len(), 2);
     assert!(!picture.is_strong(MAN));
     let plugins: Vec<&str> = picture.problems().iter().map(|p| p.plugin).collect();
@@ -235,6 +239,8 @@ fn picture_of(places: &[([f32; 2], State)]) -> Picture {
         state: *state,
         strength: Share::FULL,
         thing: None,
+        men: Arc::default(),
+        is_picked: false,
     };
     let all = Symbols::new("men", places.iter().map(symbol).collect()).unwrap();
     let part = Part {
@@ -243,7 +249,7 @@ fn picture_of(places: &[([f32; 2], State)]) -> Picture {
         changes: Vec::new(),
     };
     let (book, _) = SymbolBook::new(&[]);
-    Picture::join(vec![part], &book, None)
+    Picture::join(vec![part], &book, &[])
 }
 
 #[test]

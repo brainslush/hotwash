@@ -42,7 +42,7 @@ proptest! {
         seconds in proptest::option::of(0..1_000_000_i64),
         camera in proptest::option::of((-50_000..50_000_i32, -50_000..50_000_i32, 1..=100_000_u32)),
         is_game: bool,
-        pick in proptest::option::of((0..3_u8, any::<u32>())),
+        pick in proptest::collection::vec((0..4_u8, any::<u32>()), 0..5),
         side in ".*",
     ) {
         let mut choices = Choices::default();
@@ -55,11 +55,12 @@ proptest! {
                 wide_m: wide.into(),
             }),
             look: if is_game { Look::Game } else { Look::Dark },
-            pick: pick.map(|(kind, n)| match kind {
+            pick: pick.into_iter().map(|(kind, n)| match kind {
                 0 => ThingId::Man(n),
                 1 => ThingId::Vehicle(n),
+                2 => ThingId::Cluster(n),
                 _ => ThingId::Group(n),
-            }),
+            }).collect(),
             choices,
         };
         prop_assert_eq!(Link::parse(&link.query()), link);
@@ -83,7 +84,10 @@ fn the_link_is_as_documented() {
         wide_m: 420.0,
     };
     assert_eq!(link.camera, Some(camera));
-    assert_eq!((link.look, link.pick), (Look::Game, Some(ThingId::Man(12))));
+    assert_eq!(
+        (link.look, &link.pick[..]),
+        (Look::Game, &[ThingId::Man(12)][..])
+    );
     assert_eq!(link.choices.value("core", &choice(&["west"])), "west");
     assert_eq!(link.choices.value("core", &switch()), "off");
     assert_eq!(link.query(), query);
@@ -106,6 +110,15 @@ fn a_time_may_have_no_hours() {
 }
 
 #[test]
+fn several_things_of_a_kind_name_it_once() {
+    let link = Link {
+        pick: vec![ThingId::Group(1), ThingId::Group(2), ThingId::Man(7)],
+        ..Link::default()
+    };
+    assert_eq!(link.query(), "?pick=group.1,2,man.7");
+}
+
+#[test]
 fn what_cannot_be_read_is_left_out_alone() {
     let good = Link {
         t: Some(time(5000)),
@@ -121,6 +134,8 @@ fn what_cannot_be_read_is_left_out_alone() {
         "pick=man.x",
         "pick=tank.1",
         "pick=man.-1",
+        "pick=group.1,x",
+        "pick=1,2",
         "look=red",
         "core.side=%ZZ",
         "core.side=%ff",

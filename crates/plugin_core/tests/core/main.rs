@@ -3,9 +3,15 @@
 #![expect(clippy::unwrap_used, reason = "tests: a panic is the failure")]
 
 mod about;
+mod cluster;
 mod common;
 mod fallen;
+mod hits;
 mod kills;
 mod markers;
+mod past;
 mod scene;
 mod shots;
+mod together;
+mod trails;
+mod way;

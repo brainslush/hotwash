@@ -134,8 +134,8 @@ impl Scene for Unconscious {
         self.0.keys().filter(out).map(change).collect()
     }
 
-    fn about(&self, now: &Now<'_>, thing: ThingId) -> Vec<Fact> {
-        let ThingId::Man(man) = thing else {
+    fn about(&self, now: &Now<'_>) -> Vec<Fact> {
+        let [ThingId::Man(man)] = *now.picked() else {
             return Vec::new();
         };
         let fact = |since: i64| Fact {

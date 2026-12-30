@@ -1,6 +1,8 @@
 //! What can be drawn, and what is refused.
 #![cfg(not(target_arch = "wasm32"))]
 
+use std::sync::Arc;
+
 use hotwash_plugin_api::{
     Area, AreaShape, Areas, Fill, Label, Labels, LayerError, Line, Lines, Point, Points, Share,
     Side, State, Symbol, SymbolKind, Symbols, Tone,
@@ -18,6 +20,8 @@ fn symbol(place: [f32; 3], heading: f32) -> Symbol {
         state: State::Other,
         strength: Share::FULL,
         thing: None,
+        men: Arc::default(),
+        is_picked: false,
     }
 }
 

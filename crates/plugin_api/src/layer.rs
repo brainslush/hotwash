@@ -1,5 +1,7 @@
 //! What a scene draws: what things are and where, in world metres, no type of the renderer.
 
+use std::sync::Arc;
+
 use crate::{Share, SymbolName, ThingId, Tone};
 
 /// An entry that cannot be drawn.
@@ -47,11 +49,20 @@ pub type Points = Entries<Point>;
 /// Texts.
 pub type Labels = Entries<Label>;
 
-/// Entries of one kind that can all be drawn.
-#[derive(Debug, Clone, PartialEq)]
+/// Entries of one kind that can all be drawn. A clone shares them, so a plugin can keep a layer
+/// that stays the same for some pictures.
+#[derive(Debug, Clone)]
 pub struct Entries<T> {
     id: &'static str,
-    entries: Vec<T>,
+    all: Arc<Vec<T>>,
+    is_fading: bool,
+}
+
+impl<T: PartialEq> PartialEq for Entries<T> {
+    fn eq(&self, other: &Self) -> bool {
+        let is_shared = Arc::ptr_eq(&self.all, &other.all);
+        self.id == other.id && (is_shared || self.all == other.all)
+    }
 }
 
 impl<T: Entry> Entries<T> {
@@ -68,7 +79,11 @@ impl<T: Entry> Entries<T> {
                 return Err(LayerError::TooSmall { id });
             }
         }
-        Ok(Self { id, entries })
+        Ok(Self {
+            id,
+            all: Arc::new(entries),
+            is_fading: false,
+        })
     }
 }
 
@@ -82,7 +97,25 @@ impl<T> Entries<T> {
     /// The entries.
     #[must_use]
     pub fn entries(&self) -> &[T] {
-        &self.entries
+        &self.all
+    }
+}
+
+impl Lines {
+    /// Lines that belong to the markers of picked men: when these go apart or together, the page
+    /// fades the lines from before over to the new ones.
+    #[must_use]
+    pub fn fading(self) -> Self {
+        Self {
+            is_fading: true,
+            ..self
+        }
+    }
+
+    /// Whether they fade over.
+    #[must_use]
+    pub fn is_fading(&self) -> bool {
+        self.is_fading
     }
 }
 
@@ -140,6 +173,11 @@ pub struct Symbol {
     pub strength: Share,
     /// What it stands for; then it can be clicked.
     pub thing: Option<ThingId>,
+    /// The men it stands for if they are several. When they are shown in other symbols than before,
+    /// the page lets these slide apart or together.
+    pub men: Arc<[u32]>,
+    /// It stands for something picked without being that itself: then it is marked too.
+    pub is_picked: bool,
 }
 
 /// A line through two points or more.

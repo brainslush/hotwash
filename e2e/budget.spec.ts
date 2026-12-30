@@ -68,19 +68,36 @@ test("a jump on a slow line", async ({ page }) => {
   hold("the men of a jump of an hour", men, 2, "s");
 });
 
-test("the page's own work", async ({ page }) => {
-  await page.goto(RUN);
-  await settled(page);
-  await page.getByRole("button", { name: "Play" }).click();
-  const map = page.locator(MAP);
-  const medians: number[] = [];
-  let before = await map.getAttribute("data-took");
-  while (medians.length < 3) {
-    await expect.poll(() => map.getAttribute("data-took")).not.toBe(before);
-    before = await map.getAttribute("data-took");
-    medians.push(Number(before!.split(" ")[0]));
-    console.log(`budget: median and longest: ${before} ms`);
-  }
-  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
-  hold("work for a picture", medians.sort((a, b) => a - b)[1], 4, "ms");
-});
+// Close up everybody has a trail, also who is outside of the view.
+for (const [view, address, most] of [["far", RUN, 4], ["far with a marker picked", `${RUN}&pick=cluster.7`, 4], ["far, zooming with a marker picked", `${RUN}&pick=cluster.7`, 5], ["close", `${RUN}&at=15000,15000&wide=800`, 5]] as const) {
+  test(`the page's own work, ${view}`, async ({ page }) => {
+    test.setTimeout(5 * 60_000);
+    // Else it measures an empty map. Not picked while it measures: that is work of its own.
+    await page.goto(`${RUN}&pick=group.7`);
+    await expect(page.getByTestId("picked")).toContainText(/Men alive\s*[4-6]/);
+    await page.goto(address);
+    await settled(page);
+    await page.getByRole("button", { name: "Play" }).click();
+    const map = page.locator(MAP);
+    // In and out by turns, so that markers go apart and together all the time.
+    const isZooming = view.includes("zooming");
+    if (isZooming) await page.mouse.move(700, 400);
+    let turn = 0;
+    const took = async () => {
+      if (isZooming) await page.mouse.wheel(0, turn++ % 6 < 3 ? -240 : 240);
+      return map.getAttribute("data-took");
+    };
+    const medians: number[] = [];
+    let before = await map.getAttribute("data-took");
+    // The first one also counts pictures from before it played, which cost nothing.
+    while (medians.length < 4) {
+      // Without a graphics card there are only a few pictures a second.
+      await expect.poll(took, { timeout: 90_000 }).not.toBe(before);
+      before = await map.getAttribute("data-took");
+      medians.push(Number(before!.split(" ")[0]));
+      console.log(`budget: median and longest: ${before} ms`);
+    }
+    await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+    hold(`work for a picture, ${view}`, medians.slice(1).sort((a, b) => a - b)[1], most, "ms");
+  });
+}

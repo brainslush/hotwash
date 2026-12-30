@@ -64,7 +64,7 @@ pub struct Link {
     /// How the map looks.
     pub look: Look,
     /// What is picked.
-    pub pick: Option<ThingId>,
+    pub pick: Vec<ThingId>,
     /// What is chosen of the plugins' options. One that no option has is in it too
     /// ([`Choices::known`]).
     pub choices: Choices,
@@ -94,7 +94,7 @@ impl Link {
                         link.look = Look::Game;
                     }
                 }
-                "pick" => link.pick = thing(&value).or(link.pick),
+                "pick" => link.pick = things(&value).unwrap_or(link.pick),
                 _ => {
                     if let Some((plugin, key)) = key.split_once('.') {
                         link.choices.insert(plugin, key, value);
@@ -124,14 +124,9 @@ impl Link {
         if self.look == Look::Game {
             parts.push("look=game".to_owned());
         }
-        let pick = self.pick.and_then(|thing| match thing {
-            ThingId::Man(n) => Some(("man", n)),
-            ThingId::Vehicle(n) => Some(("vehicle", n)),
-            ThingId::Group(n) => Some(("group", n)),
-            _ => None,
-        });
-        if let Some((kind, number)) = pick {
-            parts.push(format!("pick={kind}.{number}"));
+        let picked = picked(&self.pick);
+        if !picked.is_empty() {
+            parts.push(format!("pick={picked}"));
         }
         for (plugin, key, value) in self.choices.iter() {
             parts.push(format!("{plugin}.{key}={}", encoded(value)));
@@ -167,15 +162,43 @@ fn number(text: &str) -> Option<f64> {
     text.parse().ok().filter(|n: &f64| n.is_finite())
 }
 
-fn thing(text: &str) -> Option<ThingId> {
-    let (kind, number) = text.split_once('.')?;
-    let number = number.parse().ok()?;
-    match kind {
-        "man" => Some(ThingId::Man(number)),
-        "vehicle" => Some(ThingId::Vehicle(number)),
-        "group" => Some(ThingId::Group(number)),
-        _ => None,
+/// Things as `group.1,2,man.7`: a number without a kind has that of the one before it.
+fn things(text: &str) -> Option<Vec<ThingId>> {
+    let mut kind = "";
+    let mut all = Vec::new();
+    for part in text.split(',') {
+        let (own, number) = part.split_once('.').unwrap_or((kind, part));
+        kind = own;
+        let number = number.parse().ok()?;
+        all.push(match kind {
+            "man" => ThingId::Man(number),
+            "vehicle" => ThingId::Vehicle(number),
+            "group" => ThingId::Group(number),
+            "cluster" => ThingId::Cluster(number),
+            _ => return None,
+        });
     }
+    Some(all)
+}
+
+fn picked(all: &[ThingId]) -> String {
+    let (mut out, mut last) = (Vec::new(), "");
+    for thing in all {
+        let (kind, number) = match thing {
+            ThingId::Man(n) => ("man", n),
+            ThingId::Vehicle(n) => ("vehicle", n),
+            ThingId::Group(n) => ("group", n),
+            ThingId::Cluster(n) => ("cluster", n),
+            _ => continue,
+        };
+        out.push(if kind == last {
+            number.to_string()
+        } else {
+            format!("{kind}.{number}")
+        });
+        last = kind;
+    }
+    out.join(",")
 }
 
 /// A text as a part of an address: all but letters, digits and `-._~` as `%` and two digits.

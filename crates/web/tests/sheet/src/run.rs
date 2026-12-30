@@ -124,7 +124,7 @@ fn beside_the_map(
     off: &str,
 ) -> impl IntoView {
     let t = RwSignal::new(moment);
-    let picked = RwSignal::new(None::<ThingId>);
+    let picked = RwSignal::new(Vec::<ThingId>::new());
     let mut problems = Vec::new();
     let mut marks = 0;
     let mut panels = Vec::new();
@@ -137,7 +137,7 @@ fn beside_the_map(
             Signal::stored(settings.clone()),
             picked.into(),
             Callback::new(move |to| t.set(to)),
-            Callback::new(move |thing| picked.set(thing)),
+            Callback::new(move |thing: Option<ThingId>| picked.set(thing.into_iter().collect())),
         );
         let mut note = |e| problems.push(format!("{}: {e}", plugin.name()));
         match plugin.marks(tables) {
@@ -151,8 +151,16 @@ fn beside_the_map(
     }
     draw(ground, active, t, picked);
     let shown_pick = move || {
-        let picked = picked.get();
-        picked.map_or("nothing".into(), |thing| format!("{thing:?}"))
+        let all: Vec<String> = picked
+            .get()
+            .iter()
+            .map(|thing| format!("{thing:?}"))
+            .collect();
+        if all.is_empty() {
+            "nothing".to_owned()
+        } else {
+            all.join(", ")
+        }
     };
     view! {
         <p id="moment">{move || format!("{} s", t.get().ms() / 1000)}</p>
@@ -171,10 +179,10 @@ fn draw(
     ground: Ground,
     active: Vec<Active>,
     t: RwSignal<MissionTime>,
-    picked: RwSignal<Option<ThingId>>,
+    picked: RwSignal<Vec<ThingId>>,
 ) {
     let on = move |event| match event {
-        Event::Clicked(thing) => picked.set(thing),
+        Event::Clicked(thing) => picked.set(thing.into_iter().collect()),
         Event::Lost => say("message", LOST),
         Event::Moved(_) => {}
     };
@@ -196,18 +204,30 @@ fn draw(
         say("progress", if is_loading { "loading" } else { "complete" });
         #[expect(clippy::cast_possible_truncation, reason = "a zoom")]
         let zoom = render.camera().metres_per_pixel(render.screen()) as f32;
-        let (t, picked) = (t.get_untracked(), picked.get_untracked());
+        let t = t.get_untracked();
+        if let [thing @ ThingId::Cluster(_)] = picked.get_untracked()[..] {
+            let of = active
+                .iter()
+                .map(|a| a.scene.picks(&Now::new(t, zoom, &[], &a.settings), thing));
+            let of = of
+                .into_iter()
+                .find(|picks| !picks.is_empty() && *picks != [thing]);
+            if let Some(picks) = of {
+                picked.set(picks);
+            }
+        }
+        let picked = picked.get_untracked();
 
         let start = now_ms();
         let part = |a: &Active| {
-            let now = Now::new(t, zoom, picked, &a.settings);
+            let now = Now::new(t, zoom, &picked, &a.settings);
             Part {
                 plugin: a.plugin.name(),
                 layers: a.scene.layers(&now),
                 changes: a.scene.changes(&now),
             }
         };
-        let picture = Picture::join(active.iter().map(part).collect(), &book, picked);
+        let picture = Picture::join(active.iter().map(part).collect(), &book, &picked);
         times.push(now_ms() - start);
 
         let undrawn = picture.problems().iter();
@@ -217,8 +237,8 @@ fn draw(
         say("undrawn", &undrawn.join("; "));
         render.draw(picture);
         let facts = active.iter().flat_map(|a| {
-            let now = Now::new(t, zoom, picked, &a.settings);
-            picked.map_or_else(Vec::new, |thing| a.scene.about(&now, thing))
+            let now = Now::new(t, zoom, &picked, &a.settings);
+            a.scene.about(&now)
         });
         let facts: Vec<String> = facts.map(|f| format!("{}: {}", f.label, f.text)).collect();
         say("facts", &facts.join("; "));

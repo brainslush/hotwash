@@ -1,10 +1,10 @@
-use hotwash_plugin_api::{Layer, Line, Tone};
+use hotwash_plugin_api::{Line, Tone};
 
 use hotwash_plugin_api::view_core::SampleGap;
 use hotwash_plugin_api::{Need, Plugin as _};
 use hotwash_plugin_core::Core;
 
-use crate::common::Run;
+use crate::common::{lines, Run};
 
 /// Man 1 shoots at 10 s, man 5 at 60 s.
 fn run() -> Run {
@@ -18,12 +18,7 @@ fn run() -> Run {
 }
 
 fn shots(run: &Run, ms: i64, chosen: &[(&str, &str)]) -> Vec<Line> {
-    let layers = run.layers(ms, chosen);
-    let lines = layers.iter().flat_map(|layer| match layer {
-        Layer::Lines(all) if all.id() == "shots" => all.entries().to_vec(),
-        _ => vec![],
-    });
-    lines.collect()
+    lines(&run.layers(ms, chosen), "shots")
 }
 
 #[test]
@@ -73,10 +68,10 @@ fn a_shot_with_a_place_that_is_no_number_costs_only_itself() {
     assert_eq!(shots(&run, 10_000, &[]).len(), 1);
 }
 
-/// They are most of a minute's rows, so the page shows the men before them.
+/// Shots are most of a minute's rows, so the page shows the men before them.
 #[test]
-fn the_men_show_without_the_shots() {
+fn the_men_show_without_shots_and_hits() {
     let must = run().tables_it(|read| read.need == Need::Must);
-    assert!(must.table("core.shot").is_err());
+    assert!(must.table("core.shot").is_err() && must.table("core.hit").is_err());
     assert!(Core.scene(&must, SampleGap::default()).is_ok());
 }

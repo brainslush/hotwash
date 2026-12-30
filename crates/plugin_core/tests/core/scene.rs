@@ -1,7 +1,7 @@
 use hotwash_plugin_api::{Plugin, Side, State, ThingId, Tone};
 use hotwash_plugin_core::Core;
 
-use crate::common::{drawn, labels, Drawn, Run};
+use crate::common::{drawn, Drawn, Run};
 
 const WEST: Tone = Tone::Side(Side::West);
 const EAST: Tone = Tone::Side(Side::East);
@@ -112,25 +112,6 @@ fn a_vehicle_has_the_side_and_number_of_its_living_men() {
 }
 
 #[test]
-fn from_far_a_group_is_one_marker() {
-    let mut run = driving();
-    run.kills = vec![(10_000, 2, 5, 5)];
-    let far = |metres_per_pixel| {
-        run.ask(60_000, metres_per_pixel, &[], |scene, now| {
-            scene.layers(now).unwrap()
-        })
-    };
-    let near = things(&drawn(&far(2.4)));
-    assert!(near.contains(&ThingId::Man(3)) && !near.contains(&ThingId::Group(1)));
-    let layers = far(2.5);
-    let all = drawn(&layers);
-    assert!(!things(&all).contains(&ThingId::Man(3)));
-    // Man 1 in the vehicle at 100 and man 3 at 30; man 2 is dead.
-    assert!(all.contains(&(ThingId::Group(1), [65.0, 0.0], WEST, State::Other)));
-    assert_eq!(labels(&layers), ["1", "Alpha 2", "Bravo 1"]);
-}
-
-#[test]
 fn a_filter_applies_to_men_vehicles_groups_and_fallen() {
     let mut run = driving();
     run.kills = vec![(10_000, 2, 5, 5), (55_000, 5, 1, 1)];
@@ -147,7 +128,7 @@ fn a_filter_applies_to_men_vehicles_groups_and_fallen() {
     let far = run.ask(40_000, 5.0, &[("group", "2")], |scene, now| {
         scene.layers(now)
     });
-    assert_eq!(things(&drawn(&far.unwrap())), [ThingId::Group(2)]);
+    assert_eq!(things(&drawn(&far.unwrap())), [men(5)]);
 }
 
 #[test]

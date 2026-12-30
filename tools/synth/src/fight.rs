@@ -3,61 +3,14 @@
 
 use std::path::{Path, PathBuf};
 
-use hotwash_format::{core_tables, Column, TableDef, Ty, FORMAT_VERSION};
-use hotwash_writer::{EndReason, Row, RunMeta, RunWriter, TableId, Value, WriteError, WriterOpts};
+use hotwash_format::{Column, TableDef, Ty, FORMAT_VERSION};
+use hotwash_writer::{RunMeta, Value, WriteError};
+
+use crate::rows::{text, Rows};
 
 const END_S: i64 = 240;
 
-/// Rows by table and time; the writer gets them sorted.
-#[derive(Default)]
-struct Rows(Vec<(i64, &'static str, Row)>);
-
 impl Rows {
-    /// Adds a row; `t` in seconds goes first, the columns `src` and `arrived` are empty.
-    fn add(&mut self, table: &'static str, t: f64, values: impl IntoIterator<Item = Value>) {
-        #[expect(clippy::cast_possible_truncation, reason = "a few minutes")]
-        let ms = (t * 1000.0).round() as i64;
-        let mut row = vec![Value::I64(ms)];
-        row.extend(values);
-        row.extend([Value::Null, Value::Null]);
-        self.0.push((ms, table, row));
-    }
-
-    fn man(&mut self, id: u32, group: u32, side: &str, name: &str, is_player: bool) {
-        let role = if is_player { "Leader" } else { "Rifleman" };
-        let values = [
-            Value::U32(id),
-            Value::U32(group),
-            text(side),
-            text("Made_Up_Man_F"),
-            text(role),
-            text(name),
-            Value::Bool(is_player),
-        ];
-        self.add("core.unit", 0.0, values);
-        let join = [Value::U32(id), Value::U32(group), text("join")];
-        self.add("core.member", 0.0, join);
-    }
-
-    /// A sample of a man; `speed` is in m/s to the east.
-    fn sample(&mut self, t: f64, id: u32, [x, y]: [f32; 2], heading: u32, speed: f32, veh: u32) {
-        let values = [
-            Value::U32(id),
-            Value::F32(x),
-            Value::F32(y),
-            Value::F32(0.0),
-            Value::U32(heading),
-            Value::U32(1),
-            Value::U32(0),
-            Value::U32(0),
-            Value::F32(0.0),
-            Value::U32(veh),
-            Value::F32(speed),
-            Value::F32(0.0),
-        ];
-        self.add("core.s", t, values);
-    }
-
     fn vehicle(&mut self, t: f64, id: u32, [x, y]: [f32; 2], heading: u32, speed: f32, crew: &str) {
         let values = [
             Value::U32(id),
@@ -71,6 +24,15 @@ impl Rows {
             Value::Json(crew.into()),
         ];
         self.add("core.vs", t, values);
+    }
+
+    fn hit(&mut self, t: f64, victim: u32, by: u32) {
+        let (victim, by) = (Value::U32(victim), Value::U32(by));
+        self.add(
+            "core.hit",
+            t,
+            [victim, by, Value::F32(0.5), Value::F32(0.5)],
+        );
     }
 
     fn kill(&mut self, t: f64, victim: u32, by: u32) {
@@ -125,10 +87,6 @@ const ICON: Marker = Marker {
     line: None,
 };
 
-fn text(text: &str) -> Value {
-    Value::Str(text.into())
-}
-
 /// Where man 1 is: he walks east.
 fn walker(t: f64) -> [f32; 2] {
     #[expect(clippy::cast_possible_truncation, reason = "metres")]
@@ -143,15 +101,33 @@ fn car(t: f64) -> [f32; 2] {
     [east, 1120.0]
 }
 
+/// The men of Charlie, who are away from the others. Two of them go round from 60 s on.
+const SQUAD: std::ops::RangeInclusive<u32> = 11..=16;
+const FLANKERS: u32 = 15;
+
+/// Where a man of Charlie is, his heading and his speed to the east: they run east, and those who go
+/// round run north.
+fn squad(id: u32, t: f64) -> ([f32; 2], u32, f32) {
+    let is_round = id >= FLANKERS && t >= 60.0;
+    let east = if is_round { 60.0 } else { t };
+    #[expect(clippy::cast_possible_truncation, reason = "metres")]
+    let (east, north) = ((600.0 + 3.0 * east) as f32, (3.0 * (t - 60.0)) as f32);
+    let beside = [11, 12, 13, 14, 15, 16].iter().position(|one| *one == id);
+    let beside = f32::from(u8::try_from(beside.unwrap_or(0)).unwrap_or(0)) * 6.0;
+    if is_round {
+        ([east + beside, 780.0 + north], 0, 0.0)
+    } else {
+        ([east, 780.0 + beside], 90, 3.0)
+    }
+}
+
 fn roster(rows: &mut Rows) {
-    for (group, side, callsign) in [(1, "west", "Alpha"), (2, "east", "Bravo")] {
-        let values = [
-            Value::U32(group),
-            text(callsign),
-            text(side),
-            text(callsign),
-        ];
-        rows.add("core.group", 0.0, values);
+    for (group, side, callsign) in [
+        (1, "west", "Alpha"),
+        (2, "east", "Bravo"),
+        (3, "west", "Charlie"),
+    ] {
+        rows.group(group, side, callsign);
     }
     rows.man(1, 1, "west", "Anna", true);
     rows.man(2, 1, "west", "Björn", true);
@@ -163,6 +139,9 @@ fn roster(rows: &mut Rows) {
         let values = [Value::U32(id), text("Made_Up_Truck_F"), text(side)];
         rows.add("core.vehicle", 0.0, values);
     }
+    for id in SQUAD {
+        rows.man(id, 3, "west", "Gustav", false);
+    }
     // A player takes over an AI man.
     let take = [text("not-an-id"), text("Dora"), Value::U32(4), text("take")];
     rows.add("core.player", 30.0, take);
@@ -172,21 +151,25 @@ fn moves(rows: &mut Rows) {
     for five in 0..=END_S / 5 {
         #[expect(clippy::cast_precision_loss, reason = "a few minutes")]
         let t = (five * 5) as f64;
-        rows.sample(t, 1, walker(t), 90, 1.5, 0);
-        rows.sample(t, 2, [1000.0, 1250.0], 90, 0.0, 0);
-        rows.sample(t, 4, [1350.0, 1300.0], 270, 0.0, 0);
+        rows.sample(t, 1, walker(t), 90, [1.5, 0.0], 0);
+        rows.sample(t, 2, [1000.0, 1250.0], 90, [0.0, 0.0], 0);
+        for id in SQUAD {
+            let (place, heading, speed) = squad(id, t);
+            rows.sample(t, id, place, heading, [speed, 0.0], 0);
+        }
+        rows.sample(t, 4, [1350.0, 1300.0], 270, [0.0, 0.0], 0);
         if t <= 90.0 {
-            rows.sample(t, 5, [1350.0, 1250.0], 270, 0.0, 0);
+            rows.sample(t, 5, [1350.0, 1250.0], 270, [0.0, 0.0], 0);
         }
         if t <= 120.0 {
-            rows.sample(t, 6, [1350.0, 1200.0], 270, 0.0, 0);
+            rows.sample(t, 6, [1350.0, 1200.0], 270, [0.0, 0.0], 0);
         }
         let is_in = t >= 60.0;
         let speed = if t >= 65.0 { 3.0 } else { 0.0 };
         if t <= 150.0 {
             let veh = if is_in { 7 } else { 0 };
             let place = if is_in { car(t) } else { [1040.0, 1150.0] };
-            rows.sample(t, 3, place, 90, speed, veh);
+            rows.sample(t, 3, place, 90, [speed, 0.0], veh);
             let crew = if is_in { r#"[[3,"driver"]]"# } else { "[]" };
             rows.vehicle(t, 7, car(t), 90, speed, crew);
         }
@@ -214,6 +197,9 @@ fn fight(rows: &mut Rows) {
     let hits = shot(1, walker(89.5), Some([1350.0, 1250.0]));
     rows.add("core.shot", 89.5, hits);
     rows.add("core.shot", 89.8, shot(4, [1350.0, 1300.0], None));
+    for (t, victim, by) in [(89.6, 5, 1), (148.0, 3, 4), (149.5, 3, 4)] {
+        rows.hit(t, victim, by);
+    }
     rows.kill(90.0, 5, 1);
     let leaves = [Value::U32(5), Value::U32(2), text("leave")];
     rows.add("core.member", 90.0, leaves);
@@ -326,23 +312,9 @@ pub fn write_fight(runs: &Path) -> Result<PathBuf, WriteError> {
         tags: serde_json::json!({}),
         settings: serde_json::json!({"gap_s": 5}),
     };
-    let mut writer = RunWriter::create(runs, "fight", &meta, WriterOpts::default())?;
-    let mut tables: Vec<(String, TableId)> = Vec::new();
     let own = [
         table("ace.uncon", &[("unit", Ty::U32), ("on", Ty::Bool)]),
         table("demo.note", &[("text", Ty::Str), ("uid", Ty::Str)]),
     ];
-    for def in core_tables().into_iter().chain(own) {
-        let name = def.name.clone();
-        tables.push((name, writer.register(def)?));
-    }
-    // Stable, so rows of one time stay in the order they were added.
-    rows.0.sort_by_key(|(t, ..)| *t);
-    for (_, name, row) in rows.0 {
-        let table = tables.iter().find(|(known, _)| known == name);
-        let (_, id) = table.ok_or_else(|| WriteError::Row(format!("no table {name}")))?;
-        writer.push(*id, row)?;
-    }
-    writer.tick(END_S * 1000)?;
-    writer.finish(EndReason::Stop)
+    rows.write(runs, "fight", &meta, own, END_S)
 }

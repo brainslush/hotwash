@@ -8,6 +8,7 @@ mod clock;
 mod contour;
 mod css;
 mod details;
+mod glide;
 #[cfg(target_arch = "wasm32")]
 mod ground;
 mod heights;
@@ -41,6 +42,7 @@ pub use clock::clock;
 pub use contour::{contour_step, contours, Contours};
 pub use css::CSS;
 pub use details::{DetailsError, RunDetails, RunSummary, TableInfo};
+pub use glide::{Glide, Going};
 #[cfg(target_arch = "wasm32")]
 pub use ground::{Ground, GroundError};
 pub use heights::{PieceError, PieceHeights};

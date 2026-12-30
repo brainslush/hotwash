@@ -8,7 +8,7 @@ use std::sync::Arc;
 use arrow_array::{Array, RecordBatch};
 use futures_util::future::join_all;
 use hotwash_plugin_api::view_core::MissionTime;
-use hotwash_plugin_api::{activate, Load, Plugin, Read, RunTables, Scene, Tables};
+use hotwash_plugin_api::{activate, Load, Need, Plugin, Read, RunTables, Scene, Tables};
 use wasm_bindgen_futures::spawn_local;
 use web_sys::AbortController;
 
@@ -27,8 +27,13 @@ pub(crate) type Plugins = Arc<[Box<dyn Plugin>]>;
 /// Its rows, or why the server refuses them.
 type Answer = Result<Vec<RecordBatch>, String>;
 
-/// The scenes of one minute, each with the place of its plugin in the build, or why it has none.
-pub(crate) struct Scenes(pub(crate) Vec<(usize, Made)>);
+/// The scenes of one minute.
+pub(crate) struct Scenes {
+    /// Each with the place of its plugin in the build, or why it has none.
+    pub(crate) made: Vec<(usize, Made)>,
+    /// Why some show less, with the place of the plugin.
+    pub(crate) less: Vec<(usize, String)>,
+}
 
 /// A scene, or why it could not be made.
 type Made = Result<Box<dyn Scene>, String>;
@@ -37,7 +42,7 @@ type Made = Result<Box<dyn Scene>, String>;
 struct On {
     plugin: usize,
     /// The tables it reads by the minute.
-    windows: Vec<&'static str>,
+    windows: Vec<(&'static str, Need)>,
     /// Those it reads whole.
     whole: Tables,
 }
@@ -160,7 +165,7 @@ impl RunData {
         speed: Speed,
     ) -> (Option<Rc<Scenes>>, bool) {
         self.load(now_ms, t, speed);
-        let own = *self.span.scene(t).end();
+        let own = self.span.own(t);
         let mut scenes = self.scenes.borrow_mut();
         if let Some(at) = scenes.iter().position(|(minute, _)| *minute == own) {
             let found = scenes.remove(at);
@@ -171,8 +176,10 @@ impl RunData {
         let loaded = self.minutes.borrow();
         let there = self.span.there(t, |key| loaded.here.contains_key(&key));
         let make = || {
-            let scene = |on: &On| (on.plugin, self.scene(on, &loaded, t));
-            Rc::new(Scenes(self.on.iter().map(scene).collect()))
+            let mut less = Vec::new();
+            let scene = |on: &On| (on.plugin, self.scene(on, &loaded, t, &mut less));
+            let made = self.on.iter().map(scene).collect();
+            Rc::new(Scenes { made, less })
         };
         let mut first = self.first.borrow_mut();
         match there {
@@ -198,22 +205,33 @@ impl RunData {
         self.minutes.borrow().wanted.missing() > 0
     }
 
-    fn scene(&self, on: &On, loaded: &Minutes, t: MissionTime) -> Made {
+    /// `less` gets the refused tables that the plugin can do without.
+    fn scene(
+        &self,
+        on: &On,
+        loaded: &Minutes,
+        t: MissionTime,
+        less: &mut Vec<(usize, String)>,
+    ) -> Made {
         let mut tables = on.whole.clone();
-        for table in &on.windows {
-            let answers = self.span.scene(t).map(|m| loaded.here.get(&(m, *table)));
+        for (table, need) in &on.windows {
+            let answers = self
+                .span
+                .minutes(t, table)
+                .map(|m| loaded.here.get(&(m, *table)));
             // One that is still loading is left out: no plugin must have it.
             let Some(answers) = answers.collect::<Option<Vec<_>>>() else {
                 continue;
             };
-            let mut rows = Vec::new();
-            for answer in answers {
-                match answer {
-                    Ok(some) => rows.extend(some.iter().cloned()),
-                    Err(why) => return Err(refused(table, why)),
+            let rows: Result<Vec<_>, _> = answers.into_iter().map(Result::as_ref).collect();
+            match (rows, need) {
+                (Ok(rows), _) => {
+                    let rows = rows.into_iter().flatten().cloned().collect();
+                    tables.insert((*table).to_owned(), rows);
                 }
+                (Err(why), Need::Must) => return Err(refused(table, why)),
+                (Err(why), Need::May) => less.push((on.plugin, refused(table, why))),
             }
-            tables.insert((*table).to_owned(), rows);
         }
         let scene = self.plugins[on.plugin].scene(&tables, self.details.gap());
         scene.map_err(|why| why.to_string())
@@ -309,9 +327,9 @@ fn tables_of(reads: &[Read], whole: &BTreeMap<&'static str, Answer>) -> Result<T
     Ok(tables)
 }
 
-fn windows(reads: &[Read]) -> impl Iterator<Item = &'static str> + '_ {
+fn windows(reads: &[Read]) -> impl Iterator<Item = (&'static str, Need)> + '_ {
     let windows = reads.iter().filter(|read| read.load != Load::Whole);
-    windows.map(|read| read.table)
+    windows.map(|read| (read.table, read.need))
 }
 
 fn refused(table: &str, why: &str) -> String {

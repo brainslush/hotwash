@@ -11,7 +11,7 @@ use crate::{Settings, ThingId};
 pub struct View {
     t: Signal<MissionTime>,
     settings: Signal<Settings>,
-    picked: Signal<Option<ThingId>>,
+    picked: Signal<Vec<ThingId>>,
     go: Callback<MissionTime>,
     pick: Callback<Option<ThingId>>,
 }
@@ -22,7 +22,7 @@ impl View {
     pub fn new(
         t: Signal<MissionTime>,
         settings: Signal<Settings>,
-        picked: Signal<Option<ThingId>>,
+        picked: Signal<Vec<ThingId>>,
         go: Callback<MissionTime>,
         pick: Callback<Option<ThingId>>,
     ) -> Self {
@@ -47,9 +47,9 @@ impl View {
         self.settings
     }
 
-    /// The picked thing.
+    /// The picked things.
     #[must_use]
-    pub fn picked(self) -> Signal<Option<ThingId>> {
+    pub fn picked(self) -> Signal<Vec<ThingId>> {
         self.picked
     }
 

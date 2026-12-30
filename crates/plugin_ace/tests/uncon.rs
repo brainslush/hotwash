@@ -39,9 +39,10 @@ fn run() -> Tables {
 fn out(ms: i64) -> Vec<(ThingId, Vec<String>)> {
     let scene = Ace.scene(&run(), SampleGap::default()).unwrap();
     let settings = Settings::default();
-    let now = Now::new(MissionTime::try_from(ms).unwrap(), 1.0, None, &settings);
+    let now = Now::new(MissionTime::try_from(ms).unwrap(), 1.0, &[], &settings);
     let told = |thing| {
-        let facts = scene.about(&now, thing);
+        let picked = [thing];
+        let facts = scene.about(&Now::new(now.t(), 1.0, &picked, &settings));
         let facts = facts.iter().map(|f| format!("{}: {}", f.label, f.text));
         facts.collect()
     };
@@ -71,13 +72,12 @@ fn a_man_is_out_until_he_wakes_or_dies() {
     }
     let scene = Ace.scene(&run(), SampleGap::default()).unwrap();
     let settings = Settings::default();
-    let awake = Now::new(
-        MissionTime::try_from(130_000).unwrap(),
-        1.0,
-        None,
-        &settings,
-    );
-    assert_eq!(scene.about(&awake, two), vec![]);
+    let told = |ms, picked: &[ThingId]| {
+        let t = MissionTime::try_from(ms).unwrap();
+        scene.about(&Now::new(t, 1.0, picked, &settings)).len()
+    };
+    assert_eq!(told(130_000, &[two]), 0);
+    assert_eq!(told(110_000, &[two, six]), 0, "of several it says nothing");
 }
 
 #[test]

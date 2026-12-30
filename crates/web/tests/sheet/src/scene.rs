@@ -1,5 +1,7 @@
 //! One of everything a plugin can draw. Places are metres on the map `round`.
 
+use std::sync::Arc;
+
 use hotwash_plugin_api::view_core::SampleGap;
 use hotwash_plugin_api::{
     Area, AreaShape, Change, Entries, Fill, Label, Layer, LayerError, Line, MarkerColour, Now,
@@ -160,6 +162,8 @@ fn symbols() -> Vec<Symbol> {
                     state,
                     strength: Share::FULL,
                     thing: Some(thing),
+                    men: Arc::default(),
+                    is_picked: false,
                 });
             }
         }
@@ -172,6 +176,8 @@ fn symbols() -> Vec<Symbol> {
         state: State::Other,
         strength: Share::FULL,
         thing: u32::try_from(i).ok().map(|i| ThingId::Man(CHANGED + i)),
+        men: Arc::default(),
+        is_picked: false,
     }));
     all
 }

@@ -10,4 +10,8 @@ pub enum ThingId {
     Vehicle(u32),
     /// A group (`core.group.g`).
     Group(u32),
+    /// The men who are near this man, him included, of whatever group. Who they are depends on the
+    /// time and on how far away the map is seen from, so a click picks what they belong to
+    /// ([`crate::Scene::picks`]).
+    Cluster(u32),
 }

@@ -52,8 +52,38 @@ fn what_a_thing_is() {
         (ThingId::Vehicle(99), &[]),
         (ThingId::Group(99), &[]),
     ] {
-        let facts = run.ask(9_000, 1.0, &[], |scene, now| scene.about(now, thing));
+        let facts = run.ask_picked(9_000, 1.0, &[thing], &[], |scene, now| scene.about(now));
         let facts = facts.iter().map(|f| format!("{}: {}", f.label, f.text));
         assert_eq!(facts.collect::<Vec<_>>(), want, "{thing:?}");
     }
+}
+
+#[test]
+fn a_man_tells_his_last_hits() {
+    let hits = [(9000, 1), (55_000, 1), (56_000, 1), (57_000, 1)];
+    let hits = hits
+        .into_iter()
+        .chain([(58_000, 0), (59_000, 5), (60_000, 1)]);
+    let run = Run {
+        hits: hits.map(|(t, by)| (t, 3, by)).collect(),
+        ..Run::two_groups()
+    };
+    let told = |ms| {
+        let facts = run.ask_picked(ms, 1.0, &[ThingId::Man(3)], &[], |scene, now| {
+            scene.about(now)
+        });
+        let hits = facts.into_iter().filter(|fact| fact.label == "Hit by");
+        hits.map(|fact| fact.text).collect::<Vec<_>>()
+    };
+    let five = [
+        "01:00 Anna",
+        "00:59 Egon",
+        "00:58 unknown",
+        "00:57 Anna",
+        "00:56 Anna",
+    ];
+    assert_eq!(told(60_000), five);
+    // Not what is to come, and not what is a minute ago.
+    assert_eq!(told(9000), ["00:09 Anna"]);
+    assert_eq!(told(118_000), ["01:00 Anna", "00:59 Egon"]);
 }

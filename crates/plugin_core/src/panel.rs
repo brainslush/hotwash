@@ -3,19 +3,11 @@
 use hotwash_plugin_api::View;
 use leptos::prelude::*;
 
+use crate::clock::clock;
 use crate::{Kill, Kills};
 
 /// The most kills listed.
 const LISTED: usize = 20;
-
-/// `mm:ss`, and from one hour on `h:mm:ss`.
-fn clock(ms: i64) -> String {
-    let (minutes, seconds) = (ms / 60_000, ms / 1000 % 60);
-    match minutes / 60 {
-        0 => format!("{minutes:02}:{seconds:02}"),
-        hours => format!("{hours}:{:02}:{seconds:02}", minutes % 60),
-    }
-}
 
 /// A button for each of the last kills before the shown time. It goes to shortly before the kill
 /// and picks the victim.

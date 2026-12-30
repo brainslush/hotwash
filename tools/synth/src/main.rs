@@ -15,7 +15,7 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use hotwash_format::{core_tables, Column, TableDef, Ty, FORMAT_VERSION};
-use hotwash_synth::{write_fight, write_map, MapPlan};
+use hotwash_synth::{write_fight, write_map, write_meetings, MapPlan};
 use hotwash_writer::{EndReason, Row, RunMeta, RunWriter, TableId, Value, WriterOpts};
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -175,6 +175,9 @@ struct Opts {
     units: u32,
     players: u32,
     seed: u64,
+    vehicles: u32,
+    /// Every which hit kills.
+    hits_per_kill: u32,
     out: PathBuf,
     run_id: String,
 }
@@ -189,6 +192,8 @@ impl Opts {
             units,
             players: arg(&args, "--players", 40).min(units),
             seed,
+            vehicles: arg(&args, "--vehicles", 0),
+            hits_per_kill: arg(&args, "--hits-per-kill", 5),
             out: arg(&args, "--out", PathBuf::from("/tmp/synth")),
             run_id: arg(&args, "--run", format!("synth-{seed}")),
         }
@@ -198,8 +203,10 @@ impl Opts {
 /// The ids of the tables the generator writes.
 struct Tables {
     unit: TableId,
+    vehicle: TableId,
     group: TableId,
     s: TableId,
+    vs: TableId,
     shot: TableId,
     hit: TableId,
     kill: TableId,
@@ -235,6 +242,8 @@ fn open(o: &Opts) -> Res<(RunWriter, Tables)> {
     };
     let t = Tables {
         unit: id("unit")?,
+        vehicle: id("vehicle")?,
+        vs: id("vs")?,
         group: id("group")?,
         s: id("s")?,
         shot: id("shot")?,
@@ -257,6 +266,9 @@ struct Sim {
     pos: Vec<(f32, f32, f32)>,
     /// Per unit: the sample-time accumulator.
     acc: Vec<f32>,
+    /// Per vehicle: position and heading.
+    vehicles: Vec<(f32, f32, f32)>,
+    hits_per_kill: u32,
     hits_since_kill: u32,
 }
 
@@ -268,21 +280,23 @@ impl Sim {
             late_n: 0,
             rows: 0,
         };
-        let pos = (0..o.units)
-            .map(|_| {
-                (
-                    g.rng.f() * 4000.0 + 1000.0,
-                    g.rng.f() * 4000.0 + 1000.0,
-                    g.rng.f() * std::f32::consts::TAU,
-                )
-            })
-            .collect();
+        let mut place = |_| {
+            (
+                g.rng.f() * 4000.0 + 1000.0,
+                g.rng.f() * 4000.0 + 1000.0,
+                g.rng.f() * std::f32::consts::TAU,
+            )
+        };
+        let pos = (0..o.units).map(&mut place).collect();
+        let vehicles = (0..o.vehicles).map(&mut place).collect();
         Self {
             g,
             units: o.units,
             groups: (o.units / 6).max(1),
             pos,
             acc: vec![0f32; o.units as usize],
+            vehicles,
+            hits_per_kill: o.hits_per_kill,
             hits_since_kill: 0,
         }
     }
@@ -303,6 +317,17 @@ impl Sim {
                 Value::Null,
             ];
             w.push(t.unit, row)?;
+        }
+        for veh in (self.units + 1..).take(self.vehicles.len()) {
+            let row = vec![
+                Value::I64(0),
+                Value::U32(veh),
+                s("B_Truck_01_transport_F"),
+                s("WEST"),
+                Value::Null,
+                Value::Null,
+            ];
+            w.push(t.vehicle, row)?;
         }
         for gi in 1..=self.groups {
             w.push(
@@ -335,7 +360,35 @@ impl Sim {
                 }
             }
         }
+        if sec % 2 == 0 {
+            self.drive(w, t, now)?;
+        }
         self.periodic(w, t, sec, now)
+    }
+
+    /// The vehicles go on, with nobody recorded in them.
+    fn drive(&mut self, w: &mut RunWriter, t: &Tables, now: i64) -> Res<()> {
+        for (veh, (x, y, h)) in (self.units + 1..).zip(&mut self.vehicles) {
+            *h += (self.g.rng.f() - 0.5) * 0.2;
+            let (vx, vy) = (h.cos() * 10.0, h.sin() * 10.0);
+            (*x, *y) = (*x + vx * 2.0, *y + vy * 2.0);
+            let row = vec![
+                Value::I64(now),
+                Value::U32(veh),
+                Value::F32(*x),
+                Value::F32(*y),
+                Value::F32(0.0),
+                Value::U32((90.0 - h.to_degrees()).rem_euclid(360.0) as u32),
+                Value::F32(0.0),
+                Value::F32(vx),
+                Value::F32(vy),
+                Value::Json("[]".into()),
+                Value::Null,
+                Value::Null,
+            ];
+            self.g.emit(w, t.vs, row, now)?;
+        }
+        Ok(())
     }
 
     /// The man's samples due this second.
@@ -379,7 +432,7 @@ impl Sim {
         Ok(())
     }
 
-    /// One shot of the man, and one time in ten a hit, a wound and every fifth hit a kill.
+    /// One shot of the man, and one time in ten a hit, a wound and now and then a kill.
     fn shoot(&mut self, w: &mut RunWriter, t: &Tables, u: usize, now: i64) -> Res<()> {
         let ts = now + self.g.rng.below(1000) as i64;
         let (x, y, h) = self.pos[u];
@@ -428,7 +481,7 @@ impl Sim {
         ];
         self.g.emit(w, t.wound, row, now)?;
         self.hits_since_kill += 1;
-        if self.hits_since_kill == 5 {
+        if self.hits_since_kill == self.hits_per_kill {
             self.hits_since_kill = 0;
             let row = vec![
                 Value::I64(ts + 100),
@@ -532,10 +585,23 @@ fn fight(args: &[String]) -> Res<()> {
     Ok(())
 }
 
+/// `meet <runs>`: writes the made-up mission of meetings.
+fn meet(args: &[String]) -> Res<()> {
+    let [runs] = args else {
+        return Err("usage: hotwash-synth meet <runs>".into());
+    };
+    std::fs::create_dir_all(runs)?;
+    println!("{}", write_meetings(Path::new(runs))?.display());
+    Ok(())
+}
+
 fn run() -> Res<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|a| a == "fight") {
         return fight(&args[1..]);
+    }
+    if args.first().is_some_and(|a| a == "meet") {
+        return meet(&args[1..]);
     }
     if args.first().is_some_and(|a| a == "map") {
         return map(&args[1..]);

@@ -7,7 +7,7 @@ use hotwash_plugin_api::{
     SymbolKind, SymbolName, ThingId, Tone,
 };
 
-use crate::{Camera, Screen};
+use crate::{Camera, Going, Screen};
 
 /// The most signs beside a thing.
 const SIGNS: usize = 3;
@@ -43,8 +43,10 @@ pub struct Problem {
 pub struct Picture {
     layers: Vec<(&'static str, Vec<Layer>)>,
     changed: BTreeMap<ThingId, Changed>,
-    picked: Option<ThingId>,
+    picked: Vec<ThingId>,
     problems: Vec<Problem>,
+    /// Lines from before that go, and how far the new ones have come in their place.
+    pub(crate) going: Option<(f32, Vec<Going>)>,
 }
 
 /// All changes of one thing together.
@@ -77,9 +79,9 @@ impl Picture {
     /// Joins what the plugins say, which come in the order of the build (`docs/plugins.md`,
     /// Changing another plugin's thing).
     #[must_use]
-    pub fn join(parts: Vec<Part>, book: &SymbolBook, picked: Option<ThingId>) -> Self {
+    pub fn join(parts: Vec<Part>, book: &SymbolBook, picked: &[ThingId]) -> Self {
         let mut picture = Self {
-            picked,
+            picked: picked.to_vec(),
             ..Self::default()
         };
         let mut changed: BTreeMap<ThingId, Changed> = BTreeMap::new();
@@ -122,6 +124,25 @@ impl Picture {
     #[must_use]
     pub fn layers(&self) -> &[(&'static str, Vec<Layer>)] {
         &self.layers
+    }
+
+    pub(crate) fn layers_mut(&mut self) -> impl Iterator<Item = &mut Layer> {
+        self.layers.iter_mut().flat_map(|(_, layers)| layers)
+    }
+
+    /// The lines from before that fade away, the older ones first.
+    #[must_use]
+    pub fn going(&self) -> &[Going] {
+        self.going.as_ref().map_or(&[], |(_, going)| going)
+    }
+
+    /// How strong a layer is while others go in its place.
+    #[must_use]
+    pub fn opacity(&self, layer: &Layer) -> f32 {
+        match (&self.going, layer) {
+            (Some((share, _)), Layer::Lines(lines)) if lines.is_fading() => *share,
+            _ => 1.0,
+        }
     }
 
     /// The small symbols beside a thing.
@@ -167,8 +188,8 @@ impl Picture {
 
     /// What the person picked.
     #[must_use]
-    pub fn picked(&self) -> Option<ThingId> {
-        self.picked
+    pub fn picked(&self) -> &[ThingId] {
+        &self.picked
     }
 
     /// What is missing.
@@ -215,8 +236,11 @@ fn apply(layer: &mut Layer, changed: &BTreeMap<ThingId, Changed>, book: &SymbolB
             *strength = Share::new(strength.get() * DIM);
         }
     };
+    let is_changed = |thing: Option<ThingId>| thing.is_some_and(|t| changed.contains_key(&t));
+    let is_unknown = |kind| matches!(kind, SymbolKind::Own(name) if book.index(name).is_none());
+    let symbols = |symbol: &Symbol| is_changed(symbol.thing) || is_unknown(symbol.kind);
     match layer {
-        Layer::Symbols(all) => touch(all, |symbol| {
+        Layer::Symbols(all) => touch(all, symbols, |symbol| {
             dim(&mut symbol.strength, symbol.thing);
             let change = symbol.thing.and_then(|thing| changed.get(&thing)?.symbol);
             match (change, symbol.kind) {
@@ -230,15 +254,35 @@ fn apply(layer: &mut Layer, changed: &BTreeMap<ThingId, Changed>, book: &SymbolB
                 _ => {}
             }
         }),
-        Layer::Lines(all) => touch(all, |e| dim(&mut e.strength, e.thing)),
-        Layer::Areas(all) => touch(all, |e| dim(&mut e.strength, e.thing)),
-        Layer::Points(all) => touch(all, |e| dim(&mut e.strength, e.thing)),
+        Layer::Lines(all) => touch(
+            all,
+            |e| is_changed(e.thing),
+            |e| dim(&mut e.strength, e.thing),
+        ),
+        Layer::Areas(all) => touch(
+            all,
+            |e| is_changed(e.thing),
+            |e| dim(&mut e.strength, e.thing),
+        ),
+        Layer::Points(all) => touch(
+            all,
+            |e| is_changed(e.thing),
+            |e| dim(&mut e.strength, e.thing),
+        ),
         _ => {}
     }
 }
 
-/// Changes the entries of a layer. No change here makes one that is refused.
-fn touch<T: Entry + Clone>(layer: &mut Entries<T>, change: impl Fn(&mut T)) {
+/// Changes the entries of a layer, if there is one to change: a layer that stays the same is shared,
+/// not copied. No change here makes an entry that is refused.
+fn touch<T: Entry + Clone>(
+    layer: &mut Entries<T>,
+    is_touched: impl Fn(&T) -> bool,
+    change: impl Fn(&mut T),
+) {
+    if !layer.entries().iter().any(is_touched) {
+        return;
+    }
     let mut all = layer.entries().to_vec();
     all.iter_mut().for_each(change);
     if let Ok(new) = Entries::new(layer.id(), all) {

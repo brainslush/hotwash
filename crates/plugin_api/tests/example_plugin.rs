@@ -169,7 +169,7 @@ fn tables(batches: Vec<RecordBatch>) -> Tables {
 fn drawn(tables: &Tables, ms: i64) -> Vec<[f32; 3]> {
     let scene = Pings.scene(tables, SampleGap::default()).unwrap();
     let settings = Settings::default();
-    let now = Now::new(MissionTime::try_from(ms).unwrap(), 1.0, None, &settings);
+    let now = Now::new(MissionTime::try_from(ms).unwrap(), 1.0, &[], &settings);
     let layers = scene.layers(&now).unwrap();
     let [Layer::Points(points)] = &layers[..] else {
         panic!("want one points layer, got {layers:?}");
@@ -204,7 +204,7 @@ fn a_scene_draws_what_is_there_at_the_time() {
 fn a_change_names_the_man_and_the_symbol() {
     let scene = Pings.scene(&tables(vec![pings()]), SampleGap::default());
     let settings = Settings::default();
-    let now = Now::new(MissionTime::try_from(1500).unwrap(), 1.0, None, &settings);
+    let now = Now::new(MissionTime::try_from(1500).unwrap(), 1.0, &[], &settings);
     let want = Change {
         thing: ThingId::Man(7),
         symbol: Some((State::Other, SENDER)),

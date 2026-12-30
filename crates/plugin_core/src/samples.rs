@@ -21,6 +21,18 @@ impl<T> Samples<T> {
         let (_, newest) = self.newest.get(next.checked_sub(1)?)?;
         Some((place, newest))
     }
+
+    /// When the first and the last sample are, in ms.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn span(&self) -> (i64, i64) {
+        let at = |sample: Option<&(i64, T)>| sample.map_or(0, |(t, _)| *t);
+        (at(self.newest.first()), at(self.newest.last()))
+    }
+
+    /// The places alone.
+    pub(crate) fn track(&self) -> &Track {
+        &self.track
+    }
 }
 
 /// What a man's sample says.

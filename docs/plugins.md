@@ -207,7 +207,10 @@ works out on the server. The core tables are shown by a plugin like any other.
 knows and the lowest minor that has all its columns, whether the plugin works without it (`Must`,
 `May`), and how much a scene gets: `Whole` for small tables, or `Window`: the rows of the scene's
 time window and some before it. That lead is a fixed time for things that show for a while
-(`Lead::Ms`), or `Lead::SampleGap` for samples, so that everyone still there has one.
+(`Lead::Ms`), or `Lead::SampleGap` for samples, so that everyone still there has one. The page rounds
+the lead of each table up to whole minutes, so a scene has at least the whole minute before its own of
+everything that shows for a while; the trails of 40 seconds rely on that for the samples. A long lead
+of one table does not load more of the others.
 
 **On or off** (`activate`). A table has the version its plugin has in `run.json`. A viewer plugin is
 on for a run that lists the plugin of every `Must` table in a version it knows. Otherwise it is off
@@ -216,7 +219,8 @@ not loaded. A table without rows has no file; the plugin gets it empty and stays
 
 A `May` table that is read by the window also comes after the `Must` ones: once those are here, the
 scene is made without it and shown, and made again when it has come. Give `May` to what is large and
-can come a moment later, as the core plugin does with the shots.
+can come a moment later, as the core plugin does with shots and hits. If the server refuses it, the
+scenes stay without it, and the page says why. One that is read whole turns its plugin off then.
 
 **What it can read.** Core tables and those of plugins in the same build. A plugin that must have a
 table of another one is off. A column named `uid` holds a Steam ID (`docs/format.md`) and never leaves
@@ -243,15 +247,25 @@ metres. A layer keeps its id from picture to picture. There are five kinds:
 
 Within a kind, layers lie in the order given, and plugins in the order of the build. An entry has a
 **strength** from 0 to 1, for example for a shot that fades. One that carries a `ThingId` (a man, a
-vehicle or a group by the recorder's number) can be clicked. A layer is refused if an entry has no
-size or a value that is not a number.
+vehicle or a group by the recorder's number, or `Cluster`: the men near a man) can be clicked. A layer
+is refused if an entry has no size or a value that is not a number.
+
+A symbol that stands for several men names them (`men`). When men are shown in other symbols than in
+the picture before, the page lets the symbols slide apart or together for half a second; a label at the
+place of a symbol goes with it. A symbol that is not picked itself but stands for somebody who is says
+so (`is_picked`), and the page marks it too. `Lines::fading` is for lines that belong to such
+symbols: when these go apart or together, the page fades the lines of before over to the new ones.
+
+**What a click picks** (`Scene::picks`) is the thing itself, or what a plugin puts in its place: a
+cluster is only for now, so the core plugin gives the men in it, who stay picked wherever they
+go. An empty answer says that the plugin does not know it now; the page asks again.
 
 **A plugin gives a tone, never a colour.** The page has more than one look of the map and picks a
 colour for each: `Side` for what belongs to a side, `Plain`, `Muted`, `Good`, `Warning`, `Bad`,
 `Shot`, `Scale` from 0 (bad) to 1 (good), and `Marker` for the colours a map marker has in the game.
 
 **The moment** (`Now`) has the time shown, the metres of the map in a pixel, so that a crowd seen from
-far can become one symbol, what the person picked, which the page marks itself, and the plugin's
+far can become one symbol, the things the person picked, which the page marks itself, and the plugin's
 settings. No type of the renderer appears, and a plugin never calls it. If a layer is refused, `layers`
 gives the error, and the page leaves the plugin out of that picture and says why.
 
@@ -276,13 +290,14 @@ with what the layers draw for that thing:
 
 A change cannot move or hide a thing, and does nothing for one that is not on the map.
 
-**Facts** (`Scene::about`) are labels and texts about a thing that a person picked. Every plugin may
-know something about it, not only the one that draws it.
+**Facts** (`Scene::about`) are labels and texts about what a person picked (`Now::picked`). Every plugin
+may know something about it, not only the one that draws it. It is asked once for all picked things, so
+that it can tell of many in a few lines, or say nothing when more than one is picked.
 
 **Timeline** (`Plugin::marks`): moments of the whole run, each with a tone.
 
 **Panel** (`Plugin::panel`, browser only): a view beside the map. Its `View` has the shown time, the
-plugin's settings and the picked thing to read, and two requests, `go` to another time and `pick`. The
+plugin's settings and the picked things to read, and two requests, `go` to another time and `pick`. The
 page decides, so a panel never sets the time itself. A panel begins with its own heading, an `<h2>`.
 
 **Browser and server.** One crate serves both, split by `#[cfg(target_arch = "wasm32")]`: `panel` is

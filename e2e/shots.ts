@@ -42,6 +42,29 @@ test("shots of the page", async ({ page }) => {
       await openViewer(page, `${VIEWER}${fight(100, `&look=${look}&pick=man.2`)}`);
       await page.screenshot({ path: join(OUT, `page-${width}-run-${look}.png`) });
     }
+    for (const look of ["dark", "game"]) {
+      for (const seconds of [92, 149, 151]) {
+        await openViewer(page, `${VIEWER}${fight(seconds, `&look=${look}`)}`);
+        await page.screenshot({ path: join(OUT, `page-${width}-close-${seconds}-${look}.png`) });
+      }
+      const far = `/run/fight?t=0:01:32&at=1200,1200&wide=2300&look=${look}&pick=man.1`;
+      await openViewer(page, `${VIEWER}${far}`);
+      await page.screenshot({ path: join(OUT, `page-${width}-far-${look}.png`) });
+      for (const wide of [2500, 1600, 700]) {
+        await openViewer(page, `${VIEWER}/run/fight?t=0:03:00&at=1000,1100&wide=${wide}&look=${look}&pick=cluster.11`);
+        await page.screenshot({ path: join(OUT, `page-${width}-flank-${wide}-${look}.png`) });
+      }
+    }
+    for (const [name, view] of [
+      ["between", "t=0:10:00&at=7500,7500&wide=3000"],
+      ["column", "t=0:10:00&at=14450,7500&wide=3200"],
+      ["leaving", "t=0:03:50&at=7500,13500&wide=3500"],
+      ["mixed", "t=0:11:40&at=7500,13500&wide=3500&pick=cluster.130"],
+      ["mixed-later", "t=0:19:30&at=7500,13500&wide=3500"],
+    ]) {
+      await openViewer(page, `${VIEWER}/run/meet?${view}`);
+      await page.screenshot({ path: join(OUT, `page-${width}-meet-${name}.png`) });
+    }
     if (width < 760) {
       await page.getByTestId("open-panel").click();
       await page.screenshot({ path: join(OUT, `page-${width}-panel.png`) });

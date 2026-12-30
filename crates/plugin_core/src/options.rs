@@ -1,6 +1,6 @@
 //! What a person can choose, and what passes.
 
-use hotwash_plugin_api::{Control, Opt, Settings, Side, Tables, Value};
+use hotwash_plugin_api::{Control, Now, Opt, Settings, Side, Tables, ThingId, Value};
 
 use crate::roster::Roster;
 
@@ -41,6 +41,8 @@ pub(crate) fn all(whole: &Tables) -> Vec<Opt> {
         switch("names", "Names of players", true),
         switch("shots", "Shots", true),
         switch("fallen", "The fallen", true),
+        switch("trails", "Trails", true),
+        switch("hits", "Hits and kill lines", true),
         // The recording does not say which ones a mission hides by making them see-through.
         switch("markers", "Map markers", false),
     ]
@@ -70,8 +72,18 @@ fn switch(key: &'static str, label: &'static str, on: bool) -> Opt {
     }
 }
 
+/// From more metres in a pixel on, what tells of the past belongs only to what is picked: for all
+/// it would hide the map.
+pub(crate) const CLOSE: f32 = 1.0;
+
+/// Whether what tells of the past of these things shows: of everything close up, else of what is
+/// picked.
+pub(crate) fn shows(now: &Now<'_>, things: &[ThingId]) -> bool {
+    now.metres_per_pixel() <= CLOSE || now.picked().iter().any(|picked| things.contains(picked))
+}
+
 /// The chosen side and group.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Filter {
     side: Option<Side>,
     group: Option<u32>,

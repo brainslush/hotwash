@@ -86,23 +86,72 @@ impl Track {
         let next = self.samples.partition_point(|s| s.t <= t);
         let last = self.samples.get(next.checked_sub(1)?)?;
         let since = t.ms() - last.t.ms();
-        let reach = i64::from(self.gap.reach_ms());
-        if let Some(to) = self.samples.get(next) {
+        if let Some(to) = self.samples.get(next).filter(|to| self.joins(last, to)) {
             let span = to.t.ms() - last.t.ms();
-            if span <= reach && !jumps(last, to, span) {
-                return Some(between(last, to, ratio(since, span)));
+            return Some(between(last, to, ratio(since, span)));
+        }
+        (since <= self.reach()).then(|| on_from(last, since))
+    }
+
+    /// The way that [`Track::at`] takes from one time to another, the oldest piece first: the places
+    /// where it begins, turns and ends. A new piece begins after a jump and after a time in which
+    /// there is no place. A piece in which nothing happens has one place.
+    #[must_use]
+    pub fn way(&self, from: MissionTime, to: MissionTime) -> Vec<Vec<Place>> {
+        if to < from {
+            return Vec::new();
+        }
+        let first = self.samples.partition_point(|s| s.t <= from);
+        let between = &self.samples[first..self.samples.partition_point(|s| s.t <= to)];
+        let mut last = first.checked_sub(1).map(|i| &self.samples[i]);
+        let mut pieces = Vec::new();
+        let mut piece: Vec<Place> = self.at(from).into_iter().collect();
+        for (i, sample) in between.iter().enumerate() {
+            if between.get(i + 1).is_some_and(|next| next.t == sample.t) {
+                // The later of two at one time counts.
+                continue;
             }
+            if let Some(last) = last.filter(|last| !self.joins(last, sample)) {
+                piece.extend(self.end_of(last, from, sample.t));
+                pieces.push(std::mem::take(&mut piece));
+            }
+            piece.push(on_from(sample, 0));
+            last = Some(sample);
         }
-        if since > reach {
-            return None;
+        if let Some(last) = last.filter(|last| last.t < to && from < to) {
+            piece.extend(self.at(to).or_else(|| self.end_of(last, from, to)));
         }
-        let (x, y) = expected(last, since);
-        Some(Place {
-            x: narrow(x),
-            y: narrow(y),
-            z: last.z,
-            heading: turn(last.heading, last.heading, 0.0),
-        })
+        pieces.push(piece);
+        pieces.retain(|piece| !piece.is_empty());
+        pieces
+    }
+
+    /// The last place after a sample that no other joins, if it is after `from`. At `until` there is
+    /// another one, or nobody asks further.
+    fn end_of(&self, last: &Sample, from: MissionTime, until: MissionTime) -> Option<Place> {
+        let since = (until.ms() - last.t.ms()).min(self.reach());
+        (last.t.ms() + since > from.ms()).then(|| on_from(last, since))
+    }
+
+    /// Whether the way from one sample to the next is the line between them.
+    fn joins(&self, last: &Sample, to: &Sample) -> bool {
+        let span = to.t.ms() - last.t.ms();
+        span <= self.reach() && !jumps(last, to, span)
+    }
+
+    fn reach(&self) -> i64 {
+        i64::from(self.gap.reach_ms())
+    }
+}
+
+/// The place `since` ms after a sample, on with its velocity.
+fn on_from(last: &Sample, since: i64) -> Place {
+    let (x, y) = expected(last, since);
+    Place {
+        x: narrow(x),
+        y: narrow(y),
+        z: last.z,
+        heading: turn(last.heading, last.heading, 0.0),
     }
 }
 

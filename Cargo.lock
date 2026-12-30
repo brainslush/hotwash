@@ -1517,8 +1517,10 @@ dependencies = [
 name = "hotwash_plugin_core"
 version = "0.1.0"
 dependencies = [
+ "hotwash-synth",
  "hotwash_plugin_api",
  "leptos",
+ "proptest",
  "serde_json",
 ]
 

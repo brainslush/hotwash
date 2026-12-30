@@ -2,6 +2,9 @@
 
 mod fight;
 mod map;
+mod meet;
+mod rows;
 
 pub use fight::write_fight;
 pub use map::{write_map, MapPlan};
+pub use meet::{meetings, write_meetings, Meeting, Walker};

@@ -14,7 +14,9 @@ use wasm_bindgen::prelude::*;
 use web_sys::HtmlElement;
 
 use crate::view::CELLS;
-use crate::{Camera, Contours, Look, Picture, PieceId, PiecePlace, Screen, ShapeKind, Shapes};
+use crate::{
+    Camera, Contours, Going, Look, Picture, PieceId, PiecePlace, Screen, ShapeKind, Shapes,
+};
 
 #[wasm_bindgen(module = "/js/dist/render.js")]
 extern "C" {
@@ -51,7 +53,7 @@ extern "C" {
     #[wasm_bindgen(method, js_name = symbolBook)]
     fn symbol_book(this: &Drawing, own: Array);
     #[wasm_bindgen(method)]
-    fn draw(this: &Drawing, layers: Array, picked_kind: u32, picked_number: u32);
+    fn draw(this: &Drawing, layers: Array, picked: Uint32Array);
     #[wasm_bindgen(method)]
     fn close(this: &Drawing);
 }
@@ -81,6 +83,8 @@ pub struct Render {
     ground: RefCell<BTreeMap<PieceId, Pixels>>,
     /// What was drawn last.
     drawn: RefCell<Option<Picture>>,
+    /// The layers of that picture as the other side has them, by plugin and layer.
+    packed: RefCell<BTreeMap<String, Object>>,
     /// The plugins' own symbols.
     book: RefCell<SymbolBook>,
     _moved: Closure<dyn FnMut(f64, f64, f64)>,
@@ -130,6 +134,7 @@ impl Render {
             drawing,
             ground: RefCell::default(),
             drawn: RefCell::default(),
+            packed: RefCell::default(),
             book: RefCell::default(),
             _moved: moved,
             _clicked: clicked,
@@ -254,24 +259,59 @@ impl Render {
     }
 
     /// Draws a picture. What is picked gets a ring. The same picture again costs nothing, so that
-    /// a paused replay rests.
+    /// a paused replay rests, and a layer that is as before is not made again.
     pub fn draw(&self, picture: Picture) {
         let mut drawn = self.drawn.borrow_mut();
         if drawn.as_ref() == Some(&picture) {
             return;
         }
         let book = self.book.borrow();
+        let before = drawn.as_ref().map_or(&[][..], Picture::layers);
+        // How a symbol looks also depends on what other plugins change about its thing.
+        let is_as_before = |plugin: &str, layer: &Layer| {
+            let mut of_plugin = before.iter().filter(|(name, _)| *name == plugin);
+            !matches!(layer, Layer::Symbols(_)) && of_plugin.any(|(_, all)| all.contains(layer))
+        };
+        let mut old = self.packed.borrow_mut();
+        let mut packed = BTreeMap::new();
         let list = Array::new();
         for (plugin, layers) in picture.layers() {
             for layer in layers {
-                if let Some((id, of)) = pack(layer, &picture, &book) {
-                    set(&of, "id", format!("{plugin}.{id}"));
-                    list.push(&of);
-                }
+                let Some(id) = id(layer) else { continue };
+                let id = format!("{plugin}.{id}");
+                let kept = old.remove(&id).filter(|_| is_as_before(plugin, layer));
+                let of = kept.unwrap_or_else(|| {
+                    let of = pack(layer, &picture, &book);
+                    set(&of, "id", &*id);
+                    of
+                });
+                set(&of, "opacity", picture.opacity(layer));
+                list.push(&of);
+                packed.insert(id, of);
             }
         }
-        let (kind, number) = thing_code(picture.picked());
-        self.drawing.draw(list, kind, number);
+        let was_going = drawn.as_ref().map_or(&[][..], Picture::going);
+        for (at, going) in picture.going().iter().enumerate() {
+            let id = format!("{}.{}-going-{at}", going.plugin, going.lines.id());
+            let is_as_before = |was: &Going| was.lines == going.lines;
+            let kept = old.remove(&id);
+            let kept = kept.filter(|_| was_going.get(at).is_some_and(is_as_before));
+            let of = kept.unwrap_or_else(|| {
+                let of = pack(&Layer::Lines(going.lines.clone()), &picture, &book);
+                set(&of, "id", &*id);
+                of
+            });
+            set(&of, "opacity", going.strength);
+            list.push(&of);
+            packed.insert(id, of);
+        }
+        *old = packed;
+        let marked = picture
+            .picked()
+            .iter()
+            .map(|thing| thing_code(Some(*thing)));
+        let marked: Vec<u32> = marked.flat_map(<[u32; 2]>::from).collect();
+        self.drawing.draw(list, Uint32Array::from(&marked[..]));
         *drawn = Some(picture);
     }
 }
@@ -314,6 +354,7 @@ fn thing_code(thing: Option<ThingId>) -> (u32, u32) {
         Some(ThingId::Man(n)) => (1, n),
         Some(ThingId::Vehicle(n)) => (2, n),
         Some(ThingId::Group(n)) => (3, n),
+        Some(ThingId::Cluster(n)) => (4, n),
         // None, and kinds that this crate does not know yet.
         _ => (0, 0),
     }
@@ -324,6 +365,7 @@ fn thing(kind: u32, number: u32) -> Option<ThingId> {
         1 => Some(ThingId::Man(number)),
         2 => Some(ThingId::Vehicle(number)),
         3 => Some(ThingId::Group(number)),
+        4 => Some(ThingId::Cluster(number)),
         _ => None,
     }
 }
@@ -395,34 +437,31 @@ fn bytes<T>(entries: &[T], of: impl Fn(&T) -> u8) -> Uint8Array {
     Uint8Array::from(&entries.iter().map(of).collect::<Vec<_>>()[..])
 }
 
-/// A layer as the other side takes it, and its id.
-fn pack(layer: &Layer, picture: &Picture, book: &SymbolBook) -> Option<(&'static str, Object)> {
+/// The id of a layer of a kind that this crate knows.
+fn id(layer: &Layer) -> Option<&'static str> {
+    match layer {
+        Layer::Symbols(layer) => Some(layer.id()),
+        Layer::Lines(layer) => Some(layer.id()),
+        Layer::Areas(layer) => Some(layer.id()),
+        Layer::Points(layer) => Some(layer.id()),
+        Layer::Labels(layer) => Some(layer.id()),
+        _ => None,
+    }
+}
+
+/// A layer as the other side takes it.
+fn pack(layer: &Layer, picture: &Picture, book: &SymbolBook) -> Object {
     let of = Object::new();
-    let id = match layer {
-        Layer::Symbols(layer) => {
-            symbols(&of, layer.entries(), picture, book);
-            layer.id()
-        }
-        Layer::Lines(layer) => {
-            lines(&of, layer.entries());
-            layer.id()
-        }
-        Layer::Areas(layer) => {
-            areas(&of, layer.entries());
-            layer.id()
-        }
-        Layer::Points(layer) => {
-            points(&of, layer.entries());
-            layer.id()
-        }
-        Layer::Labels(layer) => {
-            labels(&of, layer.entries());
-            layer.id()
-        }
-        // A kind this crate does not know yet.
-        _ => return None,
-    };
-    Some((id, of))
+    match layer {
+        Layer::Symbols(layer) => symbols(&of, layer.entries(), picture, book),
+        Layer::Lines(layer) => lines(&of, layer.entries()),
+        Layer::Areas(layer) => areas(&of, layer.entries()),
+        Layer::Points(layer) => points(&of, layer.entries()),
+        Layer::Labels(layer) => labels(&of, layer.entries()),
+        // Has no id, so it does not come here.
+        _ => {}
+    }
+    of
 }
 
 /// The number of a symbol in `js/src/symbols.js`: the built-in ones, the end of a line, and then
@@ -451,6 +490,7 @@ fn symbols(of: &Object, all: &[Symbol], picture: &Picture, book: &SymbolBook) {
     set(of, "symbols", numbers(kinds));
     let strong = |s: &Symbol| s.thing.is_some_and(|thing| picture.is_strong(thing));
     set(of, "strong", bytes(all, |s| u8::from(strong(s))));
+    set(of, "marked", bytes(all, marked));
     set(of, "signs", signs(all, picture, book));
     let state = |s: &Symbol| match s.state {
         State::Other => 0,
@@ -494,6 +534,15 @@ fn lines(of: &Object, all: &[Line]) {
     );
     set(of, "dashed", bytes(all, |l| u8::from(l.dashed)));
     set(of, "arrows", bytes(all, |l| u8::from(l.arrow)));
+}
+
+/// Whether a symbol is marked for somebody it stands for: 1, or 2 for a man, whose ring is small.
+fn marked(symbol: &Symbol) -> u8 {
+    match symbol.kind {
+        _ if !symbol.is_picked => 0,
+        SymbolKind::Man => 2,
+        _ => 1,
+    }
 }
 
 fn areas(of: &Object, all: &[Area]) {

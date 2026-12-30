@@ -44,7 +44,8 @@ impl Kills {
         let roster = Roster::of(whole)?;
         let fallen = fallen::all(whole)?;
         let last_men: BTreeMap<u32, u32> = fallen.iter().map(|f| (f.id, f.man)).collect();
-        let kill = |(t, victim, by): (i64, u32, u32)| {
+        let kill = |row: Row| {
+            let (t, victim, by) = (row.t, row.victim, row.who());
             let (thing, side, end) = if let Some(vehicle) = roster.vehicle(victim) {
                 let man = last_men.get(&victim).filter(|man| **man != 0);
                 let side = man.map_or(vehicle.side, |man| roster.side_at(*man, t));
@@ -82,20 +83,44 @@ impl Kills {
     }
 }
 
-/// When, who, and by whom or from what; the first kill of each.
-fn rows(whole: &Tables) -> Result<Vec<(i64, u32, u32)>, TableError> {
+/// A row of `core.kill`.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Row {
+    pub(crate) t: i64,
+    pub(crate) victim: u32,
+    /// A man, or the vehicle he shot from; 0 if not known.
+    pub(crate) killer: u32,
+    /// The man; 0 if not known.
+    pub(crate) by: u32,
+}
+
+impl Row {
+    /// By whom, or else from what.
+    pub(crate) fn who(self) -> u32 {
+        if self.by == 0 {
+            self.killer
+        } else {
+            self.by
+        }
+    }
+}
+
+/// The first kill of each, in the order of time.
+pub(crate) fn rows(whole: &Tables) -> Result<Vec<Row>, TableError> {
     let mut rows = Vec::new();
     for batch in whole.table("core.kill")?.batches() {
         let t = batch.numbers::<Int64Type>("t")?;
         let number = |column| batch.numbers::<UInt32Type>(column);
         let (victim, killer, by) = (number("u")?, number("killer")?, number("by")?);
-        rows.extend((0..batch.rows()).map(|i| {
-            let by = if by.value(i) == 0 { killer } else { by };
-            (t.value(i), victim.value(i), by.value(i))
+        rows.extend((0..batch.rows()).map(|i| Row {
+            t: t.value(i),
+            victim: victim.value(i),
+            killer: killer.value(i),
+            by: by.value(i),
         }));
     }
-    rows.sort_by_key(|(t, ..)| *t);
+    rows.sort_by_key(|row| row.t);
     let mut known = BTreeSet::new();
-    rows.retain(|(_, victim, _)| known.insert(*victim));
+    rows.retain(|row| known.insert(row.victim));
     Ok(rows)
 }

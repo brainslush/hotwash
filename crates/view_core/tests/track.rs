@@ -103,10 +103,47 @@ fn nobody_is_there_in_a_hole_longer_than_the_gap() {
     assert!(there(11_000) && !there(11_001) && !there(59_999) && there(60_000));
 }
 
+const NOWHERE: [Vec<f32>; 0] = [];
+
+/// East of each corner of each piece.
+fn corners(track: &Track, from: i64, to: i64) -> Vec<Vec<f32>> {
+    let way = track.way(time(from), time(to));
+    let east = |piece: &Vec<Place>| piece.iter().map(|place| place.x).collect();
+    way.iter().map(east).collect()
+}
+
+#[test]
+fn the_way_goes_through_the_samples_between() {
+    let track = track(vec![
+        sample(0, 0.0, 1.0),
+        sample(4000, 4.0, 1.0),
+        sample(8000, 8.0, 1.0),
+    ]);
+    assert_eq!(corners(&track, 2000, 6000), [[2.0, 4.0, 6.0]]);
+    assert_eq!(corners(&track, 6000, 2000), NOWHERE);
+}
+
+#[test]
+fn the_way_breaks_at_a_jump() {
+    let still = |(ms, x)| sample(ms, x, 0.0);
+    let samples = [(0, 0.0), (4000, 0.0), (8000, 500.0), (12_000, 500.0)];
+    let track = track(samples.map(still).to_vec());
+    let way = corners(&track, 0, 12_000);
+    assert_eq!(way, [vec![0.0, 0.0, 0.0], vec![500.0, 500.0]]);
+}
+
+#[test]
+fn the_way_ends_where_nobody_is_known() {
+    let track = track(vec![sample(0, 0.0, 1.0), sample(5000, 5.0, 1.0)]);
+    assert_eq!(corners(&track, 0, 60_000), [[0.0, 5.0, 16.0]]);
+    assert_eq!(corners(&track, 20_000, 60_000), NOWHERE);
+}
+
 #[test]
 fn of_two_samples_at_one_time_the_later_counts() {
     let track = track(vec![sample(100, 1.0, 0.0), sample(100, 2.0, 0.0)]);
     assert_eq!(track.at(time(100)).unwrap().x, 2.0);
+    assert_eq!(corners(&track, 0, 100), [[2.0]]);
 }
 
 #[test]
@@ -122,18 +159,50 @@ fn samples_out_of_order_or_not_finite_are_refused() {
     );
 }
 
+type Row = (i64, [f32; 6]);
+
+fn any_track(rows: Vec<Row>) -> Option<Track> {
+    let mut samples: Vec<Sample> = rows
+        .into_iter()
+        .map(|(t, [x, y, z, heading, vx, vy])| Sample {
+            t: time(t),
+            x,
+            y,
+            z,
+            heading,
+            vx,
+            vy,
+        })
+        .collect();
+    samples.sort_by_key(|s| s.t);
+    Track::new(samples, SampleGap::default()).ok()
+}
+
 proptest! {
+    #[test]
+    fn the_way_begins_and_ends_where_he_is(
+        rows in prop::collection::vec((0i64..40_000, any::<[f32; 6]>()), 1..20),
+        from in 0i64..60_000,
+        long in 0i64..30_000,
+    ) {
+        let Some(track) = any_track(rows) else { return Ok(()) };
+        let (from, to) = (time(from), time(from + long));
+        let way = track.way(from, to);
+        prop_assert!(way.iter().all(|piece| !piece.is_empty()));
+        if let Some(there) = track.at(from) {
+            prop_assert_eq!(way[0][0], there);
+        }
+        if let Some(there) = track.at(to) {
+            prop_assert_eq!(way.last().and_then(|piece| piece.last()), Some(&there));
+        }
+    }
+
     #[test]
     fn a_place_is_always_finite(
         rows in prop::collection::vec((0i64..100_000, any::<[f32; 6]>()), 0..20),
         at in 0i64..200_000,
     ) {
-        let mut samples: Vec<Sample> = rows
-            .into_iter()
-            .map(|(t, [x, y, z, heading, vx, vy])| Sample { t: time(t), x, y, z, heading, vx, vy })
-            .collect();
-        samples.sort_by_key(|s| s.t);
-        if let Some(p) = Track::new(samples, SampleGap::default()).ok().and_then(|t| t.at(time(at))) {
+        if let Some(p) = any_track(rows).and_then(|t| t.at(time(at))) {
             prop_assert!([p.x, p.y, p.z, p.heading].iter().all(|v| v.is_finite()));
             prop_assert!((0.0..360.0).contains(&p.heading));
         }

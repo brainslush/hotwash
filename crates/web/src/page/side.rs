@@ -153,7 +153,7 @@ fn Picked(state: State) -> impl IntoView {
             view! { <dl>{facts.into_iter().map(fact).collect_view()}</dl> }.into_any()
         }
     };
-    let is_picked = Memo::new(move |_| state.picked.get().is_some());
+    let is_picked = Memo::new(move |_| !state.picked.get().is_empty());
     view! {
         <Show when=move || is_picked.get()>
             <section data-testid="picked">

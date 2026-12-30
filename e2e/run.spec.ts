@@ -50,13 +50,13 @@ test("a click on a kill goes five seconds before it", async ({ page }) => {
   await expect(page.locator("#panel")).toContainText("Nobody has been killed yet.");
 });
 
-test("from far there are groups", async ({ page }) => {
+test("from far men who are together are one marker", async ({ page }) => {
   const far: [number, number, number] = [1200, 1200, 4000];
   await fight(page, 20, at(far));
-  // The middle of men 1 to 3.
-  await click(page, [1023, 1233], far);
-  await expect(page.locator("#picked")).toHaveText("Group(1)");
-  await expect(page.locator("#facts")).toContainText("Men alive: 3");
+  // The middle of men 1 and 2; man 3 is too far away.
+  await click(page, [1015, 1275], far);
+  await expect(page.locator("#picked")).toHaveText("Man(1), Man(2)");
+  await expect(page.locator("#facts")).toContainText("Alpha: 2 of 3 men, West");
 });
 
 test("a side can be chosen in the address", async ({ page }) => {
@@ -69,7 +69,7 @@ test("a side can be chosen in the address", async ({ page }) => {
 
 test("a table without rows is no problem", async ({ page }) => {
   await page.route("**/tables/core.marker*", async (route) => {
-    const url = route.request().url().replace("core.marker", "core.hit");
+    const url = route.request().url().replace("core.marker", "core.objgone");
     await route.fulfill({ response: await route.fetch({ url }) });
   });
   await fight(page, 80, `${at(NEAR)}&o.core.markers=on`);

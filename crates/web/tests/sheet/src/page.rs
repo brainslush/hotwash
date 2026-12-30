@@ -69,11 +69,11 @@ pub fn start() {
 
 /// The picture sheet itself.
 fn sheet() {
-    let picked = Rc::new(RefCell::new(Some(FIRST)));
+    let picked = Rc::new(RefCell::new(vec![FIRST]));
     let of_events = picked.clone();
     let on = move |event| match event {
         Event::Clicked(thing) => {
-            *of_events.borrow_mut() = thing;
+            *of_events.borrow_mut() = thing.into_iter().collect();
             say(
                 "clicked",
                 &thing.map_or("nothing".into(), |t| format!("{t:?}")),
@@ -126,7 +126,8 @@ fn sheet() {
             #[expect(clippy::cast_possible_truncation, reason = "a zoom")]
             let zoom = render.camera().metres_per_pixel(render.screen()) as f32;
             let settings = Settings::default();
-            let now = Now::new(start, zoom, *picked.borrow(), &settings);
+            let picked = picked.borrow();
+            let now = Now::new(start, zoom, &picked, &settings);
             let part = |scene: &Sheet| Part {
                 plugin: "sheet",
                 layers: scene.layers(&now),

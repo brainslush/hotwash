@@ -9,10 +9,11 @@ use hotwash_plugin_api::arrow_array::{
 };
 use hotwash_plugin_api::view_core::{MissionTime, SampleGap};
 use hotwash_plugin_api::{
-    DeriveError, Label, Layer, Now, Plugin, Read, RunRead, Scene, Settings, State, Symbol, Tables,
-    ThingId, Tone,
+    DeriveError, Label, Layer, Line, Now, Plugin, Read, RunRead, Scene, Settings, State, Symbol,
+    Tables, ThingId, Tone,
 };
 use hotwash_plugin_core::Core;
+use hotwash_synth::Meeting;
 
 /// The rows of the core tables; times are in ms.
 #[derive(Default)]
@@ -33,6 +34,8 @@ pub struct Run {
     pub vehicle_samples: Vec<(i64, u32, [f32; 2], &'static str)>,
     /// Time, victim, killer, instigator.
     pub kills: Vec<(i64, u32, u32, u32)>,
+    /// Time, victim, instigator.
+    pub hits: Vec<(i64, u32, u32)>,
     /// Time, shooter, muzzle, azimuth, impact.
     pub shots: Vec<Shot>,
     pub markers: Vec<Marker>,
@@ -93,6 +96,22 @@ impl Run {
         for t in (0..=200_000).step_by(10_000) {
             for (man, x) in [(1, 10.0), (2, 20.0), (3, 30.0), (5, 50.0)] {
                 run.samples.push((t, man, [x, 0.0], 0));
+            }
+        }
+        run
+    }
+
+    /// A made-up case, with a sample each 5 s until 100 s after it.
+    pub fn meeting(meeting: &Meeting) -> Self {
+        let mut run = Self::default();
+        for man in &meeting.men {
+            if run.groups.last().is_none_or(|group| group.0 != man.group) {
+                run.groups.push((man.group, "west", "Squad"));
+            }
+            run.men.push((man.id, man.group, "west", "Gustav", false));
+            for second in (0..=meeting.until_s + 100).step_by(5) {
+                let t = i64::from(second) * 1000;
+                run.samples.push((t, man.id, man.at(second), 0));
             }
         }
         run
@@ -166,6 +185,11 @@ impl Run {
                 ("killer", u32s(self.kills.iter().map(|k| k.2))),
                 ("by", u32s(self.kills.iter().map(|k| k.3))),
             ]),
+            "core.hit" => rows([
+                ("t", i64s(self.hits.iter().map(|h| h.0))),
+                ("u", u32s(self.hits.iter().map(|h| h.1))),
+                ("by", u32s(self.hits.iter().map(|h| h.2))),
+            ]),
             other => self.shown_for_a_while(other),
         }
     }
@@ -229,6 +253,7 @@ impl Run {
         for read in Core.reads().iter().filter(|read| reads(read)) {
             let batch = match read.table {
                 "core.fallen" => self.fallen(),
+                "core.way" | "core.together" => Core.derive(read.table, self).unwrap(),
                 recorded => self.recorded(recorded),
             };
             tables.insert(read.table.into(), vec![batch]);
@@ -244,11 +269,23 @@ impl Run {
         chosen: &[(&str, &str)],
         ask: impl FnOnce(&dyn Scene, &Now<'_>) -> T,
     ) -> T {
+        self.ask_picked(ms, metres_per_pixel, &[], chosen, ask)
+    }
+
+    /// Asks the scene of the whole run while something is picked.
+    pub fn ask_picked<T>(
+        &self,
+        ms: i64,
+        metres_per_pixel: f32,
+        picked: &[ThingId],
+        chosen: &[(&str, &str)],
+        ask: impl FnOnce(&dyn Scene, &Now<'_>) -> T,
+    ) -> T {
         let tables = self.tables();
         let scene = Core.scene(&tables, SampleGap::default()).unwrap();
         let settings = Settings::new(&Core.options(&tables), chosen.iter().copied());
         let t = MissionTime::try_from(ms).unwrap();
-        ask(&*scene, &Now::new(t, metres_per_pixel, None, &settings))
+        ask(&*scene, &Now::new(t, metres_per_pixel, picked, &settings))
     }
 
     /// The layers from near.
@@ -290,6 +327,15 @@ pub fn drawn(layers: &[Layer]) -> Vec<Drawn> {
     });
     let short = |s: &Symbol| (s.thing.unwrap(), [s.place[0], s.place[1]], s.tone, s.state);
     symbols.map(short).collect()
+}
+
+/// The lines of a layer.
+pub fn lines(layers: &[Layer], id: &str) -> Vec<Line> {
+    let lines = layers.iter().flat_map(|layer| match layer {
+        Layer::Lines(all) if all.id() == id => all.entries(),
+        _ => &[],
+    });
+    lines.cloned().collect()
 }
 
 /// The texts of all label layers.

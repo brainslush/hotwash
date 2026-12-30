@@ -16,8 +16,8 @@ use crate::ground::GroundError;
 use crate::run_data::{RunData, Scenes};
 use crate::wanted::wait_ms;
 use crate::{
-    Camera, Choices, Event, Ground, Link, Look, MapNote, Part, Picture, Player, Problem, Render,
-    Speed,
+    Camera, Choices, Event, Glide, Ground, Link, Look, MapNote, Part, Picture, Player, Problem,
+    Render, Speed,
 };
 
 /// How often the page is told what changes by itself. More often nobody reads it.
@@ -26,6 +26,8 @@ const TELL_MS: f64 = 200.0;
 const WRITE_MS: f64 = 700.0;
 /// Over how many pictures the loop measures itself.
 const MEASURED: usize = 60;
+/// A step in time over this many ms between two pictures is a jump, after which nothing slides.
+const JUMP_MS: i64 = 15_000;
 /// What is shown where there is neither a map nor anybody.
 const NOWHERE: Camera = Camera {
     middle: [0.0; 2],
@@ -62,7 +64,7 @@ pub(crate) struct State {
     pub(crate) is_playing: RwSignal<bool>,
     pub(crate) speed: RwSignal<Speed>,
     pub(crate) wait: RwSignal<Wait>,
-    pub(crate) picked: RwSignal<Option<ThingId>>,
+    pub(crate) picked: RwSignal<Vec<ThingId>>,
     pub(crate) facts: RwSignal<Vec<Fact>>,
     pub(crate) choices: RwSignal<Choices>,
     pub(crate) look: RwSignal<Look>,
@@ -86,7 +88,7 @@ impl State {
             speed: RwSignal::new(player.speed()),
             player: StoredValue::new(player),
             wait: RwSignal::new(Wait::Loading),
-            picked: RwSignal::new(link.pick),
+            picked: RwSignal::new(link.pick.clone()),
             facts: RwSignal::default(),
             choices: RwSignal::new(choices),
             look: RwSignal::new(link.look),
@@ -112,7 +114,7 @@ impl State {
 
     /// Picks a thing, or nothing.
     pub(crate) fn pick(self, thing: Option<ThingId>) {
-        put(self.picked, thing);
+        put(self.picked, thing.into_iter().collect());
         self.hurry.set_value(true);
     }
 
@@ -148,7 +150,7 @@ struct Drawn {
     scenes: Rc<Scenes>,
     t: MissionTime,
     metres_per_pixel: f32,
-    picked: Option<ThingId>,
+    picked: Vec<ThingId>,
     choices: Choices,
 }
 
@@ -173,6 +175,9 @@ pub(crate) struct Stage {
     /// Whether the last picture had its tables: only then time passes.
     is_loaded: Cell<bool>,
     drawn: RefCell<Option<Drawn>>,
+    glide: RefCell<Glide>,
+    /// The person's system asks for less motion.
+    is_still: bool,
     problems: RefCell<Vec<Problem>>,
     told_ms: Cell<f64>,
     wrote_ms: Cell<f64>,
@@ -224,6 +229,8 @@ impl Stage {
             view,
             is_loaded: Cell::new(false),
             drawn: RefCell::default(),
+            glide: RefCell::default(),
+            is_still: is_still(),
             problems: RefCell::default(),
             told_ms: Cell::new(f64::NEG_INFINITY),
             wrote_ms: Cell::new(now_ms()),
@@ -292,27 +299,35 @@ impl Stage {
     fn draw(&self, scenes: &Rc<Scenes>, t: MissionTime) {
         let render = self.render.borrow();
         let state = self.state;
-        let picked = state.picked.get_untracked();
         let metres_per_pixel = self.metres_per_pixel();
+        self.settle_pick(scenes, t, metres_per_pixel);
+        let picked = state.picked.get_untracked();
         let is_same = |drawn: &Drawn| {
             Rc::ptr_eq(&drawn.scenes, scenes)
-                && (drawn.t, drawn.picked) == (t, picked)
+                && (drawn.t, &drawn.picked) == (t, &picked)
                 && drawn.metres_per_pixel.to_bits() == metres_per_pixel.to_bits()
                 && state
                     .choices
                     .with_untracked(|choices| *choices == drawn.choices)
         };
-        if self.drawn.borrow().as_ref().is_some_and(is_same) {
+        let mut glide = self.glide.borrow_mut();
+        if !glide.is_running() && self.drawn.borrow().as_ref().is_some_and(is_same) {
             return;
         }
-        let mut problems = Vec::new();
+        let last = self.drawn.borrow().as_ref().map(|drawn| drawn.t.ms());
+        let is_jump = last.is_none_or(|last| (t.ms() - last).abs() > JUMP_MS);
+        let less = scenes.less.iter().map(|(plugin, why)| Problem {
+            plugin: self.data.plugin(*plugin).name(),
+            why: why.clone(),
+        });
+        let mut problems: Vec<Problem> = less.collect();
         let mut parts = Vec::new();
-        for (plugin, scene) in &scenes.0 {
+        for (plugin, scene) in &scenes.made {
             let name = self.data.plugin(*plugin).name();
             match scene {
                 Ok(scene) => {
                     let settings = self.settings(*plugin);
-                    let now = Now::new(t, metres_per_pixel, picked, &settings);
+                    let now = Now::new(t, metres_per_pixel, &picked, &settings);
                     parts.push(Part {
                         plugin: name,
                         layers: scene.layers(&now),
@@ -325,7 +340,13 @@ impl Stage {
                 }),
             }
         }
-        let picture = Picture::join(parts, &self.book, picked);
+        let mut picture = Picture::join(parts, &self.book, &picked);
+        glide.step(
+            now_ms(),
+            is_jump || self.is_still,
+            metres_per_pixel,
+            &mut picture,
+        );
         problems.extend_from_slice(picture.problems());
         *self.problems.borrow_mut() = problems;
         *self.drawn.borrow_mut() = Some(Drawn {
@@ -340,6 +361,25 @@ impl Stage {
             render.draw(picture);
             // Fails only for a wrong name.
             let _ = self.place.set_attribute("data-shows", &t.ms().to_string());
+        }
+    }
+
+    /// Puts what a click on a cluster picks in its place, also for one of an old link. While no
+    /// plugin knows it, it stays.
+    fn settle_pick(&self, scenes: &Scenes, t: MissionTime, metres_per_pixel: f32) {
+        let picked = self.state.picked.get_untracked();
+        let [thing @ ThingId::Cluster(_)] = picked[..] else {
+            return;
+        };
+        for (plugin, scene) in &scenes.made {
+            let Ok(scene) = scene else { continue };
+            let settings = self.settings(*plugin);
+            let now = Now::new(t, metres_per_pixel, &picked, &settings);
+            let picks = scene.picks(&now, thing);
+            if !picks.is_empty() && picks != picked {
+                put(self.state.picked, picks);
+                return;
+            }
         }
     }
 
@@ -405,15 +445,13 @@ impl Stage {
     }
 
     fn facts(&self, t: MissionTime, scenes: &Scenes) -> Vec<Fact> {
-        let Some(thing) = self.state.picked.get_untracked() else {
-            return Vec::new();
-        };
+        let picked = self.state.picked.get_untracked();
         let mut facts = Vec::new();
-        for (plugin, scene) in &scenes.0 {
+        for (plugin, scene) in &scenes.made {
             if let Ok(scene) = scene {
                 let settings = self.settings(*plugin);
-                let now = Now::new(t, self.metres_per_pixel(), Some(thing), &settings);
-                facts.extend(scene.about(&now, thing));
+                let now = Now::new(t, self.metres_per_pixel(), &picked, &settings);
+                facts.extend(scene.about(&now));
             }
         }
         facts
@@ -472,4 +510,9 @@ fn frames(stage: Rc<Stage>) {
         stage.frame();
         frames(stage);
     });
+}
+
+fn is_still() -> bool {
+    let query = window().match_media("(prefers-reduced-motion: reduce)");
+    query.ok().flatten().is_some_and(|query| query.matches())
 }

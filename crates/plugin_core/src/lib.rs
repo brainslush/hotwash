@@ -2,18 +2,27 @@
 //! See `AGENTS.md`.
 
 mod about;
+mod clock;
+mod cluster;
 #[cfg(not(target_arch = "wasm32"))]
 mod derive;
 mod fallen;
+mod hits;
 mod kills;
 mod markers;
 mod options;
 #[cfg(target_arch = "wasm32")]
 mod panel;
+mod past;
 mod roster;
 mod samples;
 mod scene;
 mod shots;
+#[cfg(not(target_arch = "wasm32"))]
+mod together;
+mod trails;
+#[cfg(not(target_arch = "wasm32"))]
+mod way;
 
 #[cfg(not(target_arch = "wasm32"))]
 use hotwash_plugin_api::arrow_array::RecordBatch;
@@ -28,6 +37,27 @@ use scene::CoreScene;
 /// Where every man and vehicle was when he was killed or it was destroyed, worked out from the
 /// samples: `t`, `id`, `vehicle`, `man`, `x`, `y`, `h`.
 const FALLEN: &str = "core.fallen";
+
+/// Where every living man and vehicle was at each mark, worked out from the samples: `t`, `id`,
+/// `vehicle`, `x`, `y`, and `joined`: whether the way from the mark before is unbroken.
+const WAY: &str = "core.way";
+/// Who stands together at each mark, worked out from the samples: `t`, `id`, and for each zoom step the
+/// marker a living man on foot is in, which has the number of its lowest man.
+const TOGETHER: &str = "core.together";
+/// The zoom steps: their column, and the most metres in a pixel each is for.
+const STEPS: [(&str, f32); 6] = [
+    ("m4", 4.0),
+    ("m8", 8.0),
+    ("m16", 16.0),
+    ("m32", 32.0),
+    ("m64", 64.0),
+    ("m128", 128.0),
+];
+/// The marks are the whole multiples of this. Between two of them the page draws as little as
+/// possible again.
+const MARK_MS: i64 = 10_000;
+/// How far back a trail goes from far.
+const WAY_MS: u32 = 300_000;
 
 /// The plugin of the core tables.
 #[derive(Debug, Default, Clone, Copy)]
@@ -57,6 +87,18 @@ impl Plugin for Core {
                 need: Need::May,
                 ..read("core.shot", Load::Window(Lead::Ms(shots::SHOWN_MS as u32)))
             },
+            Read {
+                need: Need::May,
+                ..read("core.hit", Load::Window(Lead::Ms(hits::TOLD_MS as u32)))
+            },
+            Read {
+                need: Need::May,
+                ..read(WAY, Load::Window(Lead::Ms(WAY_MS)))
+            },
+            Read {
+                need: Need::May,
+                ..read(TOGETHER, Load::Window(Lead::Ms(WAY_MS)))
+            },
             read("core.unit", Load::Whole),
             read("core.group", Load::Whole),
             read("core.vehicle", Load::Whole),
@@ -70,7 +112,7 @@ impl Plugin for Core {
     }
 
     fn derived(&self) -> &'static [&'static str] {
-        &[FALLEN]
+        &[FALLEN, WAY, TOGETHER]
     }
 
     fn options(&self, whole: &Tables) -> Vec<Opt> {
@@ -100,12 +142,13 @@ impl Plugin for Core {
 
     #[cfg(not(target_arch = "wasm32"))]
     fn derive(&self, table: &str, run: &dyn RunRead) -> Result<RecordBatch, DeriveError> {
-        if table == FALLEN {
-            derive::fallen(run)
-        } else {
-            Err(DeriveError::Unknown {
+        match table {
+            FALLEN => derive::fallen(run),
+            WAY => way::way(run),
+            TOGETHER => together::together(run),
+            _ => Err(DeriveError::Unknown {
                 table: table.to_owned(),
-            })
+            }),
         }
     }
 }

@@ -93,9 +93,17 @@ pub trait Scene {
         Vec::new()
     }
 
-    /// What it knows about a thing now, also about one it does not draw.
-    fn about(&self, now: &Now<'_>, thing: ThingId) -> Vec<Fact> {
-        let _ = (now, thing);
+    /// What a click on a thing picks. Something that is only for now, such as men who happen to be
+    /// near each other, stands for things that last. None if it does not know them now.
+    fn picks(&self, now: &Now<'_>, thing: ThingId) -> Vec<ThingId> {
+        let _ = now;
+        vec![thing]
+    }
+
+    /// What it knows about all that is picked ([`Now::picked`]), also about things it does not draw. It
+    /// is asked once: many things are best told of in a few lines.
+    fn about(&self, now: &Now<'_>) -> Vec<Fact> {
+        let _ = now;
         Vec::new()
     }
 }

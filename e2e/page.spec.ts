@@ -84,6 +84,39 @@ test("a copied link opens the same moment", async ({ page, context }) => {
   }
 });
 
+/** Markers slide and paths fade after the zoom, also while the time stands. */
+test("a zoom while paused comes to rest", async ({ page }) => {
+  await open(page, "/run/fight?t=0:03:00&at=1000,1100&wide=2500&pick=cluster.11");
+  await expect(page).toHaveURL(/pick=man\.\d+,/);
+  const map = page.locator(MAP);
+  const before = await map.screenshot();
+  const box = (await map.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, -400);
+  await page.waitForTimeout(1500);
+  await settled(page);
+  const after = await map.screenshot();
+  expect(after.equals(before)).toBe(false);
+  await page.waitForTimeout(1000);
+  expect((await map.screenshot()).equals(after)).toBe(true);
+});
+
+test.describe("squads that mix", () => {
+  test("a marker of several squads picks its men, who stay picked", async ({ page }) => {
+    const team = (t: string, at: string) => `/run/meet?t=${t}&at=${at}&wide=3500`;
+    await open(page, team("0:11:40", "8000,13500"));
+    await clickAt(page, [8000, 13500], [8000, 13500, 3500]);
+    const panel = page.getByTestId("picked");
+    await expect(panel).toContainText(/Squad 22\s*2 of 6 men, West/);
+    await expect(panel).toContainText(/Squad 23\s*1 of 6 men, West/);
+    await expect(page).toHaveURL(/pick=man\.\d+(,\d+){5}(&|$)/);
+    const picked = /pick=[^&]+/.exec(page.url())![0];
+    // They went to four teams.
+    await open(page, `${team("0:25:00", "7500,13500")}&${picked}`);
+    await expect(panel).toContainText(/Squad 22\s*2 of 6 men, West/);
+  });
+});
+
 test("a kill in the panel goes five seconds before it", async ({ page }) => {
   await open(page, fight(100));
   await page.getByRole("button", { name: "Anna › Egon" }).click();
@@ -183,6 +216,13 @@ test.describe("a server that fails", () => {
     await page.route(/\/tables\/ace\.uncon/, (route) => route.fulfill(failure));
     await page.goto(fight(110, "&pick=man.2"));
     await expect(page.getByTestId("not-shown")).toContainText("The server could not read this.");
+    await expect(page.getByTestId("picked")).toContainText("Björn");
+  });
+
+  test("a table that a plugin can do without costs only that table", async ({ page }) => {
+    await page.route(/\/tables\/core\.way/, (route) => route.fulfill(failure));
+    await page.goto(fight(110, "&pick=man.2"));
+    await expect(page.getByTestId("not-shown")).toContainText("core.way");
     await expect(page.getByTestId("picked")).toContainText("Björn");
   });
 });

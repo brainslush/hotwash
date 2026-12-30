@@ -1,49 +1,64 @@
 //! One time window of a run on the map.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use hotwash_plugin_api::view_core::{MissionTime, Place, SampleGap};
 use hotwash_plugin_api::{
-    Areas, Fact, Label, Labels, Layer, LayerError, Lines, Now, Points, Scene, Share, Side, State,
-    Symbol, SymbolKind, Symbols, TableError, Tables, ThingId, Tone,
+    Areas, Fact, Label, Labels, Layer, LayerError, Lines, Now, Point, Points, Scene, Settings,
+    Share, Side, State, Symbol, SymbolKind, Symbols, TableError, Tables, ThingId, Tone,
 };
 
+use crate::cluster::{self, Cluster, Together, FAR};
 use crate::fallen::{self, Fallen};
+use crate::hits::Hits;
+use crate::kills::{self, Row};
 use crate::markers::{Drawn, Markers};
-use crate::options::Filter;
+use crate::options::{Filter, CLOSE};
+use crate::past::{self, Marks};
 use crate::roster::Roster;
-use crate::samples::{self, All, OfMan};
+use crate::samples::{self, All, OfMan, Samples};
 use crate::shots::Shots;
+use crate::trails::Kept;
 
-/// From this many metres in a pixel on, a group is one marker.
-const GROUPS_FROM: f32 = 2.5;
+/// A marker covers what is this near to its middle.
+const MARKER_PX: f32 = 9.0;
+/// How strong the dot of a man is who is away from his marker.
+const FAINT: f32 = 0.55;
 
 /// The rows of a window, by who and what they are about.
 #[derive(Debug)]
 pub(crate) struct CoreScene {
     pub(crate) roster: Roster,
     pub(crate) men: All<OfMan>,
-    vehicles: All<Vec<u32>>,
-    fallen: Vec<Fallen>,
+    pub(crate) vehicles: All<Vec<u32>>,
+    pub(crate) fallen: Vec<Fallen>,
+    pub(crate) kills: Vec<Row>,
+    pub(crate) hits: Hits,
     shots: Shots,
     markers: Markers,
+    pub(crate) steps: Kept,
+    pub(crate) together: Together,
+    pub(crate) unbroken: cluster::Unbroken,
+    pub(crate) marks: Marks,
+    pub(crate) paths: past::Kept,
 }
 
 /// A living man at a moment.
 pub(crate) struct Living {
-    id: u32,
-    place: Place,
-    side: Side,
+    pub(crate) id: u32,
+    pub(crate) place: Place,
+    pub(crate) side: Side,
     pub(crate) group: Option<u32>,
-    /// He sits in a vehicle that is on the map.
-    is_inside: bool,
+    /// The one he sits in, if it is on the map.
+    pub(crate) vehicle: Option<u32>,
 }
 
 /// A vehicle at a moment.
 pub(crate) struct Manned {
     pub(crate) id: u32,
-    place: Place,
-    side: Side,
+    pub(crate) place: Place,
+    pub(crate) side: Side,
     /// Its living men, the driver first.
     pub(crate) crew: Vec<u32>,
 }
@@ -55,34 +70,55 @@ impl CoreScene {
             men: samples::men(tables, gap)?,
             vehicles: samples::vehicles(tables, gap)?,
             fallen: fallen::all(tables)?,
+            kills: kills::rows(tables)?,
+            hits: Hits::of(tables)?,
             shots: Shots::of(tables)?,
             markers: Markers::of(tables)?,
+            steps: Kept::default(),
+            together: Together::of(tables)?,
+            unbroken: cluster::Unbroken::default(),
+            marks: Marks::of(tables)?,
+            paths: past::Kept::default(),
         })
     }
 
     /// The vehicles that are not destroyed.
     pub(crate) fn vehicles_at(&self, t: MissionTime) -> Vec<Manned> {
-        let there = |(id, samples): (&u32, &samples::Samples<Vec<u32>>)| {
-            if !self.roster.is_alive(*id, t.ms()) {
-                return None;
-            }
-            let (place, crew) = samples.at(t)?;
-            let living = crew
-                .iter()
-                .filter(|man| self.roster.is_alive(**man, t.ms()));
-            let crew: Vec<u32> = living.copied().collect();
-            let side = match crew.first() {
-                Some(man) => self.roster.side_at(*man, t.ms()),
-                None => self.own_side(*id),
-            };
-            Some(Manned {
-                id: *id,
-                place,
-                side,
-                crew,
-            })
+        let all = self.vehicles.iter();
+        let there = all.filter(|(id, _)| self.roster.is_alive(**id, t.ms()));
+        let manned = there.filter_map(|(id, samples)| self.manned(*id, samples, t));
+        manned.collect()
+    }
+
+    /// A vehicle and who is alive in it.
+    pub(crate) fn manned(
+        &self,
+        id: u32,
+        samples: &Samples<Vec<u32>>,
+        t: MissionTime,
+    ) -> Option<Manned> {
+        let (place, crew) = samples.at(t)?;
+        let living = crew
+            .iter()
+            .filter(|man| self.roster.is_alive(**man, t.ms()));
+        let crew: Vec<u32> = living.copied().collect();
+        let side = match crew.first() {
+            Some(man) => self.roster.side_at(*man, t.ms()),
+            None => self.own_side(id),
         };
-        self.vehicles.iter().filter_map(there).collect()
+        Some(Manned {
+            id,
+            place,
+            side,
+            crew,
+        })
+    }
+
+    /// Whether a man sits in a vehicle that is on the map.
+    pub(crate) fn is_inside(&self, man: &Samples<OfMan>, t: MissionTime) -> bool {
+        let vehicle = man.at(t).map_or(0, |(_, newest)| newest.vehicle);
+        let on_map = self.vehicles.get(&vehicle).and_then(|all| all.at(t));
+        on_map.is_some() && self.roster.is_alive(vehicle, t.ms())
     }
 
     fn own_side(&self, vehicle: u32) -> Side {
@@ -92,25 +128,39 @@ impl CoreScene {
 
     /// The living men.
     pub(crate) fn men_at(&self, t: MissionTime, vehicles: &[Manned]) -> Vec<Living> {
-        let there = |(id, samples): (&u32, &samples::Samples<OfMan>)| {
+        let there = |(id, samples): (&u32, &Samples<OfMan>)| {
             if !self.roster.is_alive(*id, t.ms()) {
                 return None;
             }
             let (place, newest) = samples.at(t)?;
             let vehicle = vehicles.iter().find(|v| v.id == newest.vehicle);
+            let group = self.roster.group_at(*id, t.ms());
             Some(Living {
                 id: *id,
                 place: vehicle.map_or(place, |v| v.place),
-                side: self.roster.side_at(*id, t.ms()),
-                group: self.roster.group_at(*id, t.ms()),
-                is_inside: vehicle.is_some(),
+                side: self.roster.side_in(*id, group),
+                group,
+                vehicle: vehicle.map(|v| v.id),
             })
         };
         self.men.iter().filter_map(there).collect()
     }
 
+    /// The living men of a group. Looks up only where these are.
+    pub(crate) fn living_of(&self, group: u32, t: MissionTime) -> impl Iterator<Item = u32> + '_ {
+        let of = self.men.keys().copied();
+        let of = of.filter(move |id| self.roster.group_at(*id, t.ms()) == Some(group));
+        of.filter(move |id| self.is_living(*id, t))
+    }
+
+    /// Whether a man is alive and on the map.
+    pub(crate) fn is_living(&self, id: u32, t: MissionTime) -> bool {
+        let is_there = |samples: &Samples<OfMan>| samples.at(t).is_some();
+        self.roster.is_alive(id, t.ms()) && self.men.get(&id).is_some_and(is_there)
+    }
+
     /// Whether a vehicle is shown: one of its men is, or it is empty and its own side is.
-    fn shows(&self, filter: Filter, vehicle: &Manned, t: i64) -> bool {
+    pub(crate) fn shows_vehicle(&self, filter: Filter, vehicle: &Manned, t: i64) -> bool {
         let man = |man: &u32| {
             let side = self.roster.side_at(*man, t);
             filter.passes(side, self.roster.group_at(*man, t))
@@ -122,15 +172,54 @@ impl CoreScene {
         }
     }
 
+    /// The trails of everybody close up, and the paths of what is picked.
+    fn ways(
+        &self,
+        now: &Now<'_>,
+        filter: Filter,
+        there: &past::There<'_>,
+    ) -> Result<[Lines; 4], LayerError> {
+        let none = |id| Lines::new(id, Vec::new());
+        let [mut trails, mut ends] = [none("trails")?, none("trail-ends")?];
+        if !now.settings().on("trails") {
+            return Ok([trails, ends, none("paths")?, none("path-ends")?]);
+        }
+        let is_close = now.metres_per_pixel() <= CLOSE;
+        if is_close {
+            [trails, ends] = self.trails(now, filter, there.living)?;
+        }
+        let [paths, path_ends] = self.paths(now, filter, there, is_close)?;
+        Ok([trails, ends, paths, path_ends])
+    }
+
+    /// Whether one of some men is picked, or his group.
+    pub(crate) fn has_picked(&self, now: &Now<'_>, men: &[u32]) -> bool {
+        let picked = now.picked();
+        // Mostly men are picked, and then nobody's group matters.
+        let has_group = picked
+            .iter()
+            .any(|thing| matches!(thing, ThingId::Group(_)));
+        let is_picked = |man: &u32| {
+            let group = || self.roster.group_at(*man, now.t().ms());
+            picked.contains(&ThingId::Man(*man))
+                || has_group && group().is_some_and(|group| picked.contains(&ThingId::Group(group)))
+        };
+        !picked.is_empty() && men.iter().any(is_picked)
+    }
+
+    /// The side and group of somebody killed, or of the last man of a wreck.
+    pub(crate) fn belonged(&self, fallen: &Fallen) -> (Side, Option<u32>) {
+        if fallen.man == 0 {
+            return (self.own_side(fallen.id), None);
+        }
+        let side = self.roster.side_at(fallen.man, fallen.t);
+        (side, self.roster.group_at(fallen.man, fallen.t))
+    }
+
     fn fallen_at(&self, filter: Filter, t: i64) -> Vec<Symbol> {
         let there = self.fallen.iter().take_while(|fallen| fallen.t <= t);
         let symbol = |fallen: &Fallen| {
-            let (side, group) = if fallen.man == 0 {
-                (self.own_side(fallen.id), None)
-            } else {
-                let side = self.roster.side_at(fallen.man, fallen.t);
-                (side, self.roster.group_at(fallen.man, fallen.t))
-            };
+            let (side, group) = self.belonged(fallen);
             filter.passes(side, group).then(|| Symbol {
                 place: fallen.place,
                 heading: fallen.heading,
@@ -143,45 +232,80 @@ impl CoreScene {
                 state: State::Dead,
                 strength: Share::FULL,
                 thing: Some(fallen.thing()),
+                men: Arc::default(),
+                is_picked: false,
             })
         };
         there.filter_map(symbol).collect()
     }
 
-    /// A marker for each group in the middle of its men.
-    fn group_markers(&self, men: &[&Living]) -> (Vec<Symbol>, Vec<Label>) {
-        let mut groups: BTreeMap<u32, Vec<&Living>> = BTreeMap::new();
-        for man in men {
-            if let Some(group) = man.group {
-                groups.entry(group).or_default().push(man);
-            }
+    /// A marker for each cluster, with what it is called.
+    fn cluster_markers(
+        &self,
+        now: &Now<'_>,
+        clusters: &[Cluster],
+        all_men: &[Living],
+    ) -> (Vec<Symbol>, Vec<Label>) {
+        let mut squads: BTreeMap<u32, usize> = BTreeMap::new();
+        for group in all_men.iter().filter_map(|man| man.group) {
+            *squads.entry(group).or_default() += 1;
         }
-        let marker = |(id, men): (&u32, &Vec<&Living>)| {
-            let group = self.roster.group(*id)?;
-            let place = middle(men);
-            let symbol = Symbol {
-                place,
-                heading: 0.0,
-                tone: Tone::Side(group.side),
-                kind: SymbolKind::Group,
-                state: State::Other,
-                strength: Share::FULL,
-                thing: Some(ThingId::Group(*id)),
+        let markers = clusters.iter().filter(|cluster| cluster.men.len() > 1);
+        let marker = |cluster: &Cluster| {
+            let count = cluster.men.len();
+            let groups = self.groups_of(&cluster.men, now.t());
+            let largest = groups.first();
+            let first = largest.and_then(|(group, _)| self.roster.group(*group));
+            // The squad says who they are only if most of it is here.
+            let is_mixed = largest
+                .is_some_and(|(group, here)| squads.get(group).is_some_and(|all| here * 2 < *all));
+            let text = match (first, groups.len()) {
+                (None, _) => count.to_string(),
+                _ if is_mixed => format!("Mixed, {count}"),
+                (Some(group), 1) => format!("{}, {count}", group.callsign),
+                (Some(group), all) => format!("{} +{}, {count}", group.callsign, all - 1),
             };
-            let text = format!("{} {}", group.callsign, men.len());
-            Some((symbol, label(place, text, group.side)))
+            let symbol = Symbol {
+                men: cluster.men[..].into(),
+                is_picked: self.has_picked(now, &cluster.men),
+                ..living(
+                    SymbolKind::Group,
+                    cluster.thing,
+                    &cluster.place,
+                    cluster.side,
+                )
+            };
+            (symbol, label(spot(&cluster.place), text, cluster.side))
         };
-        groups.iter().filter_map(marker).unzip()
+        markers.map(marker).unzip()
     }
 }
 
-/// The mean place of some men.
-fn middle(men: &[&Living]) -> [f32; 3] {
-    let average = |of: fn(&Place) -> f32| {
-        let count = u16::try_from(men.len()).map_or(f32::MAX, f32::from);
-        men.iter().map(|man| of(&man.place) / count).sum()
+/// A faint dot at the place of each man of a marker who is not under it.
+fn men_away(now: &Now<'_>, clusters: &[Cluster], living: &[Living]) -> Vec<Point> {
+    let markers = clusters.iter().filter(|cluster| cluster.men.len() > 1);
+    let middle = |cluster: &Cluster| {
+        let place = [cluster.place.x, cluster.place.y];
+        cluster
+            .men
+            .iter()
+            .map(move |man| (*man, place))
+            .collect::<Vec<_>>()
     };
-    [average(|p| p.x), average(|p| p.y), average(|p| p.z)]
+    let middles: BTreeMap<u32, [f32; 2]> = markers.flat_map(middle).collect();
+    let dot = |man: &Living| {
+        let [x, y] = *middles.get(&man.id)?;
+        let far_m = (man.place.x - x).hypot(man.place.y - y);
+        (far_m > MARKER_PX * now.metres_per_pixel()).then(|| Point {
+            place: spot(&man.place),
+            tone: Tone::Side(man.side),
+            // The page draws it as small as a point gets.
+            radius_m: 0.1,
+            strength: Share::new(FAINT),
+            thing: Some(ThingId::Man(man.id)),
+        })
+    };
+    living.iter().filter_map(dot).collect()
 }
 
 fn spot(place: &Place) -> [f32; 3] {
@@ -206,6 +330,17 @@ fn living(kind: SymbolKind, thing: ThingId, place: &Place, side: Side) -> Symbol
         state: State::Other,
         strength: Share::FULL,
         thing: Some(thing),
+        men: Arc::default(),
+        is_picked: false,
+    }
+}
+
+/// What a switch turns on.
+fn chosen<T>(settings: &Settings, switch: &str, all: impl FnOnce() -> Vec<T>) -> Vec<T> {
+    if settings.on(switch) {
+        all()
+    } else {
+        Vec::new()
     }
 }
 
@@ -214,52 +349,70 @@ impl Scene for CoreScene {
         let (t, settings) = (now.t(), now.settings());
         let filter = Filter::of(settings);
         let vehicles = self.vehicles_at(t);
-        let men = self.men_at(t, &vehicles);
-        let men = men.iter().filter(|m| filter.passes(m.side, m.group));
-        let shown = vehicles.iter().filter(|v| self.shows(filter, v, t.ms()));
+        let all_men = self.men_at(t, &vehicles);
+        let shown = vehicles.iter();
+        let shown = shown.filter(|v| self.shows_vehicle(filter, v, t.ms()));
+
+        let is_far = now.metres_per_pixel() >= FAR;
+        let clusters = if now.metres_per_pixel() > CLOSE {
+            self.clusters_at(now, filter, &all_men)
+        } else {
+            Vec::new()
+        };
+        let is_picked = |men: &[u32]| self.has_picked(now, men);
 
         let mut labels = Vec::new();
         let mut manned = Vec::new();
         for v in shown {
-            manned.push(living(
-                SymbolKind::Vehicle,
-                ThingId::Vehicle(v.id),
-                &v.place,
-                v.side,
-            ));
+            let thing = ThingId::Vehicle(v.id);
+            manned.push(Symbol {
+                is_picked: is_picked(&v.crew),
+                ..living(SymbolKind::Vehicle, thing, &v.place, v.side)
+            });
             if !v.crew.is_empty() {
                 labels.push(label(spot(&v.place), v.crew.len().to_string(), v.side));
             }
         }
-        let is_far = now.metres_per_pixel() >= GROUPS_FROM;
-        let (grouped, single): (Vec<&Living>, Vec<&Living>) =
-            men.partition(|man| is_far && man.group.is_some());
-        let (groups, callsigns) = self.group_markers(&grouped);
-        labels.extend(callsigns);
-        let on_foot = single.into_iter().filter(|man| !man.is_inside);
+        let (single, groups) = if is_far {
+            let (groups, names) = self.cluster_markers(now, &clusters, &all_men);
+            labels.extend(names);
+            let single = clusters.iter().filter(|cluster| cluster.men.len() == 1);
+            let single = single.map(|one| (one.men[0], one.thing, one.place, one.side));
+            (single.collect(), groups)
+        } else {
+            let men = all_men.iter().filter(|man| man.vehicle.is_none());
+            let men = men.filter(|man| filter.passes(man.side, man.group));
+            let single = men.map(|man| (man.id, ThingId::Man(man.id), man.place, man.side));
+            (single.collect::<Vec<_>>(), Vec::new())
+        };
+        let dots = if is_far {
+            men_away(now, &clusters, &all_men)
+        } else {
+            Vec::new()
+        };
         let mut walking = Vec::new();
-        for man in on_foot {
-            walking.push(living(
-                SymbolKind::Man,
-                ThingId::Man(man.id),
-                &man.place,
-                man.side,
-            ));
-            let name = self.roster.player_name(man.id, t.ms());
+        for (id, thing, place, side) in single {
+            walking.push(Symbol {
+                is_picked: is_picked(&[id]),
+                ..living(SymbolKind::Man, thing, &place, side)
+            });
+            let name = self.roster.player_name(id, t.ms());
             if let Some(name) = name.filter(|_| settings.on("names")) {
-                labels.push(label(spot(&man.place), name.to_owned(), man.side));
+                labels.push(label(spot(&place), name.to_owned(), side));
             }
         }
-        let fallen = if settings.on("fallen") {
-            self.fallen_at(filter, t.ms())
-        } else {
-            Vec::new()
+        let fallen = chosen(settings, "fallen", || self.fallen_at(filter, t.ms()));
+        let there = past::There {
+            living: &all_men,
+            vehicles: &vehicles,
+            markers: &clusters,
         };
-        let shots = if settings.on("shots") {
+        let [trails, trail_ends, paths, path_ends] = self.ways(now, filter, &there)?;
+        let shots = chosen(settings, "shots", || {
             self.shots.at(t.ms(), &self.roster, filter)
-        } else {
-            Vec::new()
-        };
+        });
+        let kill_lines = chosen(settings, "hits", || self.kill_lines(now, filter));
+        let rings = chosen(settings, "hits", || self.hit_rings(now, filter));
         let markers = if settings.on("markers") {
             self.markers.at(t.ms(), now.metres_per_pixel())
         } else {
@@ -268,8 +421,15 @@ impl Scene for CoreScene {
         Ok(vec![
             Layer::Areas(Areas::new("areas", markers.areas)?),
             Layer::Lines(Lines::new("marker-lines", markers.lines)?),
+            Layer::Lines(trails),
+            Layer::Lines(trail_ends),
+            Layer::Lines(paths),
+            Layer::Lines(path_ends),
             Layer::Lines(Lines::new("shots", shots)?),
+            Layer::Lines(Lines::new("kill-lines", kill_lines)?),
+            Layer::Lines(Lines::new("hits", rings)?),
             Layer::Points(Points::new("icons", markers.icons)?),
+            Layer::Points(Points::new("men-away", dots)?),
             Layer::Symbols(Symbols::new("fallen", fallen)?),
             Layer::Symbols(Symbols::new("vehicles", manned)?),
             Layer::Symbols(Symbols::new("men", walking)?),
@@ -279,7 +439,14 @@ impl Scene for CoreScene {
         ])
     }
 
-    fn about(&self, now: &Now<'_>, thing: ThingId) -> Vec<Fact> {
-        self.facts(now.t(), thing)
+    fn picks(&self, now: &Now<'_>, thing: ThingId) -> Vec<ThingId> {
+        match thing {
+            ThingId::Cluster(man) => self.men_with(now, man),
+            other => vec![other],
+        }
+    }
+
+    fn about(&self, now: &Now<'_>) -> Vec<Fact> {
+        self.facts(now)
     }
 }

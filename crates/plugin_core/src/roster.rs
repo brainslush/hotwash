@@ -187,7 +187,12 @@ impl Roster {
     /// A man's side is that of his group. `core.side` says civilian for a captive, which ACE
     /// makes of everyone who is unconscious.
     pub(crate) fn side_at(&self, man: u32, t: i64) -> Side {
-        if let Some(group) = self.group_at(man, t).and_then(|group| self.group(group)) {
+        self.side_in(man, self.group_at(man, t))
+    }
+
+    /// A man's side in the group he is in.
+    pub(crate) fn side_in(&self, man: u32, group: Option<u32>) -> Side {
+        if let Some(group) = group.and_then(|group| self.group(group)) {
             return group.side;
         }
         self.man(man).map_or(Side::Unknown, |man| man.side)
@@ -216,6 +221,21 @@ impl Roster {
 
     /// Whether a man or vehicle was not killed yet.
     pub(crate) fn is_alive(&self, id: u32, t: i64) -> bool {
-        self.killed.get(&id).is_none_or(|killed| t < *killed)
+        self.killed_at(id).is_none_or(|killed| t < killed)
+    }
+
+    /// Who was killed or destroyed after one time and up to another, and when.
+    pub(crate) fn killed_between(
+        &self,
+        from: i64,
+        to: i64,
+    ) -> impl Iterator<Item = (u32, i64)> + '_ {
+        let killed = self.killed.iter().map(|(id, at)| (*id, *at));
+        killed.filter(move |(_, at)| from < *at && *at <= to)
+    }
+
+    /// When a man was killed or a vehicle destroyed.
+    pub(crate) fn killed_at(&self, id: u32) -> Option<i64> {
+        self.killed.get(&id).copied()
     }
 }

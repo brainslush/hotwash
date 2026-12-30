@@ -40,6 +40,38 @@ The proxy need not pack or keep replies: they are sent packed, and what never ch
 with a hash in their name are kept by browsers for a year; the page itself and its stylesheets are
 asked for again each time, which costs a few bytes if they are the same.
 
+## From far
+
+At two and a half metres in a pixel or more, men of one side who stand together are one marker,
+whatever their group. They come together within 16 pixels and part beyond 48. In between they stay
+as they were, unless they stand much closer to others, so few change markers back and forth. The
+server works this out once for a whole run, so the same moment always looks the same. Zooming in only
+splits markers. If a run has a man less often than every 10 seconds, he stands alone in between.
+
+A marker says the largest group in it, how many others, and the men: "Alpha +2, 24", or "Mixed, 6"
+when less than half of that group is there. A man of a marker who is not under it has a faint dot
+where he is, which can be clicked too. Vehicles stay on their own, with the number of men in them.
+
+A click on a marker picks the men in it. They stay picked wherever they go: every marker and vehicle
+with one of them has a ring, and the panel tells how many men of each group they are. When men change
+markers, the markers slide apart or together, unless your system asks for less motion.
+
+## Trails, hits and kills
+
+Close up, at a metre in a pixel or less, everybody has a trail of his last 30 to 40 seconds (men in
+a vehicle have that of the vehicle), a man who is hit has a ring for a second, and a line goes for
+five seconds from the killer to whom he killed. Further away hits and kills show only for what is
+picked.
+
+What is picked has its path of the last 5 minutes at every zoom. Each marker with a picked man has a
+path of its own, that of the men in it now, and it ends at the marker: the more men, the thicker.
+Where they came from several sides, it has a branch for each. When a marker splits, each part gets the
+path that fits it. If others are in a marker too, the path of the picked men in it is the bright one, that of the marker is weaker.
+Who fell in these 5 minutes has his path up to where he lies. A picked man also tells who hit him in the last minute.
+
+"Trails" and "Hits and kill lines" in the panel turn them off; the choice of side and group holds for
+them too.
+
 ## Addresses
 
 | | |
@@ -49,7 +81,7 @@ asked for again each time, which costs a few bytes if they are the same.
 | `/run/<id>/tables` | its tables, row by row |
 
 The address of a run always names the moment shown: `t` the time, `at` and `wide` the middle of the map
-and how many metres it shows, `look` the colours of the map, `pick` what is picked, and
+and how many metres it shows, `look` the colours of the map, `pick` what is picked (`man.12`, `group.1,2,5`), and
 `<plugin>.<option>` each choice that is not the usual one. Copy it to show somebody that moment.
 Anything in it that is wrong or unknown is left out.
 

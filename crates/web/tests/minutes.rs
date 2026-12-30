@@ -28,7 +28,7 @@ fn span(loads: &[Load]) -> Span {
 
 #[test]
 fn a_scene_needs_the_minute_before() {
-    let scene = |loads: &[Load], n| span(loads).scene(minute(n));
+    let scene = |loads: &[Load], n| span(loads).minutes(minute(n), "a.b");
     let ms = |ms| Load::Window(Lead::Ms(ms));
     assert_eq!(scene(&[Load::Window(Lead::SampleGap)], 5), 4..=5);
     assert_eq!(scene(&[ms(2000)], 5), 4..=5);
@@ -36,6 +36,24 @@ fn a_scene_needs_the_minute_before() {
     assert_eq!(scene(&[ms(61_000)], 2), 1..=2, "nothing before the run");
     assert_eq!(scene(&[Load::Whole], 5), 5..=5);
     assert_eq!(scene(&[ms(0)], 5), 5..=5);
+}
+
+#[test]
+fn each_table_has_its_own_lead() {
+    let of = |table, ms| Read {
+        table,
+        ..read(Load::Window(Lead::Ms(ms)))
+    };
+    let reads = [of("a.shots", 2000), of("a.way", 300_000)];
+    let gap = SampleGap::from_seconds(5.0).unwrap();
+    let span = Span::new(minute(1), minute(9), gap, &reads);
+    assert_eq!(span.minutes(minute(8), "a.shots"), 7..=8);
+    assert_eq!(span.minutes(minute(8), "a.way"), 3..=8);
+    let mut needed = span.needed(minute(8), Speed::X1, |_| false);
+    needed.sort_unstable();
+    let shots = needed.iter().filter(|key| key.1 == "a.shots");
+    assert!(shots.eq(&[(7, "a.shots"), (8, "a.shots")]));
+    assert_eq!(needed.len(), 8);
 }
 
 #[test]
