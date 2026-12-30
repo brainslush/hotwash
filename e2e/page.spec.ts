@@ -60,6 +60,8 @@ test("a copied link opens the same moment", async ({ page, context }) => {
   await page.mouse.move(box.x + 400, box.y + 60);
   await page.mouse.down();
   await page.mouse.move(box.x + 330, box.y + 100, { steps: 5 });
+  // Held still, else the map glides on, on each machine to another part of a pixel, and thin lines differ.
+  await page.waitForTimeout(300);
   await page.mouse.up();
   await page.getByLabel("Side").selectOption("west");
   await page.waitForTimeout(1500);
