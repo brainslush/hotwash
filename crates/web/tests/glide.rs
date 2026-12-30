@@ -32,6 +32,7 @@ fn picture(markers: &[(&[u32], f32)]) -> Picture {
         text: men.len().to_string(),
         tone: Tone::Plain,
         strength: Share::FULL,
+        thing: Some(ThingId::Cluster(men[0])),
     };
     let symbols = Symbols::new(
         "groups",

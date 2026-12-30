@@ -24,7 +24,15 @@ const STATES = [1, 0.7, 0.5];
 const GRID_M = 1000;
 const GRID_LINES = 60;
 const DASHES = new PathStyleExtension({ dash: true });
-const BIG_PLACES = { NameCityCapital: 17, NameCity: 16, NameVillage: 14 };
+
+/** Where a text begins, by the side of its thing it stands on. */
+const SIDES = { 1: "start", [-1]: "end" };
+
+/** How near to a thing a click or a resting mouse has to be. */
+const PICK_PX = 8;
+/** So long the mouse stands still before it rests on a thing. */
+const REST_MS = 200;
+const POINTER = ["pointermove", "pointerdown", "pointerleave"];
 
 export function hasWebGl2() {
   return document.createElement("canvas").getContext("webgl2") !== null;
@@ -51,7 +59,7 @@ function split(kind) {
   return Array.from(kind.counts, (count, i) => {
     const points = kind.points.subarray(from, (from += count * 2));
     const rings = kind.rings[i];
-    return { points, holes: Array.from(rings.subarray(1), (n) => n * 2), area: rings.length > 0, width: kind.widths[i], class: kind.classes[i], name: kind.names[i] };
+    return { points, holes: Array.from(rings.subarray(1), (n) => n * 2), area: rings.length > 0, width: kind.widths[i], class: kind.classes[i] };
   });
 }
 
@@ -64,7 +72,7 @@ const SMALL_RING_PX = 11;
 const code = (things, i) => things[i * 2] * 2 ** 32 + things[i * 2 + 1];
 
 export class Drawing {
-  constructor(parent, moved, clicked, lost) {
+  constructor(parent, moved, clicked, rested, lost) {
     this.parent = parent;
     this.look = LOOKS.dark;
     this.pieces = new Map();
@@ -72,6 +80,7 @@ export class Drawing {
     this.ends = null;
     this.isPlain = false;
     this.things = { areas: [], lines: [], symbols: [], labels: [] };
+    this.places = { points: [], names: [], sizes: [] };
     this.list = [];
     /** The layers made of each entry of the list: the same one comes again while nothing changes. */
     this.made = new WeakMap();
@@ -85,13 +94,18 @@ export class Drawing {
     };
     // The event does not rise from the canvas, but passes here on its way down.
     parent.addEventListener("webglcontextlost", this.lost, true);
+    this.rested = rested;
+    this.asked = 0;
+    this.isResting = false;
+    this.pointer = (event) => this.pointed(event);
+    for (const name of POINTER) parent.addEventListener(name, this.pointer, true);
     this.deck = new Deck({
       parent,
       deviceProps: { type: "webgl" },
       views: new OrthographicView({ flipY: false }),
       controller: { inertia: 200 },
       viewState: this.view,
-      pickingRadius: 8,
+      pickingRadius: PICK_PX,
       // A long press is a click too. The time also counts how long finding the thing takes, which
       // is seconds for the first click on a slow machine.
       eventRecognizerOptions: { click: { time: Infinity } },
@@ -99,6 +113,7 @@ export class Drawing {
       onViewStateChange: ({ viewState }) => {
         this.view = viewState;
         this.deck.setProps({ viewState });
+        this.moveOn();
         moved(...this.camera().slice(0, 3));
       },
       onClick: ({ layer, index }) => {
@@ -117,8 +132,42 @@ export class Drawing {
     this.background();
   }
 
+  /** Only a mouse can rest on a thing without a click. */
+  pointed({ type, pointerType, buttons, clientX, clientY }) {
+    if (pointerType !== "mouse") return;
+    const isMove = type === "pointermove" && !buttons;
+    // Browsers say it again when only the page under the mouse has changed.
+    if (isMove && this.mouse?.x === clientX && this.mouse.y === clientY) return;
+    this.mouse = isMove ? { x: clientX, y: clientY } : null;
+    this.moveOn();
+    if (isMove) this.timer = setTimeout(() => this.rest(clientX, clientY), REST_MS);
+  }
+
+  moveOn() {
+    clearTimeout(this.timer);
+    this.asked++;
+    if (this.isResting) this.rested(0, 0, 0, 0);
+    this.isResting = false;
+  }
+
+  async rest(clientX, clientY) {
+    const asked = this.asked;
+    const box = this.parent.getBoundingClientRect();
+    const [x, y] = [clientX - box.left, clientY - box.top];
+    const failed = (error) => console.error("map:", error.message);
+    const found = await this.deck.pickObjectAsync({ x, y, radius: PICK_PX }).catch(failed);
+    const things = found?.layer?.props.things;
+    if (asked !== this.asked || !things || !(found.index >= 0)) return;
+    const [kind, number] = [things[found.index * 2], things[found.index * 2 + 1]];
+    if (!kind) return;
+    this.isResting = true;
+    this.rested(kind, number, x, y);
+  }
+
   close() {
+    this.moveOn();
     this.parent.removeEventListener("webglcontextlost", this.lost, true);
+    for (const name of POINTER) this.parent.removeEventListener(name, this.pointer, true);
     this.deck.finalize();
   }
 
@@ -153,6 +202,7 @@ export class Drawing {
     this.look = LOOKS[name];
     this.background();
     this.shapeLayers();
+    this.placeLayer();
     this.lineLayers();
     this.made = new WeakMap();
     this.thingLayers();
@@ -201,13 +251,17 @@ export class Drawing {
       path("walls", map.wall, look.wall, 0.6),
       areas("rocks", map.rock, look.rock),
     ];
+  }
+
+  placeLayer() {
+    const { points, names, sizes } = this.places;
     this.names = new TextLayer({
       id: "places",
-      data: map.place,
-      getPosition: (d) => [d.points[0], d.points[1]],
+      data: names.map((name, i) => ({ name, i })),
+      getPosition: ({ i }) => [points[i * 2], points[i * 2 + 1]],
       getText: (d) => d.name,
-      getSize: (d) => BIG_PLACES[d.class] ?? 12,
-      ...this.text(look.text),
+      getSize: ({ i }) => sizes[i],
+      ...this.text(this.look.text),
     });
   }
 
@@ -239,8 +293,12 @@ export class Drawing {
     return bits("grid", new Float32Array(ends), this.look.grid, 1);
   }
 
-  /** The things are pairs of a kind and a number. */
-  draw(list, things) {
+  /** The things are pairs of a kind and a number. Without places those of before stay. */
+  draw(list, things, places) {
+    if (places) {
+      this.places = places;
+      this.placeLayer();
+    }
     this.list = list;
     this.picked = new Set(Array.from({ length: things.length / 2 }, (_, i) => code(things, i)));
     this.thingLayers();
@@ -397,7 +455,7 @@ export class Drawing {
     const colours = this.colours(of);
     const data = of.texts.map((text, i) => ({ text, i }));
     const color = ({ i }) => colours.subarray(i * 4, i * 4 + 4);
-    return [new TextLayer({ id: of.id, data, getText: (d) => d.text, getPosition: ({ i }) => [of.places[i * 3], of.places[i * 3 + 1]], getSize: 12, getPixelOffset: [0, -18], ...this.text(color) })];
+    return [new TextLayer({ id: of.id, data, getText: (d) => d.text, getPosition: ({ i }) => [of.places[i * 3], of.places[i * 3 + 1]], getSize: 12, getPixelOffset: ({ i }) => [of.offsets[i * 2], of.offsets[i * 2 + 1]], getTextAnchor: ({ i }) => SIDES[Math.sign(of.offsets[i * 2])] ?? "middle", ...this.text(color) })];
   }
 
   show() {

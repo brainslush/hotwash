@@ -2,10 +2,12 @@
 //! drawn; the page reads what it is told ([`State`]) and asks for changes.
 
 use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use hotwash_plugin_api::view_core::MissionTime;
-use hotwash_plugin_api::{Fact, Now, Opt, Settings, SymbolBook, ThingId};
+use hotwash_plugin_api::{Fact, Now, Opt, Scene, Settings, SymbolBook, ThingId};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use wasm_bindgen::JsValue;
@@ -16,8 +18,8 @@ use crate::ground::GroundError;
 use crate::run_data::{RunData, Scenes};
 use crate::wanted::wait_ms;
 use crate::{
-    Camera, Choices, Event, Glide, Ground, Link, Look, MapNote, Part, Picture, Player, Problem,
-    Render, Speed,
+    Camera, Choices, Event, Glide, Ground, Link, Look, MapNote, Names, Part, Picture, PlaceName,
+    Player, Problem, Render, Speed,
 };
 
 /// How often the page is told what changes by itself. More often nobody reads it.
@@ -66,6 +68,9 @@ pub(crate) struct State {
     pub(crate) wait: RwSignal<Wait>,
     pub(crate) picked: RwSignal<Vec<ThingId>>,
     pub(crate) facts: RwSignal<Vec<Fact>>,
+    /// The thing the mouse rests on, and where.
+    rested: StoredValue<Option<(ThingId, [f64; 2])>>,
+    pub(crate) card: RwSignal<Option<Card>>,
     pub(crate) choices: RwSignal<Choices>,
     pub(crate) look: RwSignal<Look>,
     /// What is missing in the last picture.
@@ -90,6 +95,8 @@ impl State {
             wait: RwSignal::new(Wait::Loading),
             picked: RwSignal::new(link.pick.clone()),
             facts: RwSignal::default(),
+            rested: StoredValue::new(None),
+            card: RwSignal::new(None),
             choices: RwSignal::new(choices),
             look: RwSignal::new(link.look),
             problems: RwSignal::default(),
@@ -118,6 +125,15 @@ impl State {
         self.hurry.set_value(true);
     }
 
+    /// The mouse came to rest on a thing, or moved on.
+    fn rest(self, on: Option<(ThingId, [f64; 2])>) {
+        self.rested.set_value(on);
+        if on.is_none() {
+            put(self.card, None);
+        }
+        self.hurry.set_value(true);
+    }
+
     fn tell_time(self) {
         let read = |player: &Player| (player.shown(), player.is_playing(), player.speed());
         let (t, is_playing, speed) = self.player.with_value(read);
@@ -125,6 +141,16 @@ impl State {
         put(self.is_playing, is_playing);
         put(self.speed, speed);
     }
+}
+
+/// What is told about the thing the mouse rests on.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Card {
+    /// Where the mouse is, in pixels from the left and top of the map.
+    pub(crate) at: [f64; 2],
+    /// Whether that is in the right and in the lower half of the map.
+    pub(crate) is_beyond: [bool; 2],
+    pub(crate) facts: Vec<Fact>,
 }
 
 /// Sets a state only if it changes, so that nothing is drawn again for nothing.
@@ -152,6 +178,7 @@ struct Drawn {
     metres_per_pixel: f32,
     picked: Vec<ThingId>,
     choices: Choices,
+    places: Rc<[PlaceName]>,
 }
 
 /// What a person can choose of each plugin that is on.
@@ -176,6 +203,9 @@ pub(crate) struct Stage {
     is_loaded: Cell<bool>,
     drawn: RefCell<Option<Drawn>>,
     glide: RefCell<Glide>,
+    names: RefCell<Names>,
+    /// The men of each marker of the last picture.
+    markers: RefCell<BTreeMap<ThingId, Arc<[u32]>>>,
     /// The person's system asks for less motion.
     is_still: bool,
     problems: RefCell<Vec<Problem>>,
@@ -201,6 +231,7 @@ impl Stage {
         let moved = view.clone();
         let render = Render::new(&place, move |event| match event {
             Event::Clicked(thing) => state.pick(thing),
+            Event::Rested(on) => state.rest(on),
             Event::Lost => lost.set(true),
             Event::Moved(_) => moved.set(View::Placed),
         });
@@ -230,6 +261,8 @@ impl Stage {
             is_loaded: Cell::new(false),
             drawn: RefCell::default(),
             glide: RefCell::default(),
+            names: RefCell::default(),
+            markers: RefCell::default(),
             is_still: is_still(),
             problems: RefCell::default(),
             told_ms: Cell::new(f64::NEG_INFINITY),
@@ -279,6 +312,7 @@ impl Stage {
         self.is_loaded.set(is_whole);
         if self.is_lost.replace(false) {
             self.trouble(Some(LOST));
+            self.state.rest(None);
             self.state.progress.set(None);
             self.render.take();
             self.ground.take();
@@ -302,8 +336,15 @@ impl Stage {
         let metres_per_pixel = self.metres_per_pixel();
         self.settle_pick(scenes, t, metres_per_pixel);
         let picked = state.picked.get_untracked();
+        let ground = self.ground.borrow();
+        let places = ground.as_ref().map_or_default(Ground::places);
+        // An empty list may be another one each time.
+        let is_same_places = |old: &Rc<[PlaceName]>| {
+            Rc::ptr_eq(old, &places) || (old.is_empty() && places.is_empty())
+        };
         let is_same = |drawn: &Drawn| {
             Rc::ptr_eq(&drawn.scenes, scenes)
+                && is_same_places(&drawn.places)
                 && (drawn.t, &drawn.picked) == (t, &picked)
                 && drawn.metres_per_pixel.to_bits() == metres_per_pixel.to_bits()
                 && state
@@ -341,6 +382,9 @@ impl Stage {
             }
         }
         let mut picture = Picture::join(parts, &self.book, &picked);
+        self.follow_rest(&picture);
+        let mut names = self.names.borrow_mut();
+        names.step(metres_per_pixel, &places, &mut picture);
         glide.step(
             now_ms(),
             is_jump || self.is_still,
@@ -355,12 +399,30 @@ impl Stage {
             metres_per_pixel,
             picked,
             choices: state.choices.get_untracked(),
+            places,
         });
         if let Some(render) = &*render {
             self.first_view(render, &picture);
+            let labels = picture.spots().iter().flatten().count();
+            let names = format!("{labels} {}", picture.places().len());
             render.draw(picture);
-            // Fails only for a wrong name.
+            // Fail only for a wrong name.
+            let _ = self.place.set_attribute("data-names", &names);
             let _ = self.place.set_attribute("data-shows", &t.ms().to_string());
+        }
+    }
+
+    /// Keeps the card with what the mouse rests on, or lets it go when that is not there any more.
+    fn follow_rest(&self, picture: &Picture) {
+        let before = self.markers.replace(picture.markers().collect());
+        let rested = self.state.rested;
+        let Some((thing, at)) = rested.with_value(|rested| *rested) else {
+            return;
+        };
+        let men = before.get(&thing).map_or(&[][..], |men| men);
+        match picture.follow(thing, men) {
+            Some(thing) => rested.set_value(Some((thing, at))),
+            None => self.state.rest(None),
         }
     }
 
@@ -438,6 +500,7 @@ impl Stage {
         );
         if let Some(scenes) = scenes {
             put(state.facts, self.facts(t, scenes));
+            put(state.card, self.card(t, scenes));
             put(state.problems, self.problems.borrow().clone());
         }
         let ground = self.ground.borrow();
@@ -445,13 +508,35 @@ impl Stage {
     }
 
     fn facts(&self, t: MissionTime, scenes: &Scenes) -> Vec<Fact> {
+        self.ask_all(t, scenes, |scene, now| scene.about(now))
+    }
+
+    fn card(&self, t: MissionTime, scenes: &Scenes) -> Option<Card> {
+        let (thing, at) = self.state.rested.with_value(|rested| *rested)?;
+        let facts = self.ask_all(t, scenes, |scene, now| scene.brief(now, thing));
+        let screen = self.render.borrow().as_ref()?.screen();
+        let card = Card {
+            at,
+            is_beyond: [at[0] > screen.width / 2.0, at[1] > screen.height / 2.0],
+            facts,
+        };
+        (!card.facts.is_empty()).then_some(card)
+    }
+
+    /// What all plugins say, below each other.
+    fn ask_all(
+        &self,
+        t: MissionTime,
+        scenes: &Scenes,
+        ask: impl Fn(&dyn Scene, &Now<'_>) -> Vec<Fact>,
+    ) -> Vec<Fact> {
         let picked = self.state.picked.get_untracked();
         let mut facts = Vec::new();
         for (plugin, scene) in &scenes.made {
             if let Ok(scene) = scene {
                 let settings = self.settings(*plugin);
                 let now = Now::new(t, self.metres_per_pixel(), &picked, &settings);
-                facts.extend(scene.about(&now));
+                facts.extend(ask(&**scene, &now));
             }
         }
         facts

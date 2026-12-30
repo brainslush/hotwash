@@ -13,7 +13,7 @@ use crate::api::now_ms;
 use crate::render::Render;
 use crate::{
     choose, contour_step, contours, exact_rocks, paint, Camera, Contours, Grid, Look, MapNote,
-    PieceHeights, PieceId, Screen, Shapes, Wanted,
+    PieceHeights, PieceId, PlaceName, Screen, Shapes, Wanted,
 };
 
 /// How much of the map is kept beside what is in view.
@@ -88,6 +88,7 @@ struct Shown {
     lines: Option<(u16, Vec<PieceId>)>,
     line_pieces: BTreeMap<(u16, PieceId), Contours>,
     shapes: Option<(Vec<PieceId>, Option<Vec<PieceId>>)>,
+    places: Rc<[PlaceName]>,
 }
 
 /// What a view needs.
@@ -253,6 +254,13 @@ impl Ground {
         shown.ground(render, map, &pieces, view, look);
         shown.lines(render, map, &pieces, view);
         shown.shapes(render, &pieces, view);
+    }
+
+    /// The named places of the shown pieces, for [`Names::step`](crate::Names::step). The same `Rc`
+    /// until they change.
+    #[must_use]
+    pub fn places(&self) -> Rc<[PlaceName]> {
+        self.shown.borrow().places.clone()
     }
 
     fn ask(&self, map: &Map, key: Key) {
@@ -431,7 +439,12 @@ impl Shown {
         if self.shapes.as_ref() != Some(&key) {
             let rocks = key.1.as_ref();
             let rocks = rocks.map(|ids| pieces.shapes(Part::Rocks, ids));
-            render.shapes(&Shapes::join(pieces.shapes(Part::Shapes, &key.0), rocks));
+            let shapes = Shapes::join(pieces.shapes(Part::Shapes, &key.0), rocks);
+            render.shapes(&shapes);
+            let places: Vec<PlaceName> = shapes.all().iter().filter_map(PlaceName::of).collect();
+            if places[..] != self.places[..] {
+                self.places = places.into();
+            }
             self.shapes = Some(key);
         }
     }

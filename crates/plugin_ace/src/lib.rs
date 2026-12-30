@@ -135,7 +135,14 @@ impl Scene for Unconscious {
     }
 
     fn about(&self, now: &Now<'_>) -> Vec<Fact> {
-        let [ThingId::Man(man)] = *now.picked() else {
+        let [thing] = *now.picked() else {
+            return Vec::new();
+        };
+        self.brief(now, thing)
+    }
+
+    fn brief(&self, now: &Now<'_>, thing: ThingId) -> Vec<Fact> {
+        let ThingId::Man(man) = thing else {
             return Vec::new();
         };
         let fact = |since: i64| Fact {

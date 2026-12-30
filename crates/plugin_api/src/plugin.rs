@@ -106,6 +106,13 @@ pub trait Scene {
         let _ = now;
         Vec::new()
     }
+
+    /// What a short card says about a thing under the mouse, whether it is picked or not. Nothing if it
+    /// does not know it.
+    fn brief(&self, now: &Now<'_>, thing: ThingId) -> Vec<Fact> {
+        let _ = (now, thing);
+        Vec::new()
+    }
 }
 
 /// A run's recorded tables, as the server hands them to [`Plugin::derive`].

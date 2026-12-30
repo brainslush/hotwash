@@ -11,7 +11,7 @@ use hotwash_plugin_api::arrow_array::{
 };
 use hotwash_plugin_api::view_core::{MissionTime, SampleGap};
 use hotwash_plugin_api::{
-    activate, Now, Off, Plugin, RunTables, Settings, State, SymbolBook, Tables, ThingId,
+    activate, Fact, Now, Off, Plugin, RunTables, Settings, State, SymbolBook, Tables, ThingId,
 };
 
 /// Man 2 is out from 100 to 130 s and again after an hour. Man 6 is out from 110 s and killed at 120 s; ACE
@@ -78,6 +78,16 @@ fn a_man_is_out_until_he_wakes_or_dies() {
     };
     assert_eq!(told(130_000, &[two]), 0);
     assert_eq!(told(110_000, &[two, six]), 0, "of several it says nothing");
+    let t = MissionTime::try_from(110_000).unwrap();
+    let card = |thing| scene.brief(&Now::new(t, 1.0, &[two], &settings), thing);
+    let since = |fact: &Fact| format!("{}: {}", fact.label, fact.text);
+    let six: Vec<_> = card(six).iter().map(since).collect();
+    assert_eq!(
+        six,
+        ["Unconscious since: 01:50"],
+        "also of who is not picked"
+    );
+    assert_eq!(card(ThingId::Man(1)), []);
 }
 
 #[test]

@@ -59,6 +59,36 @@ fn what_a_thing_is() {
 }
 
 #[test]
+fn a_card_is_shorter_than_the_panel() {
+    let mut run = Run {
+        vehicles: vec![(7, "east")],
+        vehicle_samples: vec![(0, 7, [0.0, 0.0], r#"[[1,"driver"]]"#)],
+        ..Run::two_groups()
+    };
+    run.kills = vec![(5_000, 3, 5, 5)];
+    for (thing, want) in [
+        (
+            ThingId::Man(1),
+            &["Name: Anna", "Group: Alpha", "Health: 75 %"][..],
+        ),
+        (
+            ThingId::Man(3),
+            &["Name: Carl", "Group: Alpha", "Health: dead"],
+        ),
+        (ThingId::Vehicle(7), &["Class: Truck", "Crew: Anna"]),
+        (ThingId::Man(99), &[]),
+    ] {
+        for picked in [&[][..], &[ThingId::Man(2)]] {
+            let facts = run.ask_picked(9_000, 1.0, picked, &[], |scene, now| {
+                scene.brief(now, thing)
+            });
+            let facts = facts.iter().map(|f| format!("{}: {}", f.label, f.text));
+            assert_eq!(facts.collect::<Vec<_>>(), want, "{thing:?}");
+        }
+    }
+}
+
+#[test]
 fn a_man_tells_his_last_hits() {
     let hits = [(9000, 1), (55_000, 1), (56_000, 1), (57_000, 1)];
     let hits = hits

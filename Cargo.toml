@@ -15,3 +15,11 @@ unsafe_code = "forbid"
 pedantic = { level = "warn", priority = -1 }
 unwrap_used = "deny"
 expect_used = "deny"
+
+# The viewer's page only (crates/app/index.html): whoever opens it has to load it first. As fast as the
+# usual build, and a fifth smaller.
+[profile.page]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
+opt-level = "s"

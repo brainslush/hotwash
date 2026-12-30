@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
-import { clickAt, clock, fight, MAP, minutesAsked, open, seen, settled, test, timeline } from "./viewer";
+import { onScreen } from "./sheet";
+import { clickAt, clock, fight, MAP, minutesAsked, NEAR, open, restAt, seen, settled, test, timeline } from "./viewer";
 
 const NOT_LOADED = /Failed to load resource/;
 
@@ -49,6 +50,59 @@ test.describe("a run as it is recorded", () => {
     await other.waitForTimeout(1000);
     expect(at(other)![1]).toBeLessThan(500);
   });
+});
+
+test("names of places depend on the zoom", async ({ page }) => {
+  // How many labels and how many places are named on the map.
+  const named = async () => (await page.locator(MAP).getAttribute("data-names"))?.split(" ").map(Number);
+  await open(page, fight(80));
+  expect((await named())?.[1]).toBe(3);
+  await open(page, "/run/fight?t=0:01:20&at=1200,1200&wide=6500");
+  expect((await named())?.[1]).toBe(0);
+});
+
+test("a card tells about the thing under the mouse", async ({ page }) => {
+  await open(page, fight(80, "&pick=man.2"));
+  const card = page.getByTestId("card");
+  await expect(card).toHaveCount(0);
+  await restAt(page, [1120, 1300]);
+  await expect(card).toHaveText(/Name\s*Anna\s*Group\s*Alpha\s*Health/);
+  await expect(page.getByTestId("picked")).toContainText("Björn");
+  await expect(page).toHaveURL(/pick=man\.2(&|$)/);
+  await page.mouse.move(700, 60);
+  await expect(card).toHaveCount(0);
+  await page.waitForTimeout(600);
+  await expect(card).toHaveCount(0);
+});
+
+test("a card keeps up with its thing and goes with it", async ({ page }) => {
+  const card = page.getByTestId("card");
+  await open(page, fight(88));
+  await restAt(page, [1350, 1250]);
+  await expect(card).toHaveText(/Egon.*Health\s*100 %/);
+  await page.keyboard.press("ArrowRight");
+  await expect(card).toHaveText(/Egon.*Health\s*dead/);
+  await page.mouse.wheel(0, 200);
+  await expect(card).toHaveCount(0);
+
+  // He gets into a vehicle, which is somebody else.
+  await open(page, fight(55));
+  await restAt(page, [1040, 1150]);
+  await expect(card).toContainText("Carl");
+  await page.keyboard.press("ArrowRight");
+  await expect(card).toHaveCount(0);
+});
+
+test("a card stays inside the map", async ({ page }) => {
+  const view: [number, number, number] = [860, 1600, 700];
+  await open(page, "/run/fight?t=0:01:20&at=860,1600&wide=700");
+  await restAt(page, [1120, 1300], view);
+  await expect(page.getByTestId("card")).toContainText("Anna");
+  const map = (await page.locator(MAP).boundingBox())!;
+  const card = (await page.getByTestId("card").boundingBox())!;
+  expect(card.x).toBeGreaterThanOrEqual(map.x);
+  expect(card.x + card.width).toBeLessThanOrEqual(map.x + map.width);
+  expect(card.y + card.height).toBeLessThanOrEqual(map.y + map.height);
 });
 
 test("a copied link opens the same moment", async ({ page, context }) => {
@@ -338,6 +392,15 @@ test.describe("on a phone", () => {
       });
       expect(small, address).toEqual([]);
     }
+  });
+
+  test("a finger picks and opens no card", async ({ page }) => {
+    await open(page, fight(80));
+    const [x, y] = await onScreen(page, [1120, 1300], NEAR, MAP);
+    await page.locator(MAP).tap({ position: { x, y } });
+    await expect(page).toHaveURL(/pick=man\.1(&|$)/);
+    await page.waitForTimeout(600);
+    await expect(page.getByTestId("card")).toHaveCount(0);
   });
 
   test("the panel opens and closes", async ({ page }) => {

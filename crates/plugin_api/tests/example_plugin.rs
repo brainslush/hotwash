@@ -9,8 +9,9 @@ use hotwash_plugin_api::arrow_array::{
 };
 use hotwash_plugin_api::view_core::{MissionTime, SampleGap};
 use hotwash_plugin_api::{
-    Change, Layer, LayerError, Lead, Load, Need, Now, Plugin, Point, Points, Read, Scene, Settings,
-    Share, State, Stress, Stroke, SymbolName, SymbolShape, TableError, Tables, ThingId, Tone,
+    Change, Fact, Layer, LayerError, Lead, Load, Need, Now, Plugin, Point, Points, Read, Scene,
+    Settings, Share, State, Stress, Stroke, SymbolName, SymbolShape, TableError, Tables, ThingId,
+    Tone,
 };
 
 /// Shows each ping for two seconds and gives the man who sent it a triangle as his symbol.
@@ -148,6 +149,15 @@ impl Scene for PingScene {
         };
         self.shown(now).map(change).collect()
     }
+
+    fn brief(&self, now: &Now<'_>, thing: ThingId) -> Vec<Fact> {
+        let sent = self.shown(now).find(|ping| ping.sender == thing);
+        let fact = |ping: &Ping| Fact {
+            label: "Ping".to_owned(),
+            text: format!("{} s ago", (now.t().ms() - ping.t) / 1000),
+        };
+        sent.map(fact).into_iter().collect()
+    }
 }
 
 /// Pings at 1 s, 2.5 s and 61 s.
@@ -211,7 +221,11 @@ fn a_change_names_the_man_and_the_symbol() {
         signs: vec![],
         stress: Stress::Normal,
     };
-    assert_eq!(scene.unwrap().changes(&now), [want]);
+    let scene = scene.unwrap();
+    assert_eq!(scene.changes(&now), [want]);
+    let card = scene.brief(&now, ThingId::Man(7));
+    assert_eq!(card.len(), 1, "{card:?}");
+    assert_eq!(scene.brief(&now, ThingId::Man(8)), []);
 }
 
 #[test]

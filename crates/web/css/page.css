@@ -56,6 +56,23 @@ html:has(.run) {
   inset: 0;
 }
 
+/* Beside the mouse, on the side with more than half of the map. */
+.card {
+  position: absolute;
+  max-width: min(20rem, calc(50% - 12px));
+  max-height: calc(50% - 12px);
+  overflow: hidden;
+  padding: var(--space-1) var(--space-2);
+  border: var(--rule);
+  background: var(--panel-bg);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.card :is(dl, dd) {
+  margin: 0;
+}
+
 .over-map {
   position: absolute;
   top: var(--space-2);
@@ -119,13 +136,13 @@ html:has(.run) {
   list-style: none;
 }
 
-.side dl {
+.facts {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 0 var(--space-3);
 }
 
-.side dt {
+.facts dt {
   color: var(--muted);
 }
 

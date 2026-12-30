@@ -15,7 +15,8 @@ use web_sys::HtmlElement;
 
 use crate::view::CELLS;
 use crate::{
-    Camera, Contours, Going, Look, Picture, PieceId, PiecePlace, Screen, ShapeKind, Shapes,
+    Camera, Contours, Going, Look, Picture, PieceId, PiecePlace, PlaceName, Screen, ShapeKind,
+    Shapes, Spot,
 };
 
 #[wasm_bindgen(module = "/js/dist/render.js")]
@@ -30,6 +31,7 @@ extern "C" {
         parent: &HtmlElement,
         moved: &Closure<dyn FnMut(f64, f64, f64)>,
         clicked: &Closure<dyn FnMut(u32, u32)>,
+        rested: &Closure<dyn FnMut(u32, u32, f64, f64)>,
         lost: &Closure<dyn FnMut()>,
     ) -> Drawing;
 
@@ -53,7 +55,7 @@ extern "C" {
     #[wasm_bindgen(method, js_name = symbolBook)]
     fn symbol_book(this: &Drawing, own: Array);
     #[wasm_bindgen(method)]
-    fn draw(this: &Drawing, layers: Array, picked: Uint32Array);
+    fn draw(this: &Drawing, layers: Array, picked: Uint32Array, places: Option<Object>);
     #[wasm_bindgen(method)]
     fn close(this: &Drawing);
 }
@@ -70,6 +72,9 @@ pub enum Event {
     Moved(Camera),
     /// The person clicked a thing, or none.
     Clicked(Option<ThingId>),
+    /// The mouse came to rest on a thing, at this place in pixels from the left and top of the map, or
+    /// none: it or the map moved on. Never for a finger.
+    Rested(Option<(ThingId, [f64; 2])>),
     /// The browser took the drawing context away, or did not give one: nothing is drawn any more.
     Lost,
 }
@@ -89,6 +94,7 @@ pub struct Render {
     book: RefCell<SymbolBook>,
     _moved: Closure<dyn FnMut(f64, f64, f64)>,
     _clicked: Closure<dyn FnMut(u32, u32)>,
+    _rested: Closure<dyn FnMut(u32, u32, f64, f64)>,
     _lost: Closure<dyn FnMut()>,
 }
 
@@ -119,7 +125,7 @@ impl Render {
             let on = on.clone();
             move |event| (on.borrow_mut())(event)
         };
-        let (moved, clicked, lost) = (tell(), tell(), tell());
+        let (moved, clicked, rested, lost) = (tell(), tell(), tell(), tell());
         let moved = Closure::new(move |east, north, wide_m| {
             moved(Event::Moved(Camera {
                 middle: [east, north],
@@ -128,8 +134,13 @@ impl Render {
         });
         let clicked =
             Closure::new(move |kind, number| clicked(Event::Clicked(thing(kind, number))));
+        let rested = Closure::new(move |kind, number, x, y| {
+            rested(Event::Rested(
+                thing(kind, number).map(|thing| (thing, [x, y])),
+            ));
+        });
         let lost = Closure::new(move || lost(Event::Lost));
-        let drawing = Drawing::new(parent, &moved, &clicked, &lost);
+        let drawing = Drawing::new(parent, &moved, &clicked, &rested, &lost);
         Ok(Self {
             drawing,
             ground: RefCell::default(),
@@ -138,6 +149,7 @@ impl Render {
             book: RefCell::default(),
             _moved: moved,
             _clicked: clicked,
+            _rested: rested,
             _lost: lost,
         })
     }
@@ -186,7 +198,7 @@ impl Render {
         self.drawing.ground(ids.collect());
     }
 
-    /// Shows these shapes of the map and no others.
+    /// Shows these shapes of the map and no others. The names of places come with a picture.
     pub fn shapes(&self, shapes: &Shapes) {
         let kinds = Object::new();
         for (kind, name) in [
@@ -196,7 +208,6 @@ impl Render {
             (ShapeKind::Building, "building"),
             (ShapeKind::Wall, "wall"),
             (ShapeKind::Rock, "rock"),
-            (ShapeKind::Place, "place"),
         ] {
             let all = || shapes.all().iter().filter(|shape| shape.kind == kind);
             let points: Vec<f32> = all()
@@ -214,7 +225,6 @@ impl Render {
             let rings = |s: &crate::Shape| JsValue::from(Uint32Array::from(&s.rings[..]));
             set(&of, "rings", all().map(rings).collect::<Array>());
             set(&of, "classes", texts(all().map(|s| &*s.class)));
-            set(&of, "names", texts(all().map(|s| &*s.name)));
             set(&kinds, name, of);
         }
         self.drawing.shapes(kinds);
@@ -272,6 +282,8 @@ impl Render {
             let mut of_plugin = before.iter().filter(|(name, _)| *name == plugin);
             !matches!(layer, Layer::Symbols(_)) && of_plugin.any(|(_, all)| all.contains(layer))
         };
+        let spots = spots_by_layer(&picture);
+        let old_spots = drawn.as_ref().map_or_default(spots_by_layer);
         let mut old = self.packed.borrow_mut();
         let mut packed = BTreeMap::new();
         let list = Array::new();
@@ -279,9 +291,12 @@ impl Render {
             for layer in layers {
                 let Some(id) = id(layer) else { continue };
                 let id = format!("{plugin}.{id}");
-                let kept = old.remove(&id).filter(|_| is_as_before(plugin, layer));
+                let of_layer = spots.get(&id).copied();
+                let kept = old.remove(&id).filter(|_| {
+                    is_as_before(plugin, layer) && old_spots.get(&id).copied() == of_layer
+                });
                 let of = kept.unwrap_or_else(|| {
-                    let of = pack(layer, &picture, &book);
+                    let of = pack(layer, &picture, &book, of_layer.unwrap_or_default());
                     set(&of, "id", &*id);
                     of
                 });
@@ -297,7 +312,7 @@ impl Render {
             let kept = old.remove(&id);
             let kept = kept.filter(|_| was_going.get(at).is_some_and(is_as_before));
             let of = kept.unwrap_or_else(|| {
-                let of = pack(&Layer::Lines(going.lines.clone()), &picture, &book);
+                let of = pack(&Layer::Lines(going.lines.clone()), &picture, &book, &[]);
                 set(&of, "id", &*id);
                 of
             });
@@ -311,7 +326,10 @@ impl Render {
             .iter()
             .map(|thing| thing_code(Some(*thing)));
         let marked: Vec<u32> = marked.flat_map(<[u32; 2]>::from).collect();
-        self.drawing.draw(list, Uint32Array::from(&marked[..]));
+        let is_new = drawn.as_ref().map(Picture::places) != Some(picture.places());
+        let places = is_new.then(|| place_names(picture.places()));
+        let marked = Uint32Array::from(&marked[..]);
+        self.drawing.draw(list, marked, places);
         *drawn = Some(picture);
     }
 }
@@ -450,14 +468,14 @@ fn id(layer: &Layer) -> Option<&'static str> {
 }
 
 /// A layer as the other side takes it.
-fn pack(layer: &Layer, picture: &Picture, book: &SymbolBook) -> Object {
+fn pack(layer: &Layer, picture: &Picture, book: &SymbolBook, spots: &[Option<Spot>]) -> Object {
     let of = Object::new();
     match layer {
         Layer::Symbols(layer) => symbols(&of, layer.entries(), picture, book),
         Layer::Lines(layer) => lines(&of, layer.entries()),
         Layer::Areas(layer) => areas(&of, layer.entries()),
         Layer::Points(layer) => points(&of, layer.entries()),
-        Layer::Labels(layer) => labels(&of, layer.entries()),
+        Layer::Labels(layer) => labels(&of, layer.entries(), spots),
         // Has no id, so it does not come here.
         _ => {}
     }
@@ -578,9 +596,41 @@ fn points(of: &Object, all: &[Point]) {
     );
 }
 
-fn labels(of: &Object, all: &[Label]) {
+/// Those that have a spot. Without any spots all are above their things.
+fn labels(of: &Object, all: &[Label], spots: &[Option<Spot>]) {
+    let spot = |at: usize| spots.get(at).copied().unwrap_or(Some(Spot::Above));
+    let shown = all.iter().enumerate();
+    let shown = shown.filter_map(|(at, label)| Some((label, spot(at)?)));
+    let shown: Vec<(&Label, Spot)> = shown.collect();
     set(of, "kind", "labels");
-    common(of, all, |l| (l.tone, l.strength), |_| None);
-    set(of, "places", places(all.iter().map(|l| &l.place)));
-    set(of, "texts", texts(all.iter().map(|l| &*l.text)));
+    common(of, &shown, |(l, _)| (l.tone, l.strength), |_| None);
+    set(of, "places", places(shown.iter().map(|(l, _)| &l.place)));
+    set(of, "texts", texts(shown.iter().map(|(l, _)| &*l.text)));
+    let offsets: Vec<f32> = shown.iter().flat_map(|(_, spot)| spot.offset()).collect();
+    set(of, "offsets", floats(&offsets));
+}
+
+/// The spots of each layer of labels, by plugin and layer.
+fn spots_by_layer(picture: &Picture) -> BTreeMap<String, &[Option<Spot>]> {
+    let mut left = picture.spots();
+    let mut by_layer = BTreeMap::new();
+    for (plugin, layers) in picture.layers() {
+        for layer in layers {
+            let Layer::Labels(all) = layer else { continue };
+            let (of_layer, others) = left.split_at(all.entries().len().min(left.len()));
+            by_layer.insert(format!("{plugin}.{}", all.id()), of_layer);
+            left = others;
+        }
+    }
+    by_layer
+}
+
+fn place_names(all: &[PlaceName]) -> Object {
+    let of = Object::new();
+    let points: Vec<f32> = all.iter().flat_map(PlaceName::place).collect();
+    set(&of, "points", floats(&points));
+    set(&of, "names", texts(all.iter().map(PlaceName::name)));
+    let sizes: Vec<f32> = all.iter().map(PlaceName::size_px).collect();
+    set(&of, "sizes", floats(&sizes));
+    of
 }

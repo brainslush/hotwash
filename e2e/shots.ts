@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { test } from "@playwright/test";
 import { VIEWER } from "./playwright.config";
 import { open } from "./sheet";
-import { fight, open as openViewer } from "./viewer";
+import { fight, open as openViewer, restAt } from "./viewer";
 
 const OUT = resolve(__dirname, "../target/shots");
 
@@ -61,9 +61,16 @@ test("shots of the page", async ({ page }) => {
       ["leaving", "t=0:03:50&at=7500,13500&wide=3500"],
       ["mixed", "t=0:11:40&at=7500,13500&wide=3500&pick=cluster.130"],
       ["mixed-later", "t=0:19:30&at=7500,13500&wide=3500"],
+      ["names", "t=0:33:50&at=7500,13500&wide=3500"],
     ]) {
       await openViewer(page, `${VIEWER}/run/meet?${view}`);
       await page.screenshot({ path: join(OUT, `page-${width}-meet-${name}.png`) });
+    }
+    if (width >= 760) {
+      await openViewer(page, `${VIEWER}${fight(110)}`);
+      await restAt(page, [1350, 1200]);
+      await page.getByTestId("card").waitFor();
+      await page.screenshot({ path: join(OUT, `page-${width}-card.png`) });
     }
     if (width < 760) {
       await page.getByTestId("open-panel").click();

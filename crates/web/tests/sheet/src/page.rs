@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use hotwash_plugin_api::view_core::MissionTime;
 use hotwash_plugin_api::{Now, Scene, Settings, SymbolBook, ThingId};
-use hotwash_web::{Camera, Event, Ground, Look, MapNote, NoWebGl2, Part, Picture, Render};
+use hotwash_web::{Camera, Event, Ground, Look, MapNote, Names, NoWebGl2, Part, Picture, Render};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
 use web_sys::{HtmlElement, UrlSearchParams};
@@ -80,7 +80,7 @@ fn sheet() {
             );
         }
         Event::Lost => say("message", LOST),
-        Event::Moved(_) => {}
+        Event::Moved(_) | Event::Rested(_) => {}
     };
     let (Some(parent), Ok(start)) = (element("map"), MissionTime::try_from(0)) else {
         return;
@@ -114,6 +114,7 @@ fn sheet() {
         let (book, _) = SymbolBook::new(&[&Sheet]);
         render.set_symbols(&book);
         let scene = (asked("things").as_deref() != Some("no")).then_some(Sheet);
+        let mut names = Names::default();
         frames(move || {
             ground.frame(&render, look, true);
             let progress = ground.progress();
@@ -134,7 +135,9 @@ fn sheet() {
                 changes: scene.changes(&now),
             };
             let parts = scene.iter().map(part).collect();
-            render.draw(Picture::join(parts, &book, now.picked()));
+            let mut picture = Picture::join(parts, &book, now.picked());
+            names.step(zoom, &ground.places(), &mut picture);
+            render.draw(picture);
         });
     });
 }

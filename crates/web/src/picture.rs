@@ -1,13 +1,15 @@
 //! One picture of all plugins: their layers, with what they change about each other's things.
 
 use std::collections::{BTreeMap, BTreeSet};
+#[cfg(target_arch = "wasm32")]
+use std::sync::Arc;
 
 use hotwash_plugin_api::{
-    Change, Entries, Entry, Layer, LayerError, Share, State, Stress, Symbol, SymbolBook,
+    Change, Entries, Entry, Label, Layer, LayerError, Share, State, Stress, Symbol, SymbolBook,
     SymbolKind, SymbolName, ThingId, Tone,
 };
 
-use crate::{Camera, Going, Screen};
+use crate::{Camera, Going, PlaceName, Screen, Spot};
 
 /// The most signs beside a thing.
 const SIGNS: usize = 3;
@@ -47,6 +49,8 @@ pub struct Picture {
     problems: Vec<Problem>,
     /// Lines from before that go, and how far the new ones have come in their place.
     pub(crate) going: Option<(f32, Vec<Going>)>,
+    spots: Vec<Option<Spot>>,
+    places: Vec<PlaceName>,
 }
 
 /// All changes of one thing together.
@@ -130,6 +134,74 @@ impl Picture {
         self.layers.iter_mut().flat_map(|(_, layers)| layers)
     }
 
+    /// The labels of all layers, each with its plugin and the id of its layer.
+    pub(crate) fn labels(&self) -> impl Iterator<Item = (&'static str, &'static str, &Label)> {
+        self.layers.iter().flat_map(|(plugin, layers)| {
+            let labels = layers.iter().filter_map(|layer| match layer {
+                Layer::Labels(all) => Some((all.id(), all.entries())),
+                _ => None,
+            });
+            labels.flat_map(move |(id, all)| all.iter().map(move |label| (*plugin, id, label)))
+        })
+    }
+
+    /// What a thing of an earlier picture is in this one, if it is still there. A marker goes by its first
+    /// man, who may leave it: of one that had these men it is the one with more than half of them.
+    #[must_use]
+    pub fn follow(&self, thing: ThingId, men: &[u32]) -> Option<ThingId> {
+        if !matches!(thing, ThingId::Cluster(_)) || men.is_empty() {
+            return self.has(thing).then_some(thing);
+        }
+        let had = |symbol: &&Symbol| {
+            let stayed = symbol.men.iter().filter(|man| men.contains(man));
+            2 * stayed.count() > men.len()
+        };
+        let mut markers = self.symbols().filter(|s| s.kind == SymbolKind::Group);
+        markers.find(had)?.thing
+    }
+
+    /// The markers and their men.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn markers(&self) -> impl Iterator<Item = (ThingId, Arc<[u32]>)> + '_ {
+        let markers = self.symbols().filter(|s| s.kind == SymbolKind::Group);
+        markers.filter_map(|marker| Some((marker.thing?, marker.men.clone())))
+    }
+
+    /// Whether a thing is on the map.
+    fn has(&self, thing: ThingId) -> bool {
+        let mut there = BTreeSet::new();
+        let layers = self.layers.iter().flat_map(|(_, layers)| layers);
+        layers.for_each(|layer| things(layer, &mut there));
+        there.contains(&thing)
+    }
+
+    pub(crate) fn symbols(&self) -> impl Iterator<Item = &Symbol> {
+        let layers = self.layers.iter().flat_map(|(_, layers)| layers);
+        let symbols = layers.filter_map(|layer| match layer {
+            Layer::Symbols(all) => Some(all.entries()),
+            _ => None,
+        });
+        symbols.flatten()
+    }
+
+    pub(crate) fn set_names(&mut self, spots: Vec<Option<Spot>>, places: Vec<PlaceName>) {
+        self.spots = spots;
+        self.places = places;
+    }
+
+    /// Where each label stands, layer by layer; none for one without room. Empty before
+    /// [`Names::step`](crate::Names::step): then all are above their things.
+    #[must_use]
+    pub fn spots(&self) -> &[Option<Spot>] {
+        &self.spots
+    }
+
+    /// The names of places that have room.
+    #[must_use]
+    pub fn places(&self) -> &[PlaceName] {
+        &self.places
+    }
+
     /// The lines from before that fade away, the older ones first.
     #[must_use]
     pub fn going(&self) -> &[Going] {
@@ -162,13 +234,8 @@ impl Picture {
     /// is no one.
     #[must_use]
     pub fn around_men(&self, on: Screen) -> Option<Camera> {
-        let layers = self.layers.iter().flat_map(|(_, layers)| layers);
-        let symbols = layers.filter_map(|layer| match layer {
-            Layer::Symbols(all) => Some(all.entries()),
-            _ => None,
-        });
-        let (dead, alive): (Vec<&Symbol>, Vec<&Symbol>) = symbols
-            .flatten()
+        let (dead, alive): (Vec<&Symbol>, Vec<&Symbol>) = self
+            .symbols()
             .partition(|symbol| symbol.state == State::Dead);
         let all = if alive.is_empty() { dead } else { alive };
         let along = |axis: usize| {

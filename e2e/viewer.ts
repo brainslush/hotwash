@@ -46,6 +46,14 @@ export async function clickAt(page: Page, place: [number, number], view = NEAR) 
   await page.locator(MAP).click({ position: { x, y } });
 }
 
+/** Rests the mouse on a place. */
+export async function restAt(page: Page, place: [number, number], view = NEAR) {
+  const [x, y] = await onScreen(page, place, view, MAP);
+  const box = (await page.locator(MAP).boundingBox())!;
+  await page.mouse.move(box.x + x - 30, box.y + y);
+  await page.mouse.move(box.x + x, box.y + y, { steps: 3 });
+}
+
 export const seen = (page: Page, places: [number, number][] = []) => colours(page, places, MAP);
 
 /** The minutes asked for of the men's places, in order. */

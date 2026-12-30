@@ -9,7 +9,9 @@ use hotwash_plugin_api::{
     View,
 };
 use hotwash_plugin_core::Core;
-use hotwash_web::{ApiError, Event, Ground, NoWebGl2, Part, Picture, Render, Rows, RunDetails};
+use hotwash_web::{
+    ApiError, Event, Ground, Names, NoWebGl2, Part, Picture, Render, Rows, RunDetails,
+};
 use leptos::mount::mount_to;
 use leptos::prelude::*;
 
@@ -184,7 +186,7 @@ fn draw(
     let on = move |event| match event {
         Event::Clicked(thing) => picked.set(thing.into_iter().collect()),
         Event::Lost => say("message", LOST),
-        Event::Moved(_) => {}
+        Event::Moved(_) | Event::Rested(_) => {}
     };
     let Some(parent) = element("map") else { return };
     let render = match Render::new(&parent, on) {
@@ -198,6 +200,7 @@ fn draw(
     render.set_symbols(&book);
     let look = look();
     let mut times = Vec::new();
+    let mut names = Names::default();
     frames(move || {
         ground.frame(&render, look, true);
         let is_loading = ground.progress().is_some() || ground.missing() > 0;
@@ -227,7 +230,8 @@ fn draw(
                 changes: a.scene.changes(&now),
             }
         };
-        let picture = Picture::join(active.iter().map(part).collect(), &book, &picked);
+        let mut picture = Picture::join(active.iter().map(part).collect(), &book, &picked);
+        names.step(zoom, &ground.places(), &mut picture);
         times.push(now_ms() - start);
 
         let undrawn = picture.problems().iter();

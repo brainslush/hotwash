@@ -67,6 +67,12 @@ fn from_far_near_men_of_a_side_are_one_marker() {
         ]
     );
     assert_eq!(labels(&far), ["Alpha +1, 3", "Charlie, 2"]);
+    let names = far.iter().flat_map(|layer| match layer {
+        Layer::Labels(all) => all.entries(),
+        _ => &[],
+    });
+    let whose: Vec<_> = names.filter_map(|label| label.thing).collect();
+    assert_eq!(whose, [CLUSTER(1), CLUSTER(4)]);
     let kinds = far.iter().flat_map(|layer| match layer {
         Layer::Symbols(all) => all.entries(),
         _ => &[],
@@ -315,4 +321,20 @@ fn several_picked_men_have_a_line_for_each_squad() {
     assert_eq!(told(&men), some);
     let groups = [ThingId::Group(1), ThingId::Group(2)];
     assert_eq!(told(&groups), ["Alpha: 3 men, West", bravo]);
+}
+
+#[test]
+fn a_card_of_a_marker_tells_its_squads() {
+    let run = standing(&[
+        (1, 1, [0.0, 0.0]),
+        (2, 1, [20.0, 0.0]),
+        (3, 2, [40.0, 0.0]),
+        (4, 1, [900.0, 0.0]),
+    ]);
+    let facts = run.ask_picked(60_000, 3.0, &[], &[], |scene, now| {
+        scene.brief(now, CLUSTER(1))
+    });
+    let facts = facts.iter().map(|f| format!("{}: {}", f.label, f.text));
+    let want = ["Alpha: 2 of 3 men, West", "Bravo: 1 man, West"];
+    assert_eq!(facts.collect::<Vec<_>>(), want);
 }

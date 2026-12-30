@@ -67,6 +67,7 @@ fn label(place: [f32; 3]) -> Label {
         text: "Alpha".into(),
         tone: Tone::Plain,
         strength: Share::FULL,
+        thing: None,
     }
 }
 

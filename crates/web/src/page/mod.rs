@@ -1,6 +1,7 @@
 //! The viewer's pages.
 
 mod bar;
+mod card;
 mod keys;
 mod list;
 mod run;

@@ -243,7 +243,7 @@ metres. A layer keeps its id from picture to picture. There are five kinds:
 | `Lines` | two points or more, solid or dashed, with an arrow at the end or not, a width in pixels | above buildings |
 | `Points` | a place and a radius in metres, at least 2 pixels | with the lines |
 | `Symbols` | a `Man`, `Dead`, `Vehicle`, `Group` or a plugin's own (`Own`) with a heading and a state (`Other`, `Unconscious`, `Dead`) | above lines, as large at every zoom |
-| `Labels` | a text beside a place, shown as it is | on top |
+| `Labels` | a text beside a place, shown as it is where there is room; with the `thing` whose name it is, it gets room before those of less important things | on top |
 
 Within a kind, layers lie in the order given, and plugins in the order of the build. An entry has a
 **strength** from 0 to 1, for example for a shot that fades. One that carries a `ThingId` (a man, a
@@ -293,6 +293,10 @@ A change cannot move or hide a thing, and does nothing for one that is not on th
 **Facts** (`Scene::about`) are labels and texts about what a person picked (`Now::picked`). Every plugin
 may know something about it, not only the one that draws it. It is asked once for all picked things, so
 that it can tell of many in a few lines, or say nothing when more than one is picked.
+
+**Card** (`Scene::brief`): the few labels and texts that tell who or what the thing under the mouse is,
+picked or not. The answers of all plugins stand below each other on a small card, so say one or two
+lines, and nothing about a thing you do not know. It is asked a few times a second while the card is open.
 
 **Timeline** (`Plugin::marks`): moments of the whole run, each with a tone.
 
@@ -486,6 +490,15 @@ impl Scene for PingScene {
             stress: Stress::Normal,
         };
         self.shown(now).map(change).collect()
+    }
+
+    fn brief(&self, now: &Now<'_>, thing: ThingId) -> Vec<Fact> {
+        let sent = self.shown(now).find(|ping| ping.sender == thing);
+        let fact = |ping: &Ping| Fact {
+            label: "Ping".to_owned(),
+            text: format!("{} s ago", (now.t().ms() - ping.t) / 1000),
+        };
+        sent.map(fact).into_iter().collect()
     }
 }
 ```

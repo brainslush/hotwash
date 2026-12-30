@@ -9,6 +9,7 @@ use leptos::task::spawn_local;
 use tss_ui::{Button, ButtonLook, ButtonSize};
 
 use super::bar::Bar;
+use super::card::ThingCard;
 use super::side::Side;
 use super::{keys, tells, Failure, Loading};
 use crate::run_data::{Plugins, RunData};
@@ -124,6 +125,7 @@ fn run(opened: &Opened) -> impl IntoView {
             <h1 class="visually-hidden">{details.mission().to_owned()}</h1>
             <div class="map">
                 <div class="map-place" node_ref=place></div>
+                <ThingCard state/>
                 <div class="over-map">
                     <span class="opener">
                         <Button

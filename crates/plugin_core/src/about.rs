@@ -38,21 +38,48 @@ impl CoreScene {
             .collect()
     }
 
+    /// The least that tells who or what a thing is.
+    pub(crate) fn card(&self, now: &Now<'_>, thing: ThingId) -> Vec<Fact> {
+        let t = now.t();
+        match thing {
+            ThingId::Man(id) => {
+                let name = self.name_and_group(t, id).into_iter().flatten();
+                name.chain(self.health(t, id)).collect()
+            }
+            ThingId::Vehicle(id) => self.vehicle(t, id).unwrap_or_default(),
+            ThingId::Group(id) => self.group(t, id).unwrap_or_default(),
+            ThingId::Cluster(man) => self.squads(t, &self.men_with(now, man)),
+            // Kinds this plugin does not draw.
+            _ => Vec::new(),
+        }
+    }
+
+    /// None if the run does not have him.
+    fn name_and_group(&self, t: MissionTime, id: u32) -> Option<Vec<Fact>> {
+        let mut facts = vec![fact("Name", self.roster.name(id, t.ms())?)];
+        let group = self.roster.group_at(id, t.ms());
+        let group = group.and_then(|group| self.roster.group(group));
+        facts.extend(group.map(|group| fact("Group", &*group.callsign)));
+        Some(facts)
+    }
+
+    fn health(&self, t: MissionTime, id: u32) -> Option<Fact> {
+        self.roster.man(id)?;
+        if !self.roster.is_alive(id, t.ms()) {
+            return Some(fact("Health", "dead"));
+        }
+        let (_, newest) = self.men.get(&id)?.at(t)?;
+        let health = (1.0 - newest.damage.clamp(0.0, 1.0)) * 100.0;
+        Some(fact("Health", format!("{health:.0} %")))
+    }
+
     fn man(&self, t: MissionTime, id: u32) -> Option<Vec<Fact>> {
         let ms = t.ms();
         let man = self.roster.man(id)?;
-        let mut facts = vec![fact("Name", self.roster.name(id, ms)?)];
-        let group = self.roster.group_at(id, ms);
-        let group = group.and_then(|group| self.roster.group(group));
-        facts.extend(group.map(|group| fact("Group", &*group.callsign)));
+        let mut facts = self.name_and_group(t, id)?;
         facts.push(fact("Role", &*man.role));
         facts.push(fact("Side", side_name(self.roster.side_at(id, ms))));
-        if !self.roster.is_alive(id, ms) {
-            facts.push(fact("Health", "dead"));
-        } else if let Some((_, newest)) = self.men.get(&id).and_then(|all| all.at(t)) {
-            let health = (1.0 - newest.damage.clamp(0.0, 1.0)) * 100.0;
-            facts.push(fact("Health", format!("{health:.0} %")));
-        }
+        facts.extend(self.health(t, id));
         facts.extend(self.hits.last_of(id, ms).map(|hit| {
             let by = self.roster.call(hit.by, hit.t).unwrap_or("unknown");
             fact("Hit by", format!("{} {by}", clock(hit.t)))

@@ -276,7 +276,10 @@ impl CoreScene {
                     cluster.side,
                 )
             };
-            (symbol, label(spot(&cluster.place), text, cluster.side))
+            (
+                symbol,
+                label(cluster.thing, spot(&cluster.place), text, cluster.side),
+            )
         };
         markers.map(marker).unzip()
     }
@@ -313,8 +316,9 @@ fn spot(place: &Place) -> [f32; 3] {
     [place.x, place.y, place.z]
 }
 
-fn label(place: [f32; 3], text: String, side: Side) -> Label {
+fn label(thing: ThingId, place: [f32; 3], text: String, side: Side) -> Label {
     Label {
+        thing: Some(thing),
         place,
         text,
         tone: Tone::Side(side),
@@ -371,7 +375,12 @@ impl Scene for CoreScene {
                 ..living(SymbolKind::Vehicle, thing, &v.place, v.side)
             });
             if !v.crew.is_empty() {
-                labels.push(label(spot(&v.place), v.crew.len().to_string(), v.side));
+                labels.push(label(
+                    thing,
+                    spot(&v.place),
+                    v.crew.len().to_string(),
+                    v.side,
+                ));
             }
         }
         let (single, groups) = if is_far {
@@ -399,7 +408,7 @@ impl Scene for CoreScene {
             });
             let name = self.roster.player_name(id, t.ms());
             if let Some(name) = name.filter(|_| settings.on("names")) {
-                labels.push(label(spot(&place), name.to_owned(), side));
+                labels.push(label(thing, spot(&place), name.to_owned(), side));
             }
         }
         let fallen = chosen(settings, "fallen", || self.fallen_at(filter, t.ms()));
@@ -449,5 +458,9 @@ impl Scene for CoreScene {
 
     fn about(&self, now: &Now<'_>) -> Vec<Fact> {
         self.facts(now)
+    }
+
+    fn brief(&self, now: &Now<'_>, thing: ThingId) -> Vec<Fact> {
+        self.card(now, thing)
     }
 }

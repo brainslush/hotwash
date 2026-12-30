@@ -57,6 +57,22 @@ A click on a marker picks the men in it. They stay picked wherever they go: ever
 with one of them has a ring, and the panel tells how many men of each group they are. When men change
 markers, the markers slide apart or together, unless your system asks for less motion.
 
+## Names
+
+No name covers another. The name of a man, a vehicle or a marker stands above it, or below, to the right or
+to the left where that is free. If no side is free, the less important name is hidden until there is room:
+what is picked comes first, then markers with many men, then other men and vehicles, the texts of
+map markers, and places. Moving the map changes no name's place, zooming does. Only while markers slide apart or
+together, for half a second, can their names cross.
+
+Capitals and cities are named at every zoom, villages below 20 metres in a pixel, bays and the like
+below 10, everything else below 5. A name of a place never moves aside.
+
+Rest the mouse on a man, a vehicle or a marker for a moment and a small card tells who that is, also
+where the name is hidden: a man's name, group and health, the men of a marker by group, a vehicle's class
+and crew, and what other plugins know, such as since when he is unconscious. It keeps up while the run plays, picks
+nothing, and goes when the mouse or the map moves. A finger has no such rest: tap to pick, and the panel tells more.
+
 ## Trails, hits and kills
 
 Close up, at a metre in a pixel or less, everybody has a trail of his last 30 to 40 seconds (men in

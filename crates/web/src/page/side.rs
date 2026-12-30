@@ -136,21 +136,27 @@ fn choice(state: State, plugin: &'static str, option: Opt) -> AnyView {
     }
 }
 
-/// What the plugins know about the picked thing.
+/// Labels and texts, a line for each.
 #[component]
-fn Picked(state: State) -> impl IntoView {
+pub(super) fn Facts(facts: Vec<Fact>) -> impl IntoView {
     let fact = |Fact { label, text }: Fact| {
         view! {
             <dt>{label}</dt>
             <dd>{text}</dd>
         }
     };
+    view! { <dl class="facts">{facts.into_iter().map(fact).collect_view()}</dl> }
+}
+
+/// What the plugins know about the picked thing.
+#[component]
+fn Picked(state: State) -> impl IntoView {
     let facts = move || {
         let facts = state.facts.get();
         if facts.is_empty() {
             view! { <p class="hint">"Nothing is known about it at this time."</p> }.into_any()
         } else {
-            view! { <dl>{facts.into_iter().map(fact).collect_view()}</dl> }.into_any()
+            view! { <Facts facts/> }.into_any()
         }
     };
     let is_picked = Memo::new(move |_| !state.picked.get().is_empty());

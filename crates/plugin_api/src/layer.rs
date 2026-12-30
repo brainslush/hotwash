@@ -255,7 +255,7 @@ pub struct Point {
     pub thing: Option<ThingId>,
 }
 
-/// A text beside a place.
+/// A text beside a place, shown where there is room for it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Label {
     /// East, north and height in metres.
@@ -266,6 +266,9 @@ pub struct Label {
     pub tone: Tone,
     /// How strongly it shows.
     pub strength: Share,
+    /// Whose name it is: the more that thing matters, the sooner the label gets a place. It is not
+    /// clicked by that.
+    pub thing: Option<ThingId>,
 }
 
 fn finite<const N: usize>(place: &[f32; N]) -> bool {

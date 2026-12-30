@@ -261,6 +261,7 @@ fn labels() -> Vec<Label> {
         text: text.to_owned(),
         tone: Tone::Side(SIDES[i]),
         strength: Share::FULL,
+        thing: None,
     };
     texts.map(label).collect()
 }

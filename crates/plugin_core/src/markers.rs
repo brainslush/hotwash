@@ -202,6 +202,7 @@ impl Markers {
                             text: text.clone(),
                             tone,
                             strength: Share::FULL,
+                            thing: None,
                         });
                     }
                 }

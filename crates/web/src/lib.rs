@@ -17,6 +17,7 @@ mod inspector;
 mod link;
 mod look;
 mod minutes;
+mod names;
 #[cfg(target_arch = "wasm32")]
 mod page;
 mod picture;
@@ -51,6 +52,7 @@ pub use inspector::{Inspector, InspectorPlace};
 pub use link::{Address, Link};
 pub use look::Look;
 pub use minutes::{Span, There};
+pub use names::{Names, PlaceName, Spot};
 #[cfg(target_arch = "wasm32")]
 pub use page::start;
 pub use picture::{Part, Picture, Problem};
