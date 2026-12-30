@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use hotwash_plugin_api::arrow_array::cast::AsArray;
 use hotwash_plugin_api::arrow_array::types::{Int64Type, UInt32Type};
+use hotwash_plugin_api::view_core::SampleGap;
 use hotwash_plugin_api::Plugin;
 use hotwash_plugin_core::Core;
 use hotwash_synth::{meetings, Meeting};
@@ -160,6 +161,19 @@ fn who_passes_by_tears_nobody_out_of_a_marker() {
             let with = all.iter().find(|men| men.contains(&1)).unwrap();
             assert!(with.contains(&2), "{step} at {t} s: {all:?}");
         }
+    }
+}
+
+/// Else those who stand still would be a marker and single men by turns.
+#[test]
+fn a_run_with_rare_samples_has_everybody_at_each_mark() {
+    let mut run = Run::two_groups();
+    run.gap = SampleGap::from_seconds(30.0).unwrap();
+    run.samples.retain(|sample| sample.0 % 30_000 == 0);
+    let all = markers(&run, "m4");
+    let expected = vec![vec![1, 2, 3], vec![5]];
+    for t in (0..=180).step_by(10) {
+        assert_eq!(all.get(&t), Some(&expected), "at {t} s");
     }
 }
 

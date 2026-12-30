@@ -303,6 +303,8 @@ page decides, so a panel never sets the time itself. A panel begins with its own
 **Browser and server.** One crate serves both, split by `#[cfg(target_arch = "wasm32")]`: `panel` is
 built only for the browser, `derive` only for the server. A derived table is named
 `<plugin>.<kind>`, is listed in `derived` and may not have the name of a recorded one.
+`derive` reads the run through `RunRead`: `columns` gives a whole table, `gap` the run's longest sample
+gap, the same that `scene` gets.
 
 **Dependencies.** `hotwash_plugin_api` and `hotwash_format`; with a panel also `leptos`, for
 `wasm32` only and in the version `plugin_api` pins, since its `view!` macro does not work through a re-export:

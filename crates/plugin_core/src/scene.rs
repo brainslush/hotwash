@@ -256,9 +256,10 @@ impl CoreScene {
             let groups = self.groups_of(&cluster.men, now.t());
             let largest = groups.first();
             let first = largest.and_then(|(group, _)| self.roster.group(*group));
-            // The squad says who they are only if most of it is here.
-            let is_mixed = largest
-                .is_some_and(|(group, here)| squads.get(group).is_some_and(|all| here * 2 < *all));
+            // Among several, a squad says who they are only if most of it is here.
+            let is_few =
+                |(group, here): &(u32, usize)| squads.get(group).is_some_and(|all| here * 2 < *all);
+            let is_mixed = groups.len() > 1 && largest.is_some_and(is_few);
             let text = match (first, groups.len()) {
                 (None, _) => count.to_string(),
                 _ if is_mixed => format!("Mixed, {count}"),

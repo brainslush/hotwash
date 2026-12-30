@@ -46,11 +46,12 @@ At two and a half metres in a pixel or more, men of one side who stand together 
 whatever their group. They come together within 16 pixels and part beyond 48. In between they stay
 as they were, unless they stand much closer to others, so few change markers back and forth. The
 server works this out once for a whole run, so the same moment always looks the same. Zooming in only
-splits markers. If a run has a man less often than every 10 seconds, he stands alone in between.
+splits markers.
 
 A marker says the largest group in it, how many others, and the men: "Alpha +2, 24", or "Mixed, 6"
-when less than half of that group is there. A man of a marker who is not under it has a faint dot
-where he is, which can be clicked too. Vehicles stay on their own, with the number of men in them.
+when there are several and less than half of the largest is there. A man of a marker who is not under
+it has a faint dot where he is, which can be clicked too. Vehicles stay on their own, with the number
+of men in them.
 
 A click on a marker picks the men in it. They stay picked wherever they go: every marker and vehicle
 with one of them has a ring, and the panel tells how many men of each group they are. When men change

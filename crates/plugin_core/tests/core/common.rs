@@ -39,6 +39,7 @@ pub struct Run {
     /// Time, shooter, muzzle, azimuth, impact.
     pub shots: Vec<Shot>,
     pub markers: Vec<Marker>,
+    pub gap: SampleGap,
 }
 
 pub type Shot = (i64, u32, [f32; 2], f32, Option<[f32; 2]>);
@@ -282,7 +283,7 @@ impl Run {
         ask: impl FnOnce(&dyn Scene, &Now<'_>) -> T,
     ) -> T {
         let tables = self.tables();
-        let scene = Core.scene(&tables, SampleGap::default()).unwrap();
+        let scene = Core.scene(&tables, self.gap).unwrap();
         let settings = Settings::new(&Core.options(&tables), chosen.iter().copied());
         let t = MissionTime::try_from(ms).unwrap();
         ask(&*scene, &Now::new(t, metres_per_pixel, picked, &settings))
@@ -313,6 +314,10 @@ impl RunRead for Run {
             .filter_map(|c| schema.index_of(c).ok())
             .collect();
         Ok(vec![batch.project(&asked).unwrap()])
+    }
+
+    fn gap(&self) -> SampleGap {
+        self.gap
     }
 }
 

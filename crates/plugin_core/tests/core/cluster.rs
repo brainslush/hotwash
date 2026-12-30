@@ -104,7 +104,7 @@ fn who_is_together_changes_only_at_a_zoom_step() {
     assert_eq!(count(128.0), count(500.0), "the last step goes on");
 }
 
-/// Squads mix: one of six men says nothing of where his squad is.
+/// Squads mix: beside others, one of six men says nothing of where his squad is.
 #[test]
 fn a_marker_is_named_mixed_when_its_squads_are_elsewhere() {
     let squad = |first: u32, group, near: u32| {
@@ -115,7 +115,7 @@ fn a_marker_is_named_mixed_when_its_squads_are_elsewhere() {
         labels(&layers(&standing(&men), 60_000, 3.0, &[]))[0].clone()
     };
     assert_eq!(named(1, 1..=2), "Mixed, 2");
-    assert_eq!(named(2, 1..=1), "Mixed, 2");
+    assert_eq!(named(2, 1..=1), "Alpha, 2", "nobody else is there");
     assert_eq!(named(3, 1..=1), "Alpha, 3");
     assert_eq!(named(6, 1..=2), "Alpha +1, 12");
 }

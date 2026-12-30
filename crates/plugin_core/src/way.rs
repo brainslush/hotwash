@@ -25,7 +25,7 @@ pub(crate) struct Row {
 }
 
 /// The table: a row for every man and vehicle at each mark at which he or it was there and not
-/// killed. The run's own sample gap is not known here; the recorder's default counts.
+/// killed.
 pub(crate) fn way(run: &dyn RunRead) -> Result<RecordBatch, DeriveError> {
     table(&rows(run)?).map_err(|e| DeriveError::failed(WAY, e))
 }
@@ -47,11 +47,11 @@ pub(crate) fn rows(run: &dyn RunRead) -> Result<Vec<Row>, DeriveError> {
         tables.insert(table.into(), run.columns(table, columns)?);
     }
     let killed = killed(&tables)?;
-    let men = samples::men(&tables, SampleGap::default())?;
-    let vehicles = samples::vehicles(&tables, SampleGap::default())?;
+    let men = samples::men(&tables, run.gap())?;
+    let vehicles = samples::vehicles(&tables, run.gap())?;
     let mut rows = Vec::new();
     for (id, samples) in &vehicles {
-        for t in marks(samples, killed.get(id)) {
+        for t in marks(samples, run.gap(), killed.get(id)) {
             rows.extend(samples.track().at(t).map(|place| Row {
                 t: t.ms(),
                 id: *id,
@@ -63,7 +63,7 @@ pub(crate) fn rows(run: &dyn RunRead) -> Result<Vec<Row>, DeriveError> {
         }
     }
     for (id, samples) in &men {
-        for t in marks(samples, killed.get(id)) {
+        for t in marks(samples, run.gap(), killed.get(id)) {
             let Some((place, newest)) = samples.at(t) else {
                 continue;
             };
@@ -104,9 +104,13 @@ fn killed(tables: &Tables) -> Result<BTreeMap<u32, i64>, TableError> {
 }
 
 /// The marks from the first sample of somebody to where his last one reaches, before his kill.
-fn marks<T>(samples: &Samples<T>, killed: Option<&i64>) -> impl Iterator<Item = MissionTime> {
+fn marks<T>(
+    samples: &Samples<T>,
+    gap: SampleGap,
+    killed: Option<&i64>,
+) -> impl Iterator<Item = MissionTime> {
     let (first, last) = samples.span();
-    let until = last + i64::from(SampleGap::default().reach_ms());
+    let until = last + i64::from(gap.reach_ms());
     let until = killed.map_or(until, |killed| until.min(killed - 1));
     let marks = first.div_euclid(MARK_MS)..=until.div_euclid(MARK_MS);
     marks.filter_map(|mark| MissionTime::try_from(mark * MARK_MS).ok())

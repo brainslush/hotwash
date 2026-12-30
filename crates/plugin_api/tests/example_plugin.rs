@@ -262,6 +262,10 @@ fn a_derived_table_comes_from_the_runs_columns() {
             assert_eq!((table, columns), ("demo.ping", &["t"][..]));
             Ok(vec![pings()])
         }
+
+        fn gap(&self) -> SampleGap {
+            SampleGap::default()
+        }
     }
     let batch = Pings.derive("demo.per_minute", &Run).unwrap();
     let mut derived = Tables::default();

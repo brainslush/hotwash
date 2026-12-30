@@ -4,16 +4,12 @@ use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use hotwash_store::{Run, StoreError};
-use hotwash_view_core::SampleGap;
 use serde::Serialize;
 
 use crate::gate::{Refused, Served};
 
 /// For what may change, and for every error.
 pub(crate) const NO_CACHE: HeaderValue = HeaderValue::from_static("no-cache");
-
-/// The recorder's own default of the setting, for a run that does not have it.
-const GAP_S: f64 = 10.0;
 
 #[derive(Serialize)]
 pub(crate) struct RunList {
@@ -71,7 +67,6 @@ struct TableInfo {
 impl Details {
     pub(crate) fn new(served: &Served, rev: String) -> Self {
         let info = served.run().info();
-        let gap_s = info.gap_s.filter(|s| SampleGap::from_seconds(*s).is_ok());
         let plugins = served
             .plugins()
             .iter()
@@ -94,7 +89,7 @@ impl Details {
             world_version: info.world_version.clone(),
             t0: info.t0,
             end: info.end,
-            gap_s: gap_s.unwrap_or(GAP_S),
+            gap_s: served.gap_s(),
             plugins: plugins.collect(),
             tables: recorded.chain(derived).collect(),
             rev,

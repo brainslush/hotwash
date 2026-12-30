@@ -117,6 +117,9 @@ pub trait RunRead {
     /// # Errors
     /// [`DeriveError`] when it cannot be read.
     fn columns(&self, table: &str, columns: &[&str]) -> Result<Vec<RecordBatch>, DeriveError>;
+
+    /// The run's longest sample gap, the same that [`Plugin::scene`] gets.
+    fn gap(&self) -> SampleGap;
 }
 
 /// A derived table that could not be made.

@@ -12,6 +12,7 @@ use arrow_select::filter::filter_record_batch;
 use hotwash_format::{core_tables, Version};
 use hotwash_plugin_api::{activate, DeriveError, Plugin, RunRead, RunTables};
 use hotwash_store::{Cut, Run, StoreError, TableName};
+use hotwash_view_core::SampleGap;
 
 /// The format's own namespace, served by every build.
 const CORE: &str = "core";
@@ -20,6 +21,8 @@ const PRIVATE: &str = "uid";
 /// The most rows of one reply, in bytes in memory.
 const MAX_BYTES: usize = 32 << 20;
 const MINUTE_MS: i64 = 60_000;
+/// The recorder's own default of the setting, for a run that does not have it.
+const GAP_S: f64 = 10.0;
 
 /// Rows that are not given.
 #[derive(Debug, Clone, thiserror::Error)]
@@ -132,6 +135,13 @@ pub(crate) struct Served {
 }
 
 impl Served {
+    /// The run's setting, if it makes sense.
+    pub(crate) fn gap_s(&self) -> f64 {
+        let gap_s = self.run.info().gap_s;
+        let gap_s = gap_s.filter(|s| SampleGap::from_seconds(*s).is_ok());
+        gap_s.unwrap_or(GAP_S)
+    }
+
     pub(crate) fn new(gate: Arc<Gate>, run: Arc<Run>) -> Self {
         let plugins = run.info().plugins.iter();
         let plugins: BTreeMap<String, Version> = plugins
@@ -288,6 +298,10 @@ impl RunRead for Served {
         let name = TableName::try_from(table).map_err(|e| DeriveError::failed(table, e))?;
         self.recorded(&name, None, &|c| columns.contains(&c), usize::MAX)
             .map_err(failed)
+    }
+
+    fn gap(&self) -> SampleGap {
+        SampleGap::from_seconds(self.gap_s()).unwrap_or_default()
     }
 }
 
