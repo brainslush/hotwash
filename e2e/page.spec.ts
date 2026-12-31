@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { onScreen } from "./sheet";
 import { clickAt, clock, fight, MAP, minutesAsked, NEAR, open, restAt, seen, settled, test, timeline } from "./viewer";
 
@@ -201,6 +201,31 @@ test("the arrows and buttons go five seconds", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
 });
 
+test("holding a button goes on until it is let go", async ({ page }) => {
+  await open(page, fight(80));
+  const forth = page.getByRole("button", { name: "5 seconds forth" });
+  await forth.hover();
+  await page.mouse.down();
+  await expect(clock(page)).toHaveText(/^0:01:[45]/);
+  // Another finger, that moved the map, does not end it.
+  await page.evaluate(() => window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 99 })));
+  await expect(clock(page)).toHaveText(/^0:02:/, { timeout: 5000 });
+  // Beside the button too.
+  await page.mouse.move(400, 300);
+  await page.mouse.up();
+  const stands = await clock(page).textContent();
+  await page.waitForTimeout(700);
+  expect(await clock(page).textContent()).toBe(stands);
+  await page.getByRole("button", { name: "5 seconds back" }).press("Enter");
+  await forth.press("Enter");
+  await expect(clock(page)).toHaveText(stands!);
+  // Playing goes on after it.
+  await page.getByRole("button", { name: "Play" }).click();
+  await forth.click();
+  const goes = await clock(page).textContent();
+  await expect(clock(page)).not.toHaveText(goes!);
+});
+
 test("the keys still work after a choice with the mouse", async ({ page }) => {
   await open(page, fight(80));
   const speed = page.getByLabel("Speed");
@@ -300,6 +325,92 @@ test("a slow minute keeps the last picture", async ({ page }) => {
   go();
   await expect(page.getByTestId("wait")).toHaveText("");
   await expect.poll(async () => (await seen(page)).text).not.toBe(before);
+});
+
+for (const [name, viewport] of [
+  ["a wide screen", { width: 900, height: 700 }],
+  ["a phone", { width: 360, height: 740 }],
+] as const) {
+  test.describe(`loading on ${name}`, () => {
+    test.use({ viewport, caused: [NOT_LOADED] });
+    const boxes = async (page: Page) => [await page.locator(".map").boundingBox(), await timeline(page).boundingBox()];
+
+    test("nothing moves", async ({ page }) => {
+      let go = () => {};
+      const held = new Promise<void>((resolve) => (go = resolve));
+      await page.route(/\/tables\/core\.s\/3/, async (route) => {
+        await held;
+        await route.abort();
+      });
+      await open(page, fight(20));
+      const before = await boxes(page);
+      await timeline(page).focus();
+      await page.keyboard.press("End");
+      const wait = page.getByTestId("wait");
+      await expect(wait).toHaveText("Loading");
+      expect(await boxes(page)).toEqual(before);
+      go();
+      await expect(wait).toHaveText("The server does not answer. Trying again.");
+      expect(await boxes(page)).toEqual(before);
+      await page.unroute(/\/tables\/core\.s\/3/);
+      await expect(wait).toHaveText("");
+      expect(await boxes(page)).toEqual(before);
+    });
+
+    test("both messages can be read", async ({ page }) => {
+      await page.route(/\/tables\/core\.s\//, (route) => route.abort());
+      await page.route(/\/api\/maps\/[^/]+$/, (route) => route.abort());
+      await page.goto(fight(80));
+      const texts = [page.getByTestId("wait"), page.getByTestId("map-state")];
+      await expect(texts[0]).toHaveText("The server does not answer. Trying again.");
+      await expect(texts[1]).not.toBeEmpty();
+      const areApart = async (parts: Locator[]) => {
+        const all = await Promise.all(parts.map(async (one) => (await one.boundingBox())!));
+        const map = (await page.locator(".map").boundingBox())!;
+        for (const [i, a] of all.entries()) {
+          expect(a.x).toBeGreaterThanOrEqual(map.x);
+          expect(a.x + a.width).toBeLessThanOrEqual(map.x + map.width);
+          expect(a.y).toBeGreaterThanOrEqual(map.y);
+          expect(a.y + a.height).toBeLessThanOrEqual(map.y + map.height);
+          for (const b of all.slice(0, i)) {
+            const isApart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+            expect(isApart, JSON.stringify([a, b])).toBe(true);
+          }
+        }
+      };
+      if (viewport.width > 760) {
+        await areApart(texts);
+        return;
+      }
+      const button = page.getByTestId("open-panel");
+      await areApart([...texts, button]);
+      await button.click();
+      await areApart([...texts, button, page.getByRole("complementary", { name: "Run" })]);
+    });
+  });
+}
+
+// Firefox puts a slider back to where the drag began when it takes the finger for scrolling.
+// For a button that is held, that ends the holding.
+test("a finger on the timeline or a button never scrolls", async ({ page }) => {
+  await open(page, fight(20));
+  const all = page.locator(".timeline, .bar-buttons button");
+  const styles = await all.evaluateAll((all) => all.map((one) => getComputedStyle(one).touchAction));
+  expect(styles).toEqual(["none", "none", "none", "none"]);
+});
+
+// Else holding a button of it on a phone selects the clock beside it.
+test("the bar selects no text, the panel does", async ({ page }) => {
+  await open(page, fight(110));
+  const selects = (what: string) => page.locator(what).evaluate((one) => getComputedStyle(one).userSelect);
+  expect(await selects(".bar")).toBe("none");
+  // The kills are buttons, and yet their names can be copied.
+  const copied = await page.locator(".side").evaluate((side) => {
+    getSelection()!.selectAllChildren(side);
+    return getSelection()!.toString();
+  });
+  const kill = page.locator(".side li button").first();
+  expect(copied).toContain((await kill.innerText()).trim());
 });
 
 test("no WebGL2: timeline and kills work", async ({ page }) => {

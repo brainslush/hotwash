@@ -27,7 +27,7 @@ sha2 = "0.11"
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal"] }
 tracing = "0.1"
 tracing-subscriber = "0.3"
-tss_ui_assets = { git = "https://github.com/brainslush/tss-ui", rev = "2173228d50d98d852eec512040b1c78a83259abc" }
+tss_ui_assets = { git = "https://github.com/brainslush/tss-ui", rev = "e1cece2748bcff83a0cb9a0ded860130c578aec8" }
 zstd = { version = "0.14", default-features = false }
 
 [dev-dependencies]

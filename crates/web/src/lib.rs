@@ -34,6 +34,7 @@ mod table_page;
 mod timeline;
 mod version;
 mod view;
+mod waiting;
 mod wanted;
 
 #[cfg(target_arch = "wasm32")]
@@ -65,4 +66,5 @@ pub use table_page::TablePage;
 pub use timeline::joined_marks;
 pub use version::{choose, MapNote};
 pub use view::{exact_rocks, Camera, Grid, GridError, PieceId, PiecePlace, Screen};
+pub use waiting::{Wait, Waiting};
 pub use wanted::{Ask, Wanted};

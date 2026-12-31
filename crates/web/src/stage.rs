@@ -19,7 +19,7 @@ use crate::run_data::{RunData, Scenes};
 use crate::wanted::wait_ms;
 use crate::{
     Camera, Choices, Event, Glide, Ground, Link, Look, MapNote, Names, Part, Picture, PlaceName,
-    Player, Problem, Render, Speed,
+    Player, Problem, Render, Speed, Wait, Waiting,
 };
 
 /// How often the page is told what changes by itself. More often nobody reads it.
@@ -40,18 +40,6 @@ const NO_WEBGL2: &str = "This browser cannot draw the map (WebGL2 is missing).";
 const LOST: &str = "The browser stopped drawing. Reload the page.";
 const MAP_WAITS: &str = "The map does not load. Trying again.";
 const MAP_WRONG: &str = "The map cannot be read.";
-
-/// Whether the shown time waits for something.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) enum Wait {
-    /// Everything for it is here.
-    #[default]
-    Nothing,
-    /// Its tables are on their way.
-    Loading,
-    /// They did not come and are asked for again.
-    NoAnswer,
-}
 
 /// How many pieces of the map are here, and how many the view needs.
 type Progress = Option<(usize, usize)>;
@@ -92,7 +80,7 @@ impl State {
             is_playing: RwSignal::new(player.is_playing()),
             speed: RwSignal::new(player.speed()),
             player: StoredValue::new(player),
-            wait: RwSignal::new(Wait::Loading),
+            wait: RwSignal::default(),
             picked: RwSignal::new(link.pick.clone()),
             facts: RwSignal::default(),
             rested: StoredValue::new(None),
@@ -201,6 +189,7 @@ pub(crate) struct Stage {
     view: Rc<Cell<View>>,
     /// Whether the last picture had its tables: only then time passes.
     is_loaded: Cell<bool>,
+    waiting: RefCell<Waiting>,
     drawn: RefCell<Option<Drawn>>,
     glide: RefCell<Glide>,
     names: RefCell<Names>,
@@ -259,6 +248,7 @@ impl Stage {
             asked: Cell::new(camera),
             view,
             is_loaded: Cell::new(false),
+            waiting: RefCell::default(),
             drawn: RefCell::default(),
             glide: RefCell::default(),
             names: RefCell::default(),
@@ -310,6 +300,8 @@ impl Stage {
         let (t, speed) = player.with_value(|player| (player.t(), player.speed()));
         let (scenes, is_whole) = self.data.frame(began, t, speed);
         self.is_loaded.set(is_whole);
+        let has_trouble = !is_whole && self.data.trouble();
+        let wait = self.waiting.borrow_mut().tell(began, is_whole, has_trouble);
         if self.is_lost.replace(false) {
             self.trouble(Some(LOST));
             self.state.rest(None);
@@ -325,7 +317,7 @@ impl Stage {
                 ground.frame(render, self.state.look.get_untracked(), is_whole);
             }
         }
-        self.tell(began, t, scenes.as_deref());
+        self.tell(began, t, wait, scenes.as_deref());
         self.write_link(began, t);
         self.measure(now_ms() - began);
     }
@@ -481,7 +473,7 @@ impl Stage {
         choices.with_untracked(|choices| choices.settings(name, options))
     }
 
-    fn tell(&self, now_ms: f64, t: MissionTime, scenes: Option<&Scenes>) {
+    fn tell(&self, now_ms: f64, t: MissionTime, wait: Wait, scenes: Option<&Scenes>) {
         let state = self.state;
         let is_hurry = state.hurry.with_value(|hurry| *hurry);
         if !is_hurry && now_ms - self.told_ms.get() < TELL_MS {
@@ -490,14 +482,7 @@ impl Stage {
         state.hurry.set_value(false);
         self.told_ms.set(now_ms);
         state.tell_time();
-        put(
-            state.wait,
-            match self.is_loaded.get() {
-                true => Wait::Nothing,
-                false if self.data.trouble() => Wait::NoAnswer,
-                false => Wait::Loading,
-            },
-        );
+        put(state.wait, wait);
         if let Some(scenes) = scenes {
             put(state.facts, self.facts(t, scenes));
             put(state.card, self.card(t, scenes));

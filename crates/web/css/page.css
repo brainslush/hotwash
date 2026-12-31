@@ -73,11 +73,10 @@ html:has(.run) {
   margin: 0;
 }
 
+/* What is said about loading stands here, so that nothing moves when it comes and goes. */
 .over-map {
   position: absolute;
-  top: var(--space-2);
-  left: var(--space-2);
-  right: var(--space-2);
+  inset: var(--space-2);
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
@@ -91,13 +90,23 @@ html:has(.run) {
   pointer-events: auto;
 }
 
-.map-state {
+.messages {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.message {
   margin: 0;
   padding: 0 var(--space-2);
   background: var(--bg);
 }
 
-.map-state:empty {
+.message.trouble {
+  color: var(--err);
+}
+
+.message:empty {
   display: none;
 }
 
@@ -155,7 +164,12 @@ html:has(.run) {
   text-align: left;
 }
 
+/* A finger that holds or quickly taps something here means the time, not the text. */
 .bar {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
   grid-area: bar;
   display: flex;
   align-items: center;
@@ -169,6 +183,11 @@ html:has(.run) {
   display: flex;
 }
 
+/* A finger that slips a little while it holds a button does not scroll. */
+.bar-buttons button {
+  touch-action: none;
+}
+
 /* Every digit has one width in this font, so nothing moves while the time does. */
 .clock {
   white-space: nowrap;
@@ -178,21 +197,23 @@ html:has(.run) {
   margin: 0 1ch;
 }
 
+/* If the browser takes a finger for scrolling, Firefox puts the slider back to where it began. */
 .timeline {
   flex: 1;
   min-width: 0;
+  touch-action: none;
 }
 
 .bar select {
   width: auto;
 }
 
-.wait {
-  color: var(--err);
-}
-
-.wait:empty {
-  display: none;
+/* The kills are buttons, whose text cannot be selected, but a mouse may want to copy names. */
+@media (hover: hover) {
+  .side li button {
+    -webkit-user-select: text;
+    user-select: text;
+  }
 }
 
 @media (max-width: 760px) {
@@ -218,6 +239,20 @@ html:has(.run) {
     border-top: var(--rule);
   }
 
+  /* Then the messages stand below the panel, which gives them two lines each. */
+  .open .over-map {
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .open:has(.message:not(:empty)) .side {
+    margin-bottom: calc(2lh + 2 * var(--space-2));
+  }
+
+  .open:has(.message:not(:empty) + .message:not(:empty)) .side {
+    margin-bottom: calc(4lh + 2 * var(--space-2));
+  }
+
   .bar {
     flex-wrap: wrap;
     padding: var(--space-2);
@@ -232,10 +267,6 @@ html:has(.run) {
   .timeline {
     flex: 1 0 100%;
     order: 1;
-  }
-
-  .wait {
-    order: 2;
   }
 }
 

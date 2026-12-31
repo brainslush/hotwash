@@ -113,6 +113,29 @@ fn a_dragged_time_jumps_when_it_rests() {
 }
 
 #[test]
+fn winding_holds_the_time_and_outruns_playing() {
+    for (speed, step) in [(Speed::X10, 5000), (Speed::X20, 5000), (Speed::X60, 15_000)] {
+        let mut player = player(300_000);
+        player.set_speed(speed);
+        player.toggle();
+        player.tick(0.0, true);
+        player.wind(5000);
+        assert_eq!(player.t(), time(305_000), "a tap is one step at any speed");
+        player.tick(100.0, true);
+        assert_eq!(player.t(), time(305_000), "playing waits");
+        assert!(player.is_playing());
+        player.wind(5000);
+        assert_eq!(player.t(), time(305_000 + step), "{speed:?}");
+        player.wind(-5000);
+        assert_eq!(player.t(), time(305_000), "back is as fast");
+        player.stop_winding();
+        player.tick(200.0, true);
+        let on = i64::from(speed.times()) * 100;
+        assert_eq!(player.t(), time(305_000 + on), "then it plays on");
+    }
+}
+
+#[test]
 fn letting_go_jumps_at_once() {
     let mut player = player(100_000);
     player.drag(0.0, time(300_000));

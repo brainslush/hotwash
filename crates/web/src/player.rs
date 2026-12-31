@@ -84,11 +84,16 @@ pub struct Player {
     is_playing: bool,
     speed: Speed,
     finger: Option<Finger>,
+    /// A button that goes back or forth is held.
+    is_winding: bool,
     /// When the last picture was.
     before_ms: Option<f64>,
 }
 
 impl Player {
+    /// How often a button that is held goes a step.
+    pub const WIND_MS: u32 = 125;
+
     /// Stands at a time of a run.
     #[must_use]
     pub fn new(t0: MissionTime, end: MissionTime, at: MissionTime) -> Self {
@@ -99,6 +104,7 @@ impl Player {
             is_playing: false,
             speed: Speed::default(),
             finger: None,
+            is_winding: false,
             before_ms: None,
         };
         player.go(at);
@@ -115,7 +121,7 @@ impl Player {
             }
             return;
         }
-        if !self.is_playing || !is_loaded {
+        if !self.is_playing || !is_loaded || self.is_winding {
             return;
         }
         self.t_ms += passed * f64::from(self.speed.times());
@@ -157,6 +163,21 @@ impl Player {
     pub fn by(&mut self, ms: i64) {
         let to = self.shown().ms().saturating_add(ms).max(0);
         self.go(MissionTime::try_from(to).unwrap_or(self.t0));
+    }
+
+    /// Goes some milliseconds on or back for a button that is held: once when it is pressed, then
+    /// every [`Self::WIND_MS`] until [`Self::stop_winding`]. Until then playing waits. The steps
+    /// after the first are longer at a high speed: winding is at least twice as fast as playing.
+    pub fn wind(&mut self, by_ms: i64) {
+        let played_ms = i64::from(self.speed.times() * Self::WIND_MS);
+        let least_ms = if self.is_winding { 2 * played_ms } else { 0 };
+        self.is_winding = true;
+        self.by(by_ms.signum() * by_ms.saturating_abs().max(least_ms));
+    }
+
+    /// The button was let go.
+    pub fn stop_winding(&mut self) {
+        self.is_winding = false;
     }
 
     /// A finger on the timeline moved here.

@@ -21,7 +21,7 @@ futures-util = { version = "0.3", default-features = false, features = ["alloc"]
 gloo-net = { version = "0.6", default-features = false, features = ["http", "json"] }
 js-sys = "0.3"
 leptos = { version = "=0.8.23", features = ["csr"] }
-tss_ui = { git = "https://github.com/brainslush/tss-ui", rev = "2173228d50d98d852eec512040b1c78a83259abc" }
+tss_ui = { git = "https://github.com/brainslush/tss-ui", rev = "e1cece2748bcff83a0cb9a0ded860130c578aec8" }
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = ["AbortController", "AbortSignal", "Document", "Element", "EventTarget", "History", "HtmlDivElement", "HtmlElement", "HtmlSelectElement", "KeyboardEvent", "Location", "MediaQueryList", "Performance", "Window"] }

@@ -3,16 +3,20 @@
 use hotwash_plugin_api::view_core::MissionTime;
 use hotwash_plugin_api::{Mark, Side, Tone};
 use leptos::prelude::*;
+use leptos::task::spawn_local;
 use leptos::{ev, html};
 use tss_ui::{Button, ButtonLook, Select, SelectOption, Slider, SliderMark};
 
-use super::NO_ANSWER;
-use crate::api::now_ms;
-use crate::stage::{State, Wait};
+use crate::api::{now_ms, sleep};
+use crate::stage::State;
 use crate::{clock, joined_marks, Player, Speed};
 
 /// How far the arrows go.
 pub(super) const STEP_MS: i64 = 5000;
+/// How long a button is held before it goes on by itself.
+const HOLD_MS: f64 = 400.0;
+/// A click this soon after letting go belongs to it.
+const CLICK_MS: f64 = 300.0;
 /// The timeline moves by seconds: that is what the clock shows.
 const SECOND_MS: f64 = 1000.0;
 /// The slider's thumb: the marks have the width without it.
@@ -42,11 +46,6 @@ pub(super) fn Bar(
         let times = speed.times();
         view! { <SelectOption value=times.to_string()>{format!("{times}×")}</SelectOption> }
     });
-    let wait = move || match state.wait.get() {
-        Wait::Nothing => "",
-        Wait::Loading => "Loading",
-        Wait::NoAnswer => NO_ANSWER,
-    };
     view! {
         <div class="bar">
             <div class="bar-buttons">
@@ -77,20 +76,84 @@ pub(super) fn Bar(
             >
                 {speeds.collect_view()}
             </Select>
-            <span class="wait" role="status" data-testid="wait">
-                {wait}
-            </span>
         </div>
     }
 }
 
+/// A finger or the mouse on a button that goes on while it is held.
+#[derive(Clone, Copy)]
+struct Hold {
+    /// Counts the presses: an older one that still waits for its next step ends itself.
+    press: u32,
+    /// The finger or mouse that holds it.
+    by: Option<i32>,
+    let_go_ms: f64,
+}
+
+/// Goes a step when pressed, and on and on while held.
 #[component]
 fn Step(state: State, label: &'static str, symbol: &'static str, by_ms: i64) -> impl IntoView {
+    let hold = StoredValue::new(Hold {
+        press: 0,
+        by: None,
+        let_go_ms: f64::NEG_INFINITY,
+    });
+    let step = move || state.act(|player| player.wind(by_ms));
+    let press = move |event: ev::PointerEvent| {
+        if event.button() != 0 || !event.is_primary() {
+            return;
+        }
+        hold.update_value(|hold| {
+            hold.press += 1;
+            hold.by = Some(event.pointer_id());
+        });
+        let press = hold.with_value(|hold| hold.press);
+        step();
+        spawn_local(async move {
+            sleep(HOLD_MS).await;
+            // Nothing is held once the page is closed.
+            let is_held = move |hold: &Hold| hold.by.is_some() && hold.press == press;
+            while hold.try_with_value(is_held).unwrap_or_default() {
+                step();
+                sleep(f64::from(Player::WIND_MS)).await;
+            }
+        });
+    };
+    let let_go = move || {
+        if hold.with_value(|hold| hold.by.is_some()) {
+            hold.update_value(|hold| {
+                hold.by = None;
+                hold.let_go_ms = now_ms();
+            });
+            state.act(Player::stop_winding);
+        }
+    };
+    // Another finger may move the map meanwhile.
+    let lift = move |event: ev::PointerEvent| {
+        if hold.with_value(|hold| hold.by == Some(event.pointer_id())) {
+            let_go();
+        }
+    };
+    // On the window, since a finger may let go beside the button.
+    let listeners = [
+        window_event_listener(ev::pointerup, lift),
+        window_event_listener(ev::pointercancel, lift),
+        window_event_listener(ev::blur, move |_| let_go()),
+    ];
+    on_cleanup(move || listeners.into_iter().for_each(WindowListenerHandle::remove));
+    // The click that follows a press is that press; keys and screen readers only click.
+    let click = move || {
+        if now_ms() - hold.with_value(|hold| hold.let_go_ms) > CLICK_MS {
+            state.act(|player| player.by(by_ms));
+        }
+    };
     view! {
         <Button
             look=ButtonLook::Symbol
             label=label.to_owned()
-            on_press=move || state.act(|player| player.by(by_ms))
+            on_press=click
+            on:pointerdown=press
+            on:contextmenu=move |event| event.prevent_default()
         >
             <Symbol path=symbol/>
         </Button>

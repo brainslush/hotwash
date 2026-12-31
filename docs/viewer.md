@@ -102,7 +102,8 @@ and how many metres it shows, `look` the colours of the map, `pick` what is pick
 `<plugin>.<option>` each choice that is not the usual one. Copy it to show somebody that moment.
 Anything in it that is wrong or unknown is left out.
 
-Keys: space plays and pauses, the left and right arrows go five seconds.
+Keys: space plays and pauses, the left and right arrows go five seconds. The buttons for
+it go on while they are held, at least twice as fast as the run plays; playing waits meanwhile.
 
 ## Other plugins
 

@@ -3672,7 +3672,7 @@ dependencies = [
 [[package]]
 name = "tss_ui"
 version = "0.1.0"
-source = "git+https://github.com/brainslush/tss-ui?rev=2173228d50d98d852eec512040b1c78a83259abc#2173228d50d98d852eec512040b1c78a83259abc"
+source = "git+https://github.com/brainslush/tss-ui?rev=e1cece2748bcff83a0cb9a0ded860130c578aec8#e1cece2748bcff83a0cb9a0ded860130c578aec8"
 dependencies = [
  "leptos",
  "web-sys",
@@ -3681,7 +3681,7 @@ dependencies = [
 [[package]]
 name = "tss_ui_assets"
 version = "0.1.0"
-source = "git+https://github.com/brainslush/tss-ui?rev=2173228d50d98d852eec512040b1c78a83259abc#2173228d50d98d852eec512040b1c78a83259abc"
+source = "git+https://github.com/brainslush/tss-ui?rev=e1cece2748bcff83a0cb9a0ded860130c578aec8#e1cece2748bcff83a0cb9a0ded860130c578aec8"
 
 [[package]]
 name = "twox-hash"

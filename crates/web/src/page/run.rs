@@ -11,10 +11,10 @@ use tss_ui::{Button, ButtonLook, ButtonSize};
 use super::bar::Bar;
 use super::card::ThingCard;
 use super::side::Side;
-use super::{keys, tells, Failure, Loading};
+use super::{keys, tells, Failure, Loading, NO_ANSWER};
 use crate::run_data::{Plugins, RunData};
 use crate::stage::{Options, Stage, State};
-use crate::{ApiError, Choices, Link, Player, Problem};
+use crate::{ApiError, Choices, Link, Player, Problem, Wait};
 
 /// A run that is open.
 struct Opened {
@@ -138,12 +138,31 @@ fn run(opened: &Opened) -> impl IntoView {
                             "Panel"
                         </Button>
                     </span>
-                    <MapState state/>
+                    <div class="messages">
+                        <RunState state/>
+                        <MapState state/>
+                    </div>
                 </div>
             </div>
             {side}
             {bar}
         </main>
+    }
+}
+
+/// Whether the shown time waits for its tables. Over the map, where it moves nothing.
+#[component]
+fn RunState(state: State) -> impl IntoView {
+    let text = move || match state.wait.get() {
+        Wait::Nothing => "",
+        Wait::Loading => "Loading",
+        Wait::NoAnswer => NO_ANSWER,
+    };
+    let is_trouble = move || state.wait.get() == Wait::NoAnswer;
+    view! {
+        <p class="message" class:trouble=is_trouble role="status" data-testid="wait">
+            {text}
+        </p>
     }
 }
 
@@ -157,8 +176,9 @@ fn MapState(state: State) -> impl IntoView {
             Some(format!("Loading map {here} of {all}"))
         })
     };
+    let is_trouble = move || state.trouble.get().is_some();
     view! {
-        <p class="map-state" role="status" data-testid="map-state">
+        <p class="message" class:trouble=is_trouble role="status" data-testid="map-state">
             {text}
         </p>
     }

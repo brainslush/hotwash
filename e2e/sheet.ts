@@ -12,7 +12,8 @@ export type Colour = [number, number, number];
 
 /** The map as it is on the screen: how many colours it has, and those at some places in pixels. */
 export async function colours(page: Page, places: [number, number][] = [], map = "#map"): Promise<{ at: Colour[]; count: number; text: string }> {
-  const text = (await page.locator(map).screenshot()).toString("base64");
+  // Without what is said about loading: it lies over the map and is not the picture.
+  const text = (await page.locator(map).screenshot({ style: ".messages { visibility: hidden; }" })).toString("base64");
   const seen = await page.evaluate(async ({ text, places }) => {
     const image = await createImageBitmap(await (await fetch("data:image/png;base64," + text)).blob());
     const context = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
