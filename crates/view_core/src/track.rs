@@ -162,7 +162,9 @@ const JUMP_M: f64 = 50.0;
 /// Whether `to`, `span` ms later, is too far from where `last` was heading.
 fn jumps(last: &Sample, to: &Sample, span: i64) -> bool {
     let (x, y) = expected(last, span);
-    (f64::from(to.x) - x).hypot(f64::from(to.y) - y) > JUMP_M
+    let (east, north) = (f64::from(to.x) - x, f64::from(to.y) - y);
+    // Asked for everybody in every picture, and `hypot` is slow in a browser.
+    east * east + north * north > JUMP_M * JUMP_M
 }
 
 /// East and north `since` ms after a sample, on with its velocity.

@@ -171,19 +171,29 @@ export class Drawing {
     this.deck.finalize();
   }
 
+  /** The size of the map. It is asked for several times in a picture, and each time the browser may
+   * have to lay out the page again: so it is kept until the code that asks is through. */
+  size() {
+    if (!this.known) {
+      this.known = [this.parent.clientWidth, this.parent.clientHeight];
+      queueMicrotask(() => (this.known = null));
+    }
+    return this.known;
+  }
+
   shorter() {
-    return Math.max(Math.min(this.parent.clientWidth, this.parent.clientHeight), 1);
+    return Math.max(Math.min(...this.size()), 1);
   }
 
   camera() {
     const [east, north] = this.view.target;
-    return [east, north, this.shorter() / 2 ** this.view.zoom, this.parent.clientWidth, this.parent.clientHeight];
+    return [east, north, this.shorter() / 2 ** this.view.zoom, ...this.size()];
   }
 
   lookAt(east, north, wide) {
     // The zoom depends on the size, which the element may not have yet.
-    const { clientWidth, clientHeight } = this.parent;
-    this.waiting = clientWidth && clientHeight ? null : [east, north, wide];
+    const [width, height] = this.size();
+    this.waiting = width && height ? null : [east, north, wide];
     const zoom = Math.min(Math.max(Math.log2(this.shorter() / wide), this.view.minZoom), this.view.maxZoom);
     this.view = { ...this.view, target: [east, north, 0], zoom, transitionDuration: 0 };
     this.deck.setProps({ viewState: this.view });
@@ -309,14 +319,21 @@ export class Drawing {
     const layers = { areas: [], lines: [], symbols: [], labels: [] };
     for (const of of this.list) {
       of.length = of.tones.length;
-      const pick = { pickable: of.things.some((n, i) => i % 2 === 0 && n > 0), things: of.things };
-      if (!this.made.has(of)) this.made.set(of, this[of.kind](of, pick));
+      let made = this.made.get(of);
+      if (!made) {
+        const pick = { pickable: of.things.some((n, i) => i % 2 === 0 && n > 0), things: of.things };
+        made = this[of.kind](of, pick);
+        this.made.set(of, made);
+      }
       // A layer that fades keeps what it has on the graphics card.
-      const made = this.made.get(of);
-      if (made.some((layer) => layer.props.opacity !== of.opacity)) this.made.set(of, made.map((layer) => layer.clone({ opacity: of.opacity })));
-      layers[of.kind === "points" ? "lines" : of.kind].push(...this.made.get(of));
+      if (made.some((layer) => layer.props.opacity !== of.opacity)) {
+        made = made.map((layer) => layer.clone({ opacity: of.opacity }));
+        this.made.set(of, made);
+      }
+      layers[of.kind === "points" ? "lines" : of.kind].push(...made);
       if (this.picked.size && (of.kind === "symbols" || of.kind === "points")) {
-        const at = Array.from({ length: of.length }, (_, i) => i).filter((i) => of.marked?.[i] || this.picked.has(code(of.things, i)));
+        const at = [];
+        for (let i = 0; i < of.length; i++) if (of.marked?.[i] || this.picked.has(code(of.things, i))) at.push(i);
         if (at.length) layers.symbols.push(this.ring(of, at));
       }
     }

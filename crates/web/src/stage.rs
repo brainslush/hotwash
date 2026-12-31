@@ -310,7 +310,7 @@ impl Stage {
             self.ground.take();
         }
         if let Some(scenes) = &scenes {
-            self.draw(scenes, t);
+            self.draw(scenes, t, began);
         }
         if let (Some(render), Some(ground)) = (&*self.render.borrow(), &*self.ground.borrow()) {
             if self.view.get() != View::None {
@@ -322,7 +322,7 @@ impl Stage {
         self.measure(now_ms() - began);
     }
 
-    fn draw(&self, scenes: &Rc<Scenes>, t: MissionTime) {
+    fn draw(&self, scenes: &Rc<Scenes>, t: MissionTime, now_ms: f64) {
         let render = self.render.borrow();
         let state = self.state;
         let metres_per_pixel = self.metres_per_pixel();
@@ -378,7 +378,7 @@ impl Stage {
         let mut names = self.names.borrow_mut();
         names.step(metres_per_pixel, &places, &mut picture);
         glide.step(
-            now_ms(),
+            now_ms,
             is_jump || self.is_still,
             metres_per_pixel,
             &mut picture,

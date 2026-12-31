@@ -10,6 +10,7 @@ use hotwash_plugin_api::{
     Symbol, SymbolBook, SymbolKind, ThingId, Tone,
 };
 use js_sys::{Array, Float32Array, Object, Reflect, Uint32Array, Uint8Array};
+use wasm_bindgen::intern;
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlElement;
 
@@ -276,11 +277,9 @@ impl Render {
             return;
         }
         let book = self.book.borrow();
-        let before = drawn.as_ref().map_or(&[][..], Picture::layers);
-        // How a symbol looks also depends on what other plugins change about its thing.
         let is_as_before = |plugin: &str, layer: &Layer| {
-            let mut of_plugin = before.iter().filter(|(name, _)| *name == plugin);
-            !matches!(layer, Layer::Symbols(_)) && of_plugin.any(|(_, all)| all.contains(layer))
+            let before = drawn.as_ref();
+            before.is_some_and(|before| is_as_in(before, plugin, layer, &picture))
         };
         let spots = spots_by_layer(&picture);
         let old_spots = drawn.as_ref().map_or_default(spots_by_layer);
@@ -334,6 +333,24 @@ impl Render {
     }
 }
 
+/// Whether a layer looks as it did in the picture before.
+fn is_as_in(before: &Picture, plugin: &str, layer: &Layer, now: &Picture) -> bool {
+    let mut of_plugin = before.layers().iter().filter(|(name, _)| *name == plugin);
+    let is_same = of_plugin.any(|(_, all)| {
+        let of_id = all.iter().find(|old| id(old) == id(layer));
+        of_id == Some(layer)
+    });
+    // How a symbol looks also depends on what other plugins change about its thing.
+    let is_same_thing = |thing: ThingId| {
+        before.is_strong(thing) == now.is_strong(thing) && before.signs(thing) == now.signs(thing)
+    };
+    let symbols = match layer {
+        Layer::Symbols(all) => all.entries(),
+        _ => &[],
+    };
+    is_same && symbols.iter().filter_map(|s| s.thing).all(is_same_thing)
+}
+
 fn camera(drawing: &Drawing) -> (Camera, Screen) {
     let numbers = drawing.camera();
     let at = |i: usize| numbers.get(i).copied().unwrap_or(1.0);
@@ -348,9 +365,10 @@ fn camera(drawing: &Drawing) -> (Camera, Screen) {
     (camera, screen)
 }
 
-fn set(object: &Object, key: &str, value: impl Into<JsValue>) {
+/// The names are the same few in every picture, so the browser keeps them.
+fn set(object: &Object, key: &'static str, value: impl Into<JsValue>) {
     // Fails only for objects that are frozen, which these are not.
-    let _ = Reflect::set(object, &key.into(), &value.into());
+    let _ = Reflect::set(object, &intern(key).into(), &value.into());
 }
 
 fn floats(numbers: &[f32]) -> Float32Array {
@@ -438,17 +456,17 @@ fn common<T>(
 ) {
     let tones: Vec<u8> = entries.iter().map(|e| tone_code(look(e).0)).collect();
     let strengths: Vec<u8> = entries.iter().map(|e| percent(look(e).1)).collect();
-    let things: Vec<u32> = entries
+    let things = entries
         .iter()
-        .flat_map(|e| <[u32; 2]>::from(thing_code(thing(e))))
-        .collect();
+        .map(|e| <[u32; 2]>::from(thing_code(thing(e))));
+    let things: Vec<[u32; 2]> = things.collect();
     set(of, "tones", Uint8Array::from(&tones[..]));
     set(of, "strengths", Uint8Array::from(&strengths[..]));
-    set(of, "things", Uint32Array::from(&things[..]));
+    set(of, "things", Uint32Array::from(things.as_flattened()));
 }
 
 fn places<'a>(all: impl Iterator<Item = &'a [f32; 3]>) -> Float32Array {
-    floats(&all.flatten().copied().collect::<Vec<_>>())
+    floats(all.copied().collect::<Vec<_>>().as_flattened())
 }
 
 fn bytes<T>(entries: &[T], of: impl Fn(&T) -> u8) -> Uint8Array {
@@ -606,8 +624,8 @@ fn labels(of: &Object, all: &[Label], spots: &[Option<Spot>]) {
     common(of, &shown, |(l, _)| (l.tone, l.strength), |_| None);
     set(of, "places", places(shown.iter().map(|(l, _)| &l.place)));
     set(of, "texts", texts(shown.iter().map(|(l, _)| &*l.text)));
-    let offsets: Vec<f32> = shown.iter().flat_map(|(_, spot)| spot.offset()).collect();
-    set(of, "offsets", floats(&offsets));
+    let offsets: Vec<[f32; 2]> = shown.iter().map(|(_, spot)| spot.offset()).collect();
+    set(of, "offsets", floats(offsets.as_flattened()));
 }
 
 /// The spots of each layer of labels, by plugin and layer.
