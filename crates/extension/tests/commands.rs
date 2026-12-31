@@ -821,7 +821,7 @@ fn an_unknown_shooter_is_zero_or_null() {
 }
 
 #[test]
-fn a_client_sends_only_its_three_kinds() {
+fn a_client_sends_only_its_four_kinds() {
     let tmp = tempfile::tempdir().unwrap();
     let ext = hotwash::extension().testing();
     let run = start_with_client(&ext, tmp.path());
@@ -881,4 +881,35 @@ fn a_row_its_table_refuses_is_not_counted_as_written() {
     assert_eq!(st["clients"]["5"]["rows"], 1, "{st}");
     assert_eq!(st["clients"]["5"]["dropped"], 1, "{st}");
     stop(&ext);
+}
+
+#[test]
+fn a_clients_treatment_joins_the_servers() {
+    let tmp = tempfile::tempdir().unwrap();
+    let ext = hotwash::extension().testing();
+    let run = start_with_client(&ext, tmp.path());
+    let def = r#"{"name":"ace.treat","version":"1.1","columns":[{"name":"t","type":"I64"},{"name":"unit","type":"U32"},{"name":"medic","type":"U32","nullable":true},{"name":"what","type":"Str"},{"name":"item","type":"Str","nullable":true},{"name":"part","type":"Str","nullable":true},{"name":"done","type":"Bool"},{"name":"src","type":"U32","nullable":true},{"name":"arrived","type":"I64","nullable":true}]}"#;
+    assert_eq!(call(&ext, "register", &[def]).1, 0);
+    // Machine 5 owns neither: a person who controls another machine's man (Zeus). Machine 6 does
+    // not record.
+    let of = |end: i64, item: &str| {
+        format!(r#"["treat","3500","{end}","2:1","2:2","bandage","{item}","body",true]"#)
+    };
+    client(&ext, 5, 4500, &[&of(4000, "ACE_quikclot")]);
+    client(&ext, 6, 9500, &[&of(9000, "ACE_quikclot")]);
+    push(
+        &ext,
+        10_000,
+        &[
+            r#"["treat","4400",1,nil,"bandage"]"#,
+            r#"["treat","9400",1,2,"bandage",nil,"body"]"#,
+        ],
+    );
+    let st = status_after(&ext, 2);
+    assert_eq!(st["bad"], 0, "{st}");
+    stop(&ext);
+    let p = run.join("ace.treat.parquet");
+    assert_eq!(i64s(&p, "t"), [4000, 9400]);
+    assert_eq!(u32_opts(&p, "medic"), [Some(2), Some(2)]);
+    assert_eq!(u32_opts(&p, "src"), [Some(5), None]);
 }

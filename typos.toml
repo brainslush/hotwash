@@ -2,6 +2,8 @@
 extend-exclude = ["Cargo.lock", "crates/web/js/dist/", "package-lock.json"]
 
 [default.extend-words]
+# ACE's own name of its event ace_treatmentSucceded.
+Succeded = "Succeded"
 # Arma world name: Sahrani (`sara_dbe1`).
 dbe = "dbe"
 # "PNGs" (plural of PNG), read by typos as "PN" + "Gs".

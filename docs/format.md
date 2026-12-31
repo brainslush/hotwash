@@ -545,6 +545,7 @@ record = [kind, t, value, ...]           a core table's row
 | `client` | core.client | `[t, machine, uid, version, op]`; `on` lets the machine's rows in from `t` |
 | `net` | none | `[u, netId]`: the `netId` of a man or vehicle, by which clients name him |
 | `until` | none | `[machine, t]`: the server records the machine's men again from `t`; its later rows are dropped |
+| `treat` | ace.treat | `[t, unit, medic, what, item, part]`: a treatment the server saw, `medic`, `item` and `part` `any` when unknown; written after the joining ("Treatments") |
 
 `s` and `end` are not records: samples come from frames, the end from `stop`.
 
@@ -558,6 +559,7 @@ server's SQF: `[record, ...]`, each `t` already in the server's mission time.
 | `["shot", t, netId, weapon, ammo, x, y, z, az, el]`, with `impact_x, impact_y, impact_z` after it when seen | core.shot |
 | `["hit", t, netId, instigator's netId, dmg, d]` | core.hit |
 | `["wound", t, netId, part, type, severity]`, with `shooter's netId, ammo` after it when known | ace.wound |
+| `["treat", start, end, patient's netId, medic's netId, what, item, part, done]`, `item` and `part` `any` when there is none | ace.treat, see "Treatments" |
 
 - Nobody is `""` (or nil). `src` is the machine the server saw as the sender (the engine does not
   tell for a headless client: its own word, taken only for a machine the server knows as one); `arrived` is the mission time of the arrival. A `t` after `arrived` is cut to it and counted.
@@ -567,3 +569,25 @@ server's SQF: `[record, ...]`, each `t` already in the server's mission time.
   At most 5000 rows of one machine wait.
 - `status` counts per machine under `clients`: `rows` written, `dropped` (also a row its table
   refuses, which counts as `bad` too), `clamped`, `clamp_max_ms`.
+
+### Treatments
+
+What the server saw decides that a treatment happened; what the medic's machine tells adds to it. The
+extension joins the two before a row of `ace.treat` is written, so none is there twice.
+
+- A `treat` of a client needs both men known and the machine `on` at its `end`; the sender need not own
+  the medic (a person may control another machine's man).
+- It fits what the server saw at `t` if patient and `what` are the same, the medics and the parts too
+  where the server knows them, and `t` lies from 1 s before its `end` to 5 s after it; for
+  `medicine` and `iv` the items as well. Of several the first ended one is taken, and only once. A
+  `stitch` fits from 1 s before its `start` and for each wound it closed; one under way at `t` goes
+  before one that ended. One that was broken off (`done` false) fits only as a `stitch`.
+- What the server saw without a medic does not take a `treat` that also fits something it saw with one:
+  no medic is better than a wrong one.
+- What the server saw is decided 10 s after its `t`, or at the run's end. Joined, the row has the client's `end` (for a
+  `stitch` the server's `t`), medic, item, part, and its machine and arrival in `src` and `arrived`. Alone, it has the server's values.
+- A client's `treat` that fits nothing took no effect and is dropped and counted so. One that was broken
+  off (`done` false) is written from the client alone, except `cpr`, `stitch` and `tourniquet_off`, whose
+  failing in ACE does not mean that.
+- `what` is `bandage`, `tourniquet`, `tourniquet_off`, `splint`, `medicine`, `iv`, `cpr`, `stitch` or
+  `full_heal`.

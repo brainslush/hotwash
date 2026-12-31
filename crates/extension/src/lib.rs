@@ -1,5 +1,5 @@
 //! The recorder's extension: the SQF-facing commands ([`commands`]), the push batch
-//! ([`batch`]), clients' rows ([`client`]), the movement rule ([`capture`]) and the writer thread ([`sink`]).
+//! ([`batch`]), clients' rows ([`client`]), treatments ([`treat`]), the movement rule ([`capture`]) and the writer thread ([`sink`]).
 
 pub mod batch;
 pub mod capture;
@@ -7,6 +7,7 @@ pub mod client;
 pub mod commands;
 pub mod sink;
 pub mod sqf;
+pub mod treat;
 
 use arma_rs::{arma, Extension};
 

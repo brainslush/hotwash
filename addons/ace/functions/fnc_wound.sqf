@@ -30,12 +30,16 @@ if ((_unit getVariable ["hotwash_ace_r", ""]) != hotwash_ace_run) then {
     _unit setVariable ["hotwash_ace_w", createHashMap];
     _unit setVariable ["hotwash_ace_b", +_band];
     _unit setVariable ["hotwash_ace_c", createHashMap];
-    hotwash_ace_watch pushBack _unit;
+    ADD_TO_HALF(hotwash_ace_watch,_unit);
 };
 private _old = _unit getVariable "hotwash_ace_w";
 private _oldBand = _unit getVariable ["hotwash_ace_b", 0];
+// On the server his care is followed from his first wound on (fnc_care).
+if (isServer && { (_unit getVariable ["hotwash_ace_cr", ""]) != hotwash_ace_run }) then { [_unit, false] call hotwash_ace_fnc_careOn };
 // Nothing changed (most reads): no work. isEqualTo compares hash maps by content.
 if (_now isEqualTo _old && { _band isEqualTo _oldBand }) exitWith {};
+// His state is read at his next turn: what ACE changes with the wounds may arrive a moment later.
+if (isServer) then { (_unit getVariable ["hotwash_ace_q", []]) set [2, time + 0.3] };
 _unit setVariable ["hotwash_ace_w", +_now];
 _unit setVariable ["hotwash_ace_b", +_band];
 if (_band isEqualType 0) then { _band = createHashMap };

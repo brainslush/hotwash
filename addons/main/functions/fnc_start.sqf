@@ -183,6 +183,9 @@ isNil {
         }],
         addMissionEventHandler ["EntityRespawned", {
             params ["_new", "_old"];
+            // The engine gives the new man every variable of the old one, on this machine too: without
+            // these he is a man not seen yet, and gets a number of his own (fnc_unit).
+            { _new setVariable [_x, nil] } forEach ["hotwash_u", hotwash_nv, "hotwash_last", "hotwash_ug", "hotwash_us", "hotwash_own", "hotwash_eh"];
             hotwash_new pushBack _new;
             hotwash_respawns pushBack [NOW_MS, _new, _old];
         }],

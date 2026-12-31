@@ -16,7 +16,7 @@ use hotwash_writer::{EndReason, Row, RunMeta, RunWriter, TableId, WriterOpts};
 
 use crate::batch::{self, Record};
 use crate::capture::{Capture, Rule};
-use crate::client::{Clients, Stats};
+use crate::client::{self, Clients, Stats};
 use crate::sqf::Value as Sqf;
 
 /// Batches, clients' messages and registrations the queue holds: about four minutes of a server
@@ -430,8 +430,8 @@ impl Writer {
         }
     }
 
-    /// Keeps what a record says about clients and owners; whether that is all it is for
-    /// (`net`, `until`: no row).
+    /// Keeps what a record says about clients, owners and treatments; whether that is all it is
+    /// for (`net`, `until`, `treat`: no row of its own).
     fn note(&mut self, kind: &str, items: &[Sqf]) -> Result<bool, String> {
         match (kind, items) {
             ("net", [u, net]) => {
@@ -441,6 +441,10 @@ impl Writer {
             }
             ("until", [machine, t]) => {
                 self.clients.until(batch::u32_of(machine)?, batch::time(t)?);
+                Ok(true)
+            }
+            ("treat", items) => {
+                self.clients.seen(client::seen(items)?);
                 Ok(true)
             }
             ("net" | "until", _) => Err("not two values".into()),
@@ -466,9 +470,11 @@ impl Writer {
                 .get(r.table)
                 .or_else(|| self.plugins.iter().find(|(_, def)| def.name == r.table));
             let row = table
-                .ok_or_else(|| format!("client {}: no table {}", r.machine, r.table))
+                .ok_or_else(|| format!("no table {} for a client's row", r.table))
                 .and_then(|(id, def)| Ok((*id, batch::row(def, r.values)?)));
-            self.clients.count(machine, row.is_ok());
+            if let Some(machine) = machine {
+                self.clients.count(machine, row.is_ok());
+            }
             match row {
                 Ok((id, row)) => self.write(id, row),
                 Err(why) => self.bad(&why),

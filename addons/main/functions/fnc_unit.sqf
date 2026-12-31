@@ -36,9 +36,14 @@ if (_man) then {
     _g setVariable ["hotwash_gsides", nil];
     if (alive _o) then {
         hotwash_men pushBack _o;
+        // A man who respawned may still have the old one's handlers: only his own count.
         _o setVariable ["hotwash_eh", [
-            _o addEventHandler ["FiredMan", { _this call hotwash_fnc_fired }],
-            _o addEventHandler ["Hit", { _this call hotwash_fnc_hit }]
+            _o addEventHandler ["FiredMan", {
+                if (_thisEventHandler == (((_this select 0) getVariable ["hotwash_eh", [-1, -1]]) select 0)) then { _this call hotwash_fnc_fired };
+            }],
+            _o addEventHandler ["Hit", {
+                if (_thisEventHandler == (((_this select 0) getVariable ["hotwash_eh", [-1, -1]]) select 1)) then { _this call hotwash_fnc_hit };
+            }]
         ]];
     };
 } else {

@@ -22,7 +22,7 @@ extension of its own) writes its tables itself with the `hotwash_writer` crate.
   `core.object` number; 0 for null, for what the core does not number, and when not recording.
   The first call for something not yet seen queues its core record, as the core does.
 - **Versions.** Each plugin has its own `<major>.<minor>` (design 7.2): a minor adds a nullable
-  column, anything else is a major. Every part's metadata holds the plugin and its version; at
+  column or a table, anything else is a major. Every part's metadata holds the plugin and its version; at
   the end the core lists every plugin and version in `run.json`'s `plugins`.
 - Readers ignore tables and plugins they do not know.
 
@@ -90,21 +90,34 @@ and checks its table.
 
 A PBO of its own beside the core's (`hotwash_ace.pbo`, CfgPatches `hotwash_ace`), loaded only
 with ACE medical (`skipWhenMissingDependencies`); on the server, and on a client with the mod for the wounds of
-its own men (`docs/format.md`, "Client message"). Built on the capture probe (`docs/results/2026-11-26-capture-probe.md`). Plugin
-version 1.0. Tables (each with the core's `t`, `src`, `arrived`):
+its own men and for the treatments its medics give (`docs/format.md`, "Client message", "Treatments"). Built on the capture probe (`docs/results/2026-11-26-capture-probe.md`). Plugin
+version 1.1 (1.0 had the first four tables). Tables (each with the core's `t`, `src`, `arrived`):
 
 | table | columns | from |
 |---|---|---|
 | `ace.settings` | `name` Str, `value` Json (nullable) | at the start: every `ace_medical*` CBA setting but `ace_medical_gui_*` (a checkbox as JSON `true` / `false`, a number as a number, text as a JSON string); then the rows `ace_mode` (`"basic"`, `"advanced"` or `"custom"`), `ace_version`, `ace_system` (`"ace"`) |
-| `ace.wound` | `unit` U32, `part` Str, `type` Str, `severity` Str, `shooter` U32 (nullable), `ammo` Str (nullable) | the rise of a body part's wounds of one class in `ace_medical_openWounds` (shared at once): one row per wound; `type` ACE's wound class (`Avulsion`, `VelocityWound`, ...), `severity` `minor`, `medium` or `large`; `part` `head`, `body`, `leftarm`, `rightarm`, `leftleg`, `rightleg`. Read every 0.5 s, and the frame after the server's own `ace_medical_woundReceived`. A reopened bandaged wound (its amount back from `ace_medical_bandagedWounds`) is no new wound |
+| `ace.wound` | `unit` U32, `part` Str, `type` Str, `severity` Str, `shooter` U32 (nullable), `ammo` Str (nullable) | the rise of a body part's wounds of one class in `ace_medical_openWounds` (shared at once): one row per wound; `type` ACE's wound class (`Avulsion`, `VelocityWound`, ...), `severity` `minor`, `medium` or `large`; `part` `head`, `body`, `leftarm`, `rightarm`, `leftleg`, `rightleg`. Read once a second, and the frame after the server's own `ace_medical_woundReceived`. A reopened bandaged wound (its amount back from `ace_medical_bandagedWounds`) is no new wound |
 | `ace.uncon` | `unit` U32, `on` Bool | `ace_unconscious` (global) |
 | `ace.death` | `unit` U32, `instigator` U32 (nullable), `cause` Str | `ace_killed` (global): ACE's cause (`FatalInjury:Death`, `#scripted`, ...); the instigator for the server's own man `ace_medical_lastInstigator`, else the event's (the owner's), null when nobody |
+| `ace.treat` | `unit` U32, `medic` U32 (nullable), `what` Str, `item` Str (nullable), `part` Str (nullable), `done` Bool | a treatment that ended (`docs/format.md`, "Treatments"): `bandage`, `tourniquet`, `splint`, `medicine`, `iv`, `cpr`, `full_heal` from ACE's log of the patient (`ace_medical_log_activity`, shared, its last 8 entries), `stitch` and `tourniquet_off` from the change at him. `done` false: broken off, known only from a medic's machine with the mod |
+| `ace.body` | `unit` U32, `bleeding` F32, `arrest` Bool, `tourniquets`, `fractures`, `splints`, `open` U32 | a man's state when it changes: ACE's rate of bleeding (a row for 5 %, and when it begins or ends), cardiac arrest, and for the parts of the body a bit each: head 1, body 2, leftarm 4, rightarm 8, leftleg 16, rightleg 32. `open`: wounds that are not bandaged |
+| `ace.vitals` | `unit` U32, `blood` F32 (l), `pulse` F32, `low` F32, `high` F32 (blood pressure), `pain` F32, `spo2` F32 (nullable) | every 20 s while a man has open wounds, less than 6 l of blood, is unconscious or in cardiac arrest, then once more. ACE shares another machine's men's only every 10 to 20 s |
 
 - **Shooter and ammo** of a wound come from `ace_medical_woundReceived` (within 2 s of the wound),
   which only the owner of the man gets. So they are there for the server's own men and for the men
   of a client with the mod, which then writes the rows (`src` its machine); for the men of a client
   without the mod they are null. Both machines keep up with every man's wounds, so a man who
-  changes machine is not written twice.
+  changes machine is not written twice. Limit: a wound of the last second before he changes machine can
+  be missed or there twice.
+- **Respawn:** the new man is a unit of his own (`core.respawn`), though the engine gives him all of the
+  old one's variables. What ACE still has of the old one is not recorded for him; his treatments, state
+  and vitals are from 3 s after the respawn on.
+- **Treatments:** ACE's log has the medic only by name. He is the living man of that name within 10 m;
+  nobody or two of that name: null. The part and the item come from what changed at the patient
+  within 1 s, null when that is not one. A stitch and a tourniquet taken off have a medic only from
+  his machine. The log says that a bandage was put on, also when there was nothing left to bandage.
+  Limit: when the log is full and repeats itself (the same few treatments by the same men within a
+  minute), new ones can be missed.
 - **`ace_mode`** compares the ten settings the two presets differ in
   (`tools/probes/capture_probe_presets/`): all as ACE's wiki "Basic" preset → `basic`, all as
   ACE's defaults → `advanced` (the defaults of ACE 3.21.3, read by the capture probe; an ACE that
@@ -114,11 +127,12 @@ version 1.0. Tables (each with the core's `t`, `src`, `arrived`):
   not `#scripted`) `core.kill` takes ACE's last damage source and instigator, as ACE's own
   Killed handler does; a remote man keeps `EntityKilled`'s, which with ACE already names the
   shooter (ACE kills through `setHitPointDamage` with them).
-- **Not recorded:** a man's wounds from before the run; the wounds of a corpse (from 0.25 s
-  after his `ace.death`); treatments, vitals (milestone 2).
-- **Cost:** the poll's time is in `hotwash_ace_cost` (`[polls, s, longest s]`) and added to the
-  core's handler time, so `core.server.rec_ms` counts it; a man whose wounds did not change costs
-  a compare (`isEqualTo` on hash maps compares their content). `rec_check.sh 144 acecost`
+- **Not recorded:** a man's wounds and treatments from before the run; the wounds of a corpse (from 0.25 s
+  after his `ace.death`); what is looked at only (pulse, blood pressure), body bags and graves.
+- **Cost:** the poll's time is in `hotwash_ace_cost` (`[polls, s, longest s, of it s for treatments, state and vitals]`) and added to the
+  core's handler time, so `core.server.rec_ms` counts it; the poll runs every 0.5 s and looks at half of the men,
+  at each once a second; one with whom nothing changed costs a few compares (`isEqualTo` on hash
+  maps compares their content; an array with a nil in it is never equal). `rec_check.sh 144 acecost`
   measures it.
 - **KAT** (not used yet): `hotwash_ace_fnc_system` is the seam for its detection.
 - The killer hook is inert while the run's `ace` tables are not registered.

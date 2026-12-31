@@ -17,14 +17,27 @@ fn value() -> impl Strategy<Value = String> {
 
 /// A record: often of a known kind and by the known man at a good time.
 fn record() -> impl Strategy<Value = String> {
-    let kind = prop_oneof![Just("shot"), Just("hit"), Just("wound"), Just("kill")];
+    let kind = prop_oneof![
+        Just("shot"),
+        Just("hit"),
+        Just("wound"),
+        Just("treat"),
+        Just("kill")
+    ];
     let time = prop_oneof![Just("\"4000\"".to_owned()), value()];
     let man = prop_oneof![Just("\"2:1\"".to_owned()), value()];
-    (kind, time, man, prop::collection::vec(value(), 0..12)).prop_map(|(kind, t, man, rest)| {
-        let mut items = vec![format!("\"{kind}\""), t, man];
-        items.extend(rest);
-        format!("[{}]", items.join(","))
-    })
+    let row = (kind, time, man, prop::collection::vec(value(), 0..12)).prop_map(
+        |(kind, t, man, rest)| {
+            let mut items = vec![format!("\"{kind}\""), t, man];
+            items.extend(rest);
+            format!("[{}]", items.join(","))
+        },
+    );
+    let what = prop_oneof![Just("bandage"), Just("cpr"), Just("stitch"), Just("nap")];
+    let treat = (what, any::<bool>()).prop_map(|(what, done)| {
+        format!(r#"["treat","3000","4000","2:1","2:1","{what}",any,"body",{done}]"#)
+    });
+    prop_oneof![4 => row, 1 => treat]
 }
 
 proptest! {

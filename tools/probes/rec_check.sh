@@ -47,7 +47,12 @@
 #           victim: the shooter is only in the owner's local event), ace.uncon on then off;
 #           acekillhc: ace.death instigator and core.kill killer and by the shooter; acereopen (a
 #           server man's wounds bandaged and reopened by script as ACE does): wound rows before
-#           its mark, none after; no wound rows more than 250 ms after a man's death; ace in
+#           its mark, none after; no wound rows more than 250 ms after a man's death; treatall, treathc
+#           (every kind of treatment once, on a man of the server and of the headless client): the
+#           ace.treat rows with medic, part and item, ace.body, ace.vitals; treatrow (four bandages),
+#           treattwins (two medics of one name), treatai (ACE's AI medic), treatold (treated before the
+#           recording), treatspawn, treatspawnhc (the playable slot's soldier dies and comes back:
+#           a new number, a track, shots, wounds and treatments of his own); ace in
 #           run.json's plugins; the "[hotwash_ace] hash maps compare by content: true" line.
 #   client  (client capture) N must be 0. Two headless clients at once: A with @CBA and the mod, B
 #           with @CBA alone. The server, A and B each own four shooters and four targets and count
@@ -63,7 +68,9 @@
 #           A gives up after three tries. ACE=1: ACE (PRESET) on all three
 #           machines instead of the fire: a man of each wounded through ACE, the server's and A's
 #           swapped and wounded again, two killed. Checks: who wrote each ace.wound row, its
-#           shooter and ammo (A's as the server's own, B's null), no row at a change of owner.
+#           shooter and ammo (A's as the server's own, B's null), no row at a change of owner. Then
+#           treatments by medics of A and B, A killed right after one: each once in ace.treat, A's with
+#           item, part and src, a broken off one of A, none for a second tourniquet.
 #   load    (task 13, check 2 of design 7.3) N AI fight, every HC-th group made on the headless
 #           client (HC=4, a quarter; HC=1 all; HC=0 none; HCMOD=1: with the mod, so it records
 #           its own men), 60 s warm-up, then minute windows: OFF (2) off,
@@ -78,8 +85,8 @@
 #           RSS growth over the on windows under 50 MB; core.s, core.shot and core.hit per minute.
 #   acecost (task 11) the ace mods and PRESET, N AI fight for MIN minutes (no cases, no headless
 #           client). Prints the per-minute "acecost" lines (the plugin's wound poll: polls, ms,
-#           longest) beside the core's recwin lines. Checks: ace.wound rows, the poll's time under
-#           0.5 % of the recorded minutes.
+#           longest) beside the core's recwin lines. Checks: ace.wound rows, the poll's time at most
+#           0.38 % of the recorded minutes.
 # Before it: mise run build-ext && mise run build-mod && mise run deploy (the mod $HOTWASH_MOD,
 # default @hotwash, in $ARMA_SERVER_DIR, default ~/arma3server); DuckDB from tools/dev/fetch_duckdb.sh
 # (fetched here when missing).
@@ -371,6 +378,22 @@ if [ "$MODE" = client ]; then
       late=$(q2 "$r" "select count(*) from 'ace.wound.parquet' w where unit = $m and t > (select max(t) + 1000 from 'ace.death.parquet' where unit = $m)")
       check "man $m: one death by the server, no wound after it" "$([ "$d" = 1 ] && [ "$late" = 0 ] && echo 1 || echo 0)" "$d ace.death rows, $late wounds later than 1 s after"
     done
+    # Treatments by medics of A (with the mod) and of B: what/medic/part/item/writer/done in order.
+    clt() { q2 "$r" "select json_extract(fields, '\$.$1')::uinteger from 'core.mark.parquet' where text = 'clt'"; }
+    mA=$(clt mA); mB=$(clt mB); pS=$(clt pS); pB=$(clt pB)
+    (cd "$r" && "$DUCKDB" -no-agent -c "select * from 'ace.treat.parquet' order by t") || true
+    given() { # given <patient> <comparison with the last mark>
+      q2 "$r" "select coalesce(string_agg(what || '/' || case medic when $mA then 'A' when $mB then 'B' else '-' end || '/' || coalesce(part, '-') || '/' || coalesce(item, '-')
+        || '/' || case src when $A then 'A' else coalesce(src::varchar, 'server') end || '/' || done, ' ' order by t), 'none')
+        from 'ace.treat.parquet' where unit = $1 and t $2 (select t from 'core.mark.parquet' where text = 'cltlast')"
+    }
+    got=$(given "$pS" "<")
+    exp="bandage/A/leftleg/ACE_fieldDressing/A/true bandage/B/rightleg/-/server/true tourniquet/A/leftarm/ACE_tourniquet/A/true bandage/A/leftleg/ACE_fieldDressing/A/false"
+    check "the server's patient: each treatment once, A's exact, no second tourniquet, one broken off" "$([ "$got" = "$exp" ] && echo 1 || echo 0)" "$got"
+    got=$(given "$pB" "<")
+    check "B's patient: each treatment once" "$([ "$got" = "bandage/A/leftleg/ACE_fieldDressing/A/true bandage/B/rightleg/-/server/true" ] && echo 1 || echo 0)" "$got"
+    got=$(given "$pS" ">=")
+    check "A killed right after a treatment: once" "$([ "$(wc -w <<< "$got")" = 1 ] && [[ "$got" == bandage/A/* ]] && echo 1 || echo 0)" "$got"
     exit $fail
   fi
   has() { [ -f "$1/core.client.parquet" ] && echo "'core.client.parquet'" || echo "(select 0::bigint as t, 0 as machine, '' as op where false)"; }
@@ -546,7 +569,11 @@ if [ "$MODE" = acecost ]; then
   read -r pms mins men < <(grep -a '\[ap\] [0-9.]* acecost' "$OUT" | tr -d '\r' |
     awk '{ for (i = 1; i < NF; i++) { if ($i == "poll_ms") p += $(i + 1); if ($i == "men") m = $(i + 1) } n++ } END { print p + 0, n + 0, m + 0 }')
   pct=$(awk -v p="$pms" -v n="$mins" 'BEGIN { printf "%.3f", (n > 0 ? p / (n * 60000) * 100 : 999) }')
-  check "ace poll under 0.5 %" "$(awk -v x="$pct" 'BEGIN { print (x < 0.5) ? 1 : 0 }')" "$pms ms in $mins min = $pct % (men at the end $men)"
+  # 0.28 % before treatments were recorded, and at most 0.1 % for them.
+  check "ace poll at most 0.38 %" "$(awk -v x="$pct" 'BEGIN { print (x <= 0.38) ? 1 : 0 }')" "$pms ms in $mins min = $pct % (men at the end $men)"
+  cms=$(grep -a '\[ap\] [0-9.]* acecost' "$OUT" | tr -d '\r' | awk '{ for (i = 1; i < NF; i++) if ($i == "care_ms") c += $(i + 1) } END { print c + 0 }')
+  cpct=$(awk -v p="$cms" -v n="$mins" 'BEGIN { printf "%.3f", (n > 0 ? p / (n * 60000) * 100 : 999) }')
+  echo "treatment, state and vitals: $cms ms of it = $cpct %"
   exit $fail
 fi
 
@@ -599,6 +626,54 @@ if [ "$MODE" = ace ]; then
   bad=$(q "select (select count(*) from 'ace.wound.parquet' where unit not in (select u from 'core.unit.parquet'))
            + (select count(*) from 'ace.death.parquet' where unit not in (select u from 'core.unit.parquet'))")
   check "ace ids in core.unit" "$([ "$bad" = 0 ] && echo 1 || echo 0)" "$bad wound or death rows of a man not in core.unit"
+  grep -a '\] [0-9.]* case \(lognew\|treat\)' "$OUT" | tr -d '\r' || true
+  ln=$(grep -ac 'case lognew .* PASS' "$OUT" || true)
+  check "lognew: the new entries of ACE's log" "$([ "$ln" = 4 ] && echo 1 || echo 0)" "$ln of 4"
+  # What a man's treatments are, in order: what/medic/part/item, medic M for the case's medic.
+  care() { q "select coalesce(string_agg(what || '/' || case when medic is null then '-' when medic = ${2:-0} then 'M' else 'other' end || '/' || coalesce(part, '-') || '/' || coalesce(item, '-'), ' ' order by t), 'none') from 'ace.treat.parquet' where unit = ${1:-0} and done and src is null"; }
+  # The medic of a stitch and of a tourniquet taken off is not in ACE's log.
+  all="bandage/M/leftleg/- tourniquet/M/leftleg/ACE_tourniquet tourniquet_off/-/leftleg/- splint/M/leftleg/ACE_splint medicine/M/-/ACE_morphine iv/M/-/ACE_salineIV_250 stitch/-/leftleg/- cpr/M/-/- tourniquet/M/leftleg/ACE_tourniquet full_heal/M/-/-"
+  for c in treatall treathc; do
+    p=$(am $c p); m=$(am $c m)
+    got=$(care "$p" "$m")
+    check "$c: every kind once" "$([ "$got" = "$all" ] && echo 1 || echo 0)" "$got"
+    show "select t, bleeding, arrest, tourniquets, fractures, splints, open from 'ace.body.parquet' where unit = ${p:-0} order by t"
+    bd=$(q "select max(bleeding) > 0 and bool_or(arrest) and max(tourniquets) = 16 and max(fractures) = 16 and max(splints) = 16 and max(open) = 16 from 'ace.body.parquet' where unit = ${p:-0}")
+    be=$(q "select bleeding = 0 and not arrest and tourniquets + fractures + splints + open = 0 from 'ace.body.parquet' where unit = ${p:-0} order by t desc limit 1")
+    check "$c: the state comes and goes" "$([ "$bd $be" = "true true" ] && echo 1 || echo 0)" "seen $bd, well at the end $be"
+    show "select t, blood, pulse, low, high, pain, spo2 from 'ace.vitals.parquet' where unit = ${p:-0} order by t"
+    vt=$(q "select count(*) >= 2 and min(d) >= 19500 from (select t - lag(t) over (order by t) as d from 'ace.vitals.parquet' where unit = ${p:-0})")
+    ve=$(q "select blood = 6 from 'ace.vitals.parquet' where unit = ${p:-0} order by t desc limit 1")
+    vm=$(q "select count(*) from 'ace.vitals.parquet' where unit = ${m:-0}")
+    check "$c: vitals every 20 s, a last row when well, none of a healthy man" "$([ "$vt $ve $vm" = "true true 0" ] && echo 1 || echo 0)" "apart $vt, last $ve, the medic's $vm"
+  done
+  got=$(care "$(am treatrow p)" "$(am treatrow m)")
+  check "treatrow: four bandages are four rows" "$([ "$(grep -o 'bandage/M' <<< "$got" | wc -l)" = 4 ] && [ "$(wc -w <<< "$got")" = 4 ] && echo 1 || echo 0)" "$got"
+  got=$(care "$(am treattwins p)" 0)
+  check "treattwins: no guess between two of a name" "$([ "$got" = "bandage/-/leftleg/-" ] && echo 1 || echo 0)" "$got"
+  got=$(care "$(am treatai p)" "$(am treatai m)")
+  check "treatai: ACE's AI medic is recorded" "$(case "$got" in *bandage/M/*) echo 1 ;; *) echo 0 ;; esac)" "$got"
+  got=$(care "$(am treatold p)" 0)
+  check "treatold: nothing from before the recording" "$([ "$got" = none ] && echo 1 || echo 0)" "$got"
+  # A man who comes back is a new man: with a track, shots, wounds and treatments of his own.
+  # ACE does not reset an AI that comes back on the headless client: he still has the old one's
+  # tourniquet there, so that is his state, and he is given no second one. What was done to the old
+  # one is no treatment of his.
+  for c in treatspawn treatspawnhc; do
+    want="bandage/M/leftleg/- tourniquet/M/leftleg/ACE_tourniquet"; before=0
+    [ "$c" = treatspawnhc ] && { want="bandage/M/leftleg/-"; before=1; }
+    p=$(am $c p); n=$(am $c n); m=$(am $c m); at=$(q "select t from 'core.mark.parquet' where text = '$c'")
+    rs=$(q "select count(*) from 'core.respawn.parquet' where unit = ${n:-0} and old_unit = ${p:-0} and unit <> old_unit")
+    tr=$(q "select count(*) from 'core.s.parquet' where u = ${n:-0} and t < ${at:-0}")
+    check "$c: a new number and a track" "$([ "$rs" = 1 ] && [ "$tr" -ge 1 ] && echo 1 || echo 0)" "man ${p:-?} came back as ${n:-?}: $rs respawn rows, $tr samples before his case"
+    got=$(care "$n" "$m")
+    check "$c: his treatments, none from before" "$([ "$got" = "$want" ] && echo 1 || echo 0)" "$got"
+    wn=$(q "select count(*) from 'ace.wound.parquet' where unit = ${n:-0}")
+    bf=$(q "select count(*) filter (t < ${at:-0}) || '/' || max(tourniquets) || '/' || max(open) from 'ace.body.parquet' where unit = ${n:-0}")
+    check "$c: one wound, his state as ACE has it" "$([ "$wn $bf" = "1 $before/16/16" ] && echo 1 || echo 0)" "$wn wounds, state rows before/tourniquets/open $bf"
+  done
+  sh=$(q "select count(*) from 'core.shot.parquet' where u = $(am treatspawn n)")
+  check "treatspawn: a shot of his is one row" "$([ "$sh" = 1 ] && echo 1 || echo 0)" "$sh rows of one shot"
   aplug=$(grep -c '"name": "ace"' "$run/run.json" || true)
   check "run.json lists ace" "$([ "$aplug" = 1 ] && echo 1 || echo 0)" "$aplug entries"
   echo "run.json:"
@@ -690,7 +765,7 @@ else
 fi
 # A table without rows has no file.
 rn=0; [ -f "$run/core.respawn.parquet" ] && rn=$(q "select count(*) from 'core.respawn.parquet'")
-echo "core.respawn rows (AI do not respawn; only a player pass with respawn could give one): $rn"
+echo "core.respawn rows (AI respawn only in a playable slot: ace's treatspawn): $rn"
 
 # The SQF plugin demo (tools/probes/plugin_example/demo.sqf, task 10).
 echo "demo.ping (the SQF plugin demo):"

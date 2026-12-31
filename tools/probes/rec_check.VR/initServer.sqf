@@ -426,6 +426,8 @@ ap_phaseAce = {
     ["case", "acereopen", "reopened after 1.2 s (the poll read it)", (_r getVariable ["ace_medical_openWounds", createHashMap]) getOrDefault ["leftleg", []]] call ap_log;
     sleep 2;
     ["case", "acereopen", "after 3.2 s", (_r getVariable ["ace_medical_openWounds", createHashMap]) getOrDefault ["leftleg", []]] call ap_log;
+    [_hcId] call ap_treatCases;
+    [_hcId] call ap_treatSpawn;
 
     ["hc", "want", "stop", 1] call ap_log;
     _t0 = time;
@@ -433,6 +435,183 @@ ap_phaseAce = {
     sleep 3;
     private _out = ["stop"] call hotwash_fnc_stop;
     ["rec", "stopped", _out] call ap_log;
+};
+
+// A man of the treatment cases: unarmed, and ACE's AI medic in him waits for ever (it treats nobody).
+ap_treatMan = {
+    params ["_type", "_pos"];
+    private _u = [west, _type, _pos, true] call ap_aceMan;
+    _u setVariable ["ace_medical_ai_currentTreatment", [1e10, objNull, "#wait", [], ""], true];
+    _u
+};
+// Medic _m treats _p as ACE's menu does once its bar is full.
+ap_treat = {
+    params ["_m", "_p", "_fnc", ["_part", "leftleg"], ["_class", ""], ["_item", ""]];
+    [_m, _p, _part, _class, _m, _item, false] call (missionNamespace getVariable ("ace_medical_treatment_fnc_" + _fnc));
+};
+ap_wound = { [_this, 0.4, "leftleg", "bullet", objNull] remoteExec ["ace_medical_fnc_addDamageToUnit", _this] };
+// Every kind of treatment once, 3 s apart. What the menu's own conditions ask for (a broken leg, a
+// bandaged wound, a heart that stands still) is set by hand.
+ap_treatAll = {
+    params ["_m", "_p"];
+    _p call ap_wound;
+    sleep 3;
+    [_m, _p, "bandage", "leftleg", "FieldDressing", "ACE_fieldDressing"] call ap_treat;
+    sleep 3;
+    [_m, _p, "tourniquet", "leftleg", "ApplyTourniquet", "ACE_tourniquet"] call ap_treat;
+    sleep 3;
+    [_m, _p, "tourniquetRemove"] call ap_treat;
+    _p setVariable ["ace_medical_fractures", [0, 0, 0, 0, 1, 0], true];
+    sleep 3;
+    [_m, _p, "splint", "leftleg", "Splint", "ACE_splint"] call ap_treat;
+    sleep 3;
+    [_m, _p, "medication", "leftarm", "Morphine", "ACE_morphine"] call ap_treat;
+    sleep 3;
+    [_m, _p, "ivBag", "leftarm", "SalineIV_250", "ACE_salineIV_250"] call ap_treat;
+    _p setVariable ["ace_medical_bandagedWounds", createHashMapFromArray [["leftleg", [[20, 1, 0, 0.3]]]], true];
+    sleep 3;
+    [_p, "leftleg"] call ace_medical_treatment_fnc_stitchWound;
+    _p setVariable ["ace_medical_inCardiacArrest", true, true];
+    sleep 3;
+    [_m, _p, "cprSuccess"] call ap_treat;
+    sleep 3;
+    _p setVariable ["ace_medical_inCardiacArrest", false, true];
+    [_m, _p, "tourniquet", "leftleg", "ApplyTourniquet", "ACE_tourniquet"] call ap_treat;
+    sleep 3;
+    [_m, _p, "fullHeal"] call ap_treat;
+    sleep 22;
+};
+// The soldier of the playable slot (the only AI that respawns) is treated, dies, comes back and is
+// treated again: the server's man, then the headless client's.
+ap_treatSpawn = {
+    params ["_hcId"];
+    private _id = { [_this] call hotwash_fnc_id };
+    ap_back = objNull;
+    addMissionEventHandler ["EntityRespawned", { ap_back = _this select 0 }];
+    private _p = playableUnits param [0, objNull];
+    ["case", "treatspawn", "playable", count playableUnits, "local", local _p] call ap_log;
+    if (isNull _p) exitWith {};
+    removeAllWeapons _p;
+    private _at = [8000, 8000, 0];
+    private _m = ["B_medic_F", _at] call ap_treatMan;
+    private _once = {
+        _p setVariable ["ace_medical_ai_currentTreatment", [1e10, objNull, "#wait", [], ""], true];
+        _p setPosATL (_at vectorAdd [2, 0, 0]);
+        sleep 2;
+        _p call ap_wound;
+        sleep 3;
+        [_m, _p, "bandage", "leftleg", "FieldDressing", "ACE_fieldDressing"] call ap_treat;
+        sleep 1.5;
+        [_m, _p, "tourniquet", "leftleg", "ApplyTourniquet", "ACE_tourniquet"] call ap_treat;
+        sleep 3;
+    };
+    {
+        _x params ["_case", "_toHC"];
+        if (_toHC) then { ["case", _case, "moved", [group _p, _hcId] call ap_toHC] call ap_log };
+        // The second time he still has what he got as the first case's new man.
+        if (!_toHC) then { call _once };
+        private _old = _p;
+        ap_back = objNull;
+        _p setDamage 1;
+        private _t0 = time;
+        waitUntil { !isNull ap_back || { time - _t0 > 40 } };
+        ["case", _case, "came back after", time - _t0, "local", local ap_back] call ap_log;
+        if (isNull ap_back) exitWith {};
+        _p = ap_back;
+        sleep 5;
+        [_case, [["m", _m call _id], ["p", _old call _id], ["n", _p call _id]]] call hotwash_fnc_mark;
+        call _once;
+        if (_toHC) exitWith {};
+        // One shot of the new man, who has the old one's handlers too.
+        _p addMagazine "30Rnd_65x39_caseless_mag";
+        _p addWeapon "arifle_MX_F";
+        sleep 2;
+        // It takes him a moment to get the rifle up.
+        for "_i" from 1 to 15 do {
+            if (_p ammo "arifle_MX_F" < 30) exitWith {};
+            _p forceWeaponFire ["arifle_MX_F", "Single"];
+            sleep 1;
+        };
+        ["case", _case, "rounds left", _p ammo "arifle_MX_F"] call ap_log;
+        removeAllWeapons _p;
+    } forEach [["treatspawn", false], ["treatspawnhc", true]];
+};
+ap_treatCases = {
+    params ["_hcId"];
+    private _id = { [_this] call hotwash_fnc_id };
+    private _ok = {
+        params ["_name", "_got", "_want"];
+        ["case", "lognew", _name, ["FAIL", "PASS"] select (_got isEqualTo _want), _got] call ap_log;
+    };
+    private _a = [1, 1, 1, 1, 1, 1, 1, 1];
+    ["same", [_a, +_a] call hotwash_ace_fnc_logNew, []] call _ok;
+    ["one more", [[1], [1, 1]] call hotwash_ace_fnc_logNew, [1]] call _ok;
+    ["first", [[], [1, 2]] call hotwash_ace_fnc_logNew, [1, 2]] call _ok;
+    ["shifted", [[1, 2, 3, 4, 5, 6, 7, 8], [4, 5, 6, 7, 8, 9, 9, 9]] call hotwash_ace_fnc_logNew, [9, 9, 9]] call _ok;
+
+    private _at = [8000, 2000, 0];
+    private _m = ["B_medic_F", _at] call ap_treatMan;
+    private _p = ["B_Soldier_F", _at vectorAdd [2, 0, 0]] call ap_treatMan;
+    sleep 2;
+    ["treatall", [["m", _m call _id], ["p", _p call _id]]] call hotwash_fnc_mark;
+    [_m, _p] call ap_treatAll;
+
+    _at = [8000, 3000, 0];
+    _m = ["B_medic_F", _at] call ap_treatMan;
+    _p = ["B_Soldier_F", _at vectorAdd [2, 0, 0]] call ap_treatMan;
+    private _moved = [group _p, _hcId] call ap_toHC;
+    ["case", "treathc", "patient moved", _moved] call ap_log;
+    ["treathc", [["m", _m call _id], ["p", _p call _id]]] call hotwash_fnc_mark;
+    [_m, _p] call ap_treatAll;
+
+    // Four bandages in a row.
+    _at = [8000, 4000, 0];
+    _m = ["B_medic_F", _at] call ap_treatMan;
+    _p = ["B_Soldier_F", _at vectorAdd [2, 0, 0]] call ap_treatMan;
+    ["treatrow", [["m", _m call _id], ["p", _p call _id]]] call hotwash_fnc_mark;
+    _p call ap_wound; _p call ap_wound;
+    sleep 2;
+    for "_i" from 1 to 4 do {
+        [_m, _p, "bandage", "leftleg", "FieldDressing", "ACE_fieldDressing"] call ap_treat;
+        sleep 1.2;
+    };
+
+    // Two men of one name (ACE names a man again shortly after he is made).
+    _at = [8000, 5000, 0];
+    _m = ["B_medic_F", _at] call ap_treatMan;
+    private _twin = ["B_medic_F", _at vectorAdd [0, 3, 0]] call ap_treatMan;
+    _p = ["B_Soldier_F", _at vectorAdd [2, 0, 0]] call ap_treatMan;
+    sleep 2;
+    { _x setVariable ["ACE_NameRaw", "Twin", true] } forEach [_m, _twin];
+    ["treattwins", [["p", _p call _id]]] call hotwash_fnc_mark;
+    _p call ap_wound;
+    sleep 2;
+    [_m, _p, "bandage", "leftleg", "FieldDressing", "ACE_fieldDressing"] call ap_treat;
+    sleep 2;
+
+    // ACE's own AI medic; the wounded man himself waits, or he would treat himself.
+    _at = [8000, 6000, 0];
+    _m = [west, "B_medic_F", _at] call ap_aceMan;
+    _p = ["B_Soldier_F", _at vectorAdd [3, 0, 0]] call ap_treatMan;
+    [_p] joinSilent group _m;
+    ["treatai", [["m", _m call _id], ["p", _p call _id]]] call hotwash_fnc_mark;
+    _p call ap_wound;
+    private _t0 = time;
+    waitUntil { sleep 1; (_p getVariable ["ace_medical_log_activity", []]) isNotEqualTo [] || { time - _t0 > 90 } };
+    ["case", "treatai", "treated after", time - _t0] call ap_log;
+    sleep 3;
+
+    // Treated before a recording: what fnc_start does at its end, for a man treated just now.
+    _at = [8000, 7000, 0];
+    _m = ["B_medic_F", _at] call ap_treatMan;
+    _p = ["B_Soldier_F", _at vectorAdd [2, 0, 0]] call ap_treatMan;
+    ["treatold", [["p", _p call _id]]] call hotwash_fnc_mark;
+    isNil {
+        [_m, _p, "medication", "leftarm", "Morphine", "ACE_morphine"] call ap_treat;
+        [hotwash_ace_pfh] call CBA_fnc_removePerFrameHandler;
+        [hotwash_ace_run] call hotwash_ace_fnc_watch;
+    };
+    sleep 3;
 };
 
 ap_phaseAceCost = {
@@ -444,13 +623,14 @@ ap_phaseAceCost = {
     ap_fight = true;
     [] spawn ap_keepUp;
     for "_i" from 1 to ap_recMin do {
-        private _a0 = +(missionNamespace getVariable ["hotwash_ace_cost", [0, 0, 0]]);
+        private _a0 = +(missionNamespace getVariable ["hotwash_ace_cost", [0, 0, 0, 0]]);
         [_i] call ap_recWin;
-        private _a1 = +(missionNamespace getVariable ["hotwash_ace_cost", [0, 0, 0]]);
+        private _a1 = +(missionNamespace getVariable ["hotwash_ace_cost", [0, 0, 0, 0]]);
         ["acecost", _i, "polls", (_a1 select 0) - (_a0 select 0),
             "poll_ms", round (((_a1 select 1) - (_a0 select 1)) * 100000) / 100,
+            "care_ms", round (((_a1 select 3) - (_a0 select 3)) * 100000) / 100,
             "longest_ms", round ((_a1 select 2) * 100000) / 100,
-            "men", count allUnits, "watched", count (missionNamespace getVariable ["hotwash_ace_watch", []])] call ap_log;
+            "men", count allUnits, "watched", count flatten (missionNamespace getVariable ["hotwash_ace_watch", []])] call ap_log;
     };
     private _out = ["stop"] call hotwash_fnc_stop;
     ["rec", "stopped", _out] call ap_log;
@@ -585,6 +765,58 @@ ap_clStop = {
     private _out = ["stop"] call hotwash_fnc_stop;
     ["rec", "stopped", _out] call ap_log;
 };
+// A treatment as ACE's menu gives it, on the medic's machine: begun, and a second later ended by ACE's
+// own code (_how "Success" or "Failure").
+ap_clTreat = {
+    params ["_m", "_p", "_part", "_class", "_item", ["_how", "Success"]];
+    private _args = [_m, _p, _part, _class, _m, _item, false];
+    ["ace_treatmentStarted", _args] call CBA_fnc_localEvent;
+    [{ [_this select 0] call (missionNamespace getVariable ("ace_medical_treatment_fnc_treatment" + (_this select 1))) },
+        [_args, _how], 1] call CBA_fnc_waitAndExecute;
+};
+// Medics of A (with the mod) and of B (without), patients of the server and of B; at last A is
+// killed right after a treatment.
+ap_clTreatCases = {
+    private _man = {
+        params ["_type", "_x0", "_key"];
+        private _u = [_type, [4000 + _x0, 3000, 0]] call ap_treatMan;
+        private _to = ap_clIds get _key;
+        if (_to > 2) then { ["moved", [group _u, _to] call ap_toHC, "to", _to] call ap_log };
+        _u
+    };
+    private _mA = ["B_medic_F", 0, "A"] call _man;
+    private _mB = ["B_medic_F", 2, "B"] call _man;
+    private _pS = ["B_Soldier_F", 4, "S"] call _man;
+    private _pB = ["B_Soldier_F", 6, "B"] call _man;
+    ["clt", [["mA", _mA call ap_id], ["mB", _mB call ap_id], ["pS", _pS call ap_id], ["pB", _pB call ap_id]]] call hotwash_fnc_mark;
+    {
+        private _p = _x;
+        { [_p, 0.4, _x, "bullet", objNull] remoteExec ["ace_medical_fnc_addDamageToUnit", _p] } forEach ["leftleg", "rightleg"];
+    } forEach [_pS, _pB];
+    sleep 4;
+    private _bandage = ["FieldDressing", "ACE_fieldDressing"];
+    {
+        _x params ["_m", "_args"];
+        [_args, ap_clTreat] remoteExec ["call", _m];
+        sleep 4;
+    } forEach [
+        [_mA, [_mA, _pS, "leftleg"] + _bandage],
+        [_mB, [_mB, _pS, "rightleg"] + _bandage],
+        [_mA, [_mA, _pB, "leftleg"] + _bandage],
+        [_mB, [_mB, _pB, "rightleg"] + _bandage],
+        [_mA, [_mA, _pS, "leftarm", "ApplyTourniquet", "ACE_tourniquet"]],
+        [_mA, [_mA, _pS, "leftarm", "ApplyTourniquet", "ACE_tourniquet"]],
+        [_mA, [_mA, _pS, "leftleg"] + _bandage + ["Failure"]]
+    ];
+    ["cltlast"] call hotwash_fnc_mark;
+    [[_mA, _pS, "leftleg"] + _bandage, ap_clTreat] remoteExec ["call", _mA];
+    private _t0 = time;
+    waitUntil { (count (_pS getVariable ["ace_medical_log_activity", []])) > 3 || { time - _t0 > 10 } };
+    private _d0 = ap_hcDisc;
+    ["hc", "want", "killA"] call ap_log;
+    _t0 = time;
+    waitUntil { sleep 0.5; ap_hcDisc > _d0 || { time - _t0 > 120 } };
+};
 // With ACE=1: a man of the server, of A and of B each wounded through ACE by a server man, where he
 // is local; then A's man goes to the server and the server's man to A, and each is wounded once
 // more; then the server's (now A's) and B's man are killed. The marks bound the windows ("acewin" lines).
@@ -619,6 +851,7 @@ ap_phaseClientAce = {
     { [_men get _x, 10, "head", "bullet", _s] remoteExec ["ace_medical_fnc_addDamageToUnit", _men get _x] } forEach ["S", "B"];
     sleep 6;
     ["cwend"] call hotwash_fnc_mark;
+    call ap_clTreatCases;
     "ace" call ap_clStop;
     ["hc", "want", "stop", 1] call ap_log;
 };
