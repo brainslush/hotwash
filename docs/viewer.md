@@ -60,7 +60,7 @@ services:
 | User | 65532. In a folder of your own, it must be able to read the files |
 | Port | 8080, plain HTTP: what is said above about a proxy holds |
 | Health | `hotwash-view --health`, asked every 30 seconds |
-| Settings | the variables above; `HOTWASH_RUNS`, `HOTWASH_MAPS`, `HOTWASH_PAGE` and `HOTWASH_ADDRESS` are set |
+| Settings | the variables above; `HOTWASH_RUNS`, `HOTWASH_MAPS`, `HOTWASH_PAGE` and `HOTWASH_ADDRESS` are set. Change the address only by its variable: the health check does not see arguments |
 
 It writes nothing, and there is no shell in it. There is no `latest`: name a version.
 
@@ -72,7 +72,8 @@ version folder of a map.
 
 ### Releasing it
 
-1. Raise the version in `crates/app/Cargo.toml`, and push that to `main`.
+1. Raise the version in `crates/app/Cargo.toml`, run `mise exec -- cargo check -p hotwash-view` so that `Cargo.lock`
+   has it too, and push both to `main`.
 2. `git tag viewer-v1.2.3` on that commit, and push the tag.
 
 GitHub then builds the image, checks it over a made-up run and publishes it. It publishes nothing if the tag is not
