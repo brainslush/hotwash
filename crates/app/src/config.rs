@@ -10,6 +10,7 @@ pub(crate) const USAGE: &str = "\
 Serves recorded runs, their maps and the page to watch them.
 
 usage: hotwash-view --runs <folder> --maps <folder> --page <folder> [--address <ip:port>]
+       hotwash-view --health [--address <ip:port>]
 
   --runs <folder>      the finished runs, or HOTWASH_RUNS
   --maps <folder>      the baked maps, or HOTWASH_MAPS
@@ -17,6 +18,8 @@ usage: hotwash-view --runs <folder> --maps <folder> --page <folder> [--address <
   --address <ip:port>  where to listen, or HOTWASH_ADDRESS; 127.0.0.1:8080 if not given
   --all-tables         serve the tables of plugins that this build does not know, too;
                        only for your own machine
+  --health             ask the viewer that runs at the address whether it answers: ends with 0
+                       if it does; needs no folders
   --help               show this";
 
 /// Why the arguments cannot be used.
@@ -57,6 +60,59 @@ const NAMED: [Named; 4] = [
     named("--address", "HOTWASH_ADDRESS"),
 ];
 
+/// What the arguments and the environment say.
+struct Given {
+    /// In the order of [`NAMED`].
+    values: [Option<String>; NAMED.len()],
+    all_tables: bool,
+}
+
+impl Given {
+    /// An argument wins; an empty variable counts as none.
+    fn read(
+        args: impl IntoIterator<Item = String>,
+        env: impl Fn(&str) -> Option<String>,
+    ) -> Result<Self, ConfigError> {
+        let mut values: [Option<String>; NAMED.len()] = Default::default();
+        let mut all_tables = false;
+        let mut args = args.into_iter();
+        while let Some(argument) = args.next() {
+            if argument == "--all-tables" {
+                all_tables = true;
+                continue;
+            }
+            let known = values.iter_mut().zip(&NAMED);
+            let mut known = known.filter(|(_, named)| named.argument == argument);
+            let Some((value, Named { argument, .. })) = known.next() else {
+                return Err(ConfigError::Unknown { argument });
+            };
+            let next = args.next().ok_or(ConfigError::NoValue { argument })?;
+            *value = Some(next);
+        }
+        for (value, named) in values.iter_mut().zip(&NAMED) {
+            let from_env = || env(named.variable).filter(|value| !value.is_empty());
+            *value = value.take().or_else(from_env);
+        }
+        Ok(Self { values, all_tables })
+    }
+}
+
+fn parse_address(given: Option<String>) -> Result<SocketAddr, ConfigError> {
+    let address = given.unwrap_or_else(|| ADDRESS.to_owned());
+    address
+        .parse()
+        .map_err(|_| ConfigError::Address { address })
+}
+
+/// Where the viewer listens that is asked for its health. The folders may be missing.
+pub(crate) fn address_to_ask(
+    args: impl IntoIterator<Item = String>,
+    env: impl Fn(&str) -> Option<String>,
+) -> Result<SocketAddr, ConfigError> {
+    let [.., address] = Given::read(args, env)?.values;
+    parse_address(address)
+}
+
 /// What the program serves, and where.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
@@ -77,35 +133,13 @@ impl Config {
         args: impl IntoIterator<Item = String>,
         env: impl Fn(&str) -> Option<String>,
     ) -> Result<Self, ConfigError> {
-        let mut given: [Option<String>; NAMED.len()] = Default::default();
-        let mut all_tables = false;
-        let mut args = args.into_iter();
-        while let Some(argument) = args.next() {
-            if argument == "--all-tables" {
-                all_tables = true;
-                continue;
-            }
-            let known = given.iter_mut().zip(&NAMED);
-            let mut known = known.filter(|(_, named)| named.argument == argument);
-            let Some((value, Named { argument, .. })) = known.next() else {
-                return Err(ConfigError::Unknown { argument });
-            };
-            let next = args.next().ok_or(ConfigError::NoValue { argument })?;
-            *value = Some(next);
-        }
-        for (value, named) in given.iter_mut().zip(&NAMED) {
-            let from_env = || env(named.variable).filter(|value| !value.is_empty());
-            *value = value.take().or_else(from_env);
-        }
-        let [runs, maps, page, address] = given;
+        let Given { values, all_tables } = Given::read(args, env)?;
+        let [runs, maps, page, address] = values;
         let must = |value: Option<String>, Named { argument, variable }: &Named| {
             let missing = ConfigError::Missing { argument, variable };
             value.map(PathBuf::from).ok_or(missing)
         };
-        let address = address.unwrap_or_else(|| ADDRESS.to_owned());
-        let Ok(address) = address.parse() else {
-            return Err(ConfigError::Address { address });
-        };
+        let address = parse_address(address)?;
         Ok(Self {
             runs: must(runs, &NAMED[0])?,
             maps: must(maps, &NAMED[1])?,

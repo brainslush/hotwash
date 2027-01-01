@@ -7,6 +7,8 @@ mod config;
 #[cfg(not(target_arch = "wasm32"))]
 mod files;
 #[cfg(not(target_arch = "wasm32"))]
+mod health;
+#[cfg(not(target_arch = "wasm32"))]
 mod serve;
 
 use std::fmt;
@@ -46,6 +48,13 @@ pub enum RunError {
     Listen {
         address: std::net::SocketAddr,
         source: std::io::Error,
+    },
+    /// The viewer that was asked for its health does not answer with its page.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[error("{address} does not answer as it should: {why}")]
+    Unhealthy {
+        address: std::net::SocketAddr,
+        why: String,
     },
     /// The system does not let it serve.
     #[cfg(not(target_arch = "wasm32"))]

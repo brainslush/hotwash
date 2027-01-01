@@ -18,6 +18,7 @@ builds the page and the program and starts it on http://127.0.0.1:8080.
 | `--page` | `HOTWASH_PAGE` | the folder with the built page: `target/view` after `mise run build:view` |
 | `--address` | `HOTWASH_ADDRESS` | where to listen; `127.0.0.1:8080` if not given, so only for this machine |
 | `--all-tables` | | serves the tables of plugins that this build does not know, too |
+| `--health` | | asks the viewer that runs at the address for its page and ends with 0 if it comes within 3 seconds, else with 1; needs no folders |
 | `--help` | | shows all this |
 
 An argument wins over its variable. New runs show up within ten seconds. The program reads the page
