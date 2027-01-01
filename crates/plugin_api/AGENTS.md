@@ -1,6 +1,6 @@
 # plugin_api
 
-What a viewer plugin is: `Read` and `activate`, `Tables`, `Plugin` and `Scene`, `Now`, `Opt` and `Settings`, `Layer` with its five kinds, `Tone`, `ThingId`, `SymbolBook`, `Change`, `Fact`, `Mark`, and for the browser `View`. The contract is `docs/plugins.md`, "Viewer plugins"; its example is `tests/example_plugin.rs`. Change all three together.
+What a viewer plugin is: `Read` and `activate`, `Tables`, `Men`, `Plugin` and `Scene`, `Now`, `Opt` and `Settings`, `Layer` with its five kinds, `Tone`, `ThingId`, `SymbolBook`, `Change`, `Fact`, `Mark`, and for the browser `View`. The contract is `docs/plugins.md`, "Viewer plugins"; its example is `tests/example_plugin.rs`. Change all three together.
 
 - Belongs here: what every plugin and every build needs to agree on. No loading, no HTTP, no files, no drawing.
 - No type of the renderer in a public item: a layer is plain numbers, so another renderer can take its place.

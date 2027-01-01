@@ -2,7 +2,7 @@
 
 The `core.*` tables of a run as a viewer plugin (`docs/plugins.md`): men, vehicles, groups and the fallen on the map. It uses nothing a plugin of someone else could not use too.
 
-- `roster`: who is who at a time. A man's side is that of the group he last joined; `core.side` is not used (a captive is civilian there, and ACE makes captives of the unconscious), and leaving a group changes nothing (the recorder writes it when he dies).
+- `roster`: groups, sides and the living at a time; names and players come from `Men` in `plugin_api`. A man's side is that of the group he last joined; `core.side` is not used (a captive is civilian there, and ACE makes captives of the unconscious), and leaving a group changes nothing (the recorder writes it when he dies).
 - `samples`: places between samples and what the newest sample says. `scene`: what is drawn of it. `options`: what a person can choose, and the filter by side and group.
 - `way` (server only) works out `core.way`: where everybody was each 10 s (`MARK_MS`), so that a trail can go back 5 minutes without loading all samples of them.
 - `together` (server only) works out `core.together`: who stands together at each mark, for each zoom step (`STEPS`). It goes by the men, never by their squads: squads mix during a mission. Men come together within 16 pixels and part beyond 48, and most of those who were together decide which counts, so nobody changes markers at a limit or because a stranger passes by; for that it begins with the run, and the same moment always looks the same. The made-up mission `hotwash-synth meet` has the cases.

@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use hotwash_format::{Column, TableDef, Ty, FORMAT_VERSION};
 use hotwash_writer::{RunMeta, Value, WriteError};
 
+use crate::ace::ace_tables;
 use crate::rows::{text, Rows};
 
 const END_S: i64 = 240;
@@ -213,6 +214,65 @@ fn fight(rows: &mut Rows) {
     rows.kill(150.0, 3, 4);
 }
 
+/// Dora shoots Björn, whom Anna treats. Nobody treats Fjodor.
+fn medical(rows: &mut Rows) {
+    let wounds = [
+        (99.0, 2, "leftleg", "VelocityWound", "large", 4),
+        (99.4, 2, "leftleg", "Contusion", "minor", 4),
+        (109.0, 6, "body", "VelocityWound", "large", 2),
+    ];
+    for (t, man, part, kind, severity, by) in wounds {
+        let [part, kind, severity] = [part, kind, severity].map(text);
+        let (man, by) = (Value::U32(man), Value::U32(by));
+        let values = [man, part, kind, severity, by, text("B_556x45_Ball")];
+        rows.add("ace.wound", t, values);
+    }
+    let death = text("CardiacArrest:Bleedout");
+    rows.add("ace.death", 120.1, [Value::U32(6), Value::U32(2), death]);
+    for (t, what, item, part, is_done) in [
+        (108.0, "tourniquet", None, "leftleg", true),
+        (114.0, "medicine", Some("ACE_morphine"), "rightarm", true),
+        (118.0, "bandage", None, "leftleg", true),
+        (122.0, "bandage", None, "leftleg", true),
+        (125.0, "bandage", None, "body", false),
+    ] {
+        let item = item.map_or(Value::Null, text);
+        let (man, medic, is_done) = (Value::U32(2), Value::U32(1), Value::Bool(is_done));
+        let values = [man, medic, text(what), item, text(part), is_done];
+        rows.add("ace.treat", t, values);
+    }
+    // Tourniquets and open wounds: a bit for each part of the body, 16 is the left leg.
+    for (t, man, bleeding, is_arrested, tourniquets, open) in [
+        (99.0, 2, 0.3, false, 0, 16),
+        (108.0, 2, 0.0, false, 16, 16),
+        (122.0, 2, 0.0, false, 16, 0),
+        (109.0, 6, 0.6, false, 0, 2),
+        (112.0, 6, 0.6, true, 0, 2),
+    ] {
+        let [none, tourniquets, open] = [0, tourniquets, open].map(Value::U32);
+        let (man, bleeding) = (Value::U32(man), Value::F32(bleeding));
+        let is_arrested = Value::Bool(is_arrested);
+        let values = [
+            man,
+            bleeding,
+            is_arrested,
+            tourniquets,
+            none.clone(),
+            none,
+            open,
+        ];
+        rows.add("ace.body", t, values);
+    }
+    for (t, numbers) in [
+        (104.0, [4.6, 131.0, 55.0, 88.0, 0.8]),
+        (124.0, [4.1, 118.0, 60.0, 95.0, 0.1]),
+    ] {
+        let numbers = numbers.map(Value::F32);
+        let values = [Value::U32(2)].into_iter().chain(numbers);
+        rows.add("ace.vitals", t, values.chain([Value::Null]));
+    }
+}
+
 fn markers(rows: &mut Rows) {
     let moved = Marker {
         place: [1250.0, 1350.0],
@@ -298,6 +358,7 @@ pub fn write_fight(runs: &Path) -> Result<PathBuf, WriteError> {
     roster(&mut rows);
     moves(&mut rows);
     fight(&mut rows);
+    medical(&mut rows);
     markers(&mut rows);
     for i in 0..250_i32 {
         let note = [text(&format!("note {i}")), text("not-an-id")];
@@ -312,9 +373,7 @@ pub fn write_fight(runs: &Path) -> Result<PathBuf, WriteError> {
         tags: serde_json::json!({}),
         settings: serde_json::json!({"gap_s": 5}),
     };
-    let own = [
-        table("ace.uncon", &[("unit", Ty::U32), ("on", Ty::Bool)]),
-        table("demo.note", &[("text", Ty::Str), ("uid", Ty::Str)]),
-    ];
+    let demo = table("demo.note", &[("text", Ty::Str), ("uid", Ty::Str)]);
+    let own = ace_tables().into_iter().chain([demo]);
     rows.write(runs, "fight", &meta, own, END_S)
 }

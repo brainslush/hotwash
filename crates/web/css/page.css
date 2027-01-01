@@ -136,6 +136,15 @@ html:has(.run) {
   font-size: var(--text-base);
 }
 
+/* What a plugin puts under a heading of its own. */
+.side .medical {
+  display: contents;
+}
+
+.side .by {
+  color: var(--muted);
+}
+
 .side .mission {
   font-weight: 700;
 }

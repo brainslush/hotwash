@@ -1,38 +1,33 @@
 //! Who is unconscious, and when.
-#![expect(clippy::unwrap_used, reason = "tests: a panic is the failure")]
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
 
 use hotwash_format::Version;
 use hotwash_plugin_ace::Ace;
-use hotwash_plugin_api::arrow_array::{
-    ArrayRef, BooleanArray, Int64Array, RecordBatch, UInt32Array,
-};
 use hotwash_plugin_api::view_core::{MissionTime, SampleGap};
 use hotwash_plugin_api::{
     activate, Fact, Now, Off, Plugin, RunTables, Settings, State, SymbolBook, Tables, ThingId,
 };
 
+use crate::common::Run;
+
 /// Man 2 is out from 100 to 130 s and again after an hour. Man 6 is out from 110 s and killed at 120 s; ACE
 /// says of the dead man at 125 s that he is out.
 fn run() -> Tables {
-    let t: ArrayRef = Arc::new(Int64Array::from(vec![
-        100_000, 105_000, 110_000, 125_000, 130_000, 3_661_000,
-    ]));
-    let unit: ArrayRef = Arc::new(UInt32Array::from(vec![2, 2, 6, 6, 2, 2]));
-    // ACE says it again at 105 s; that is no new beginning.
-    let on: ArrayRef = Arc::new(BooleanArray::from(vec![
-        true, true, true, true, false, true,
-    ]));
-    let out = RecordBatch::try_from_iter([("t", t), ("unit", unit), ("on", on)]).unwrap();
-    let t: ArrayRef = Arc::new(Int64Array::from(vec![120_000]));
-    let victim: ArrayRef = Arc::new(UInt32Array::from(vec![6]));
-    let kill = RecordBatch::try_from_iter([("t", t), ("u", victim)]).unwrap();
-    let mut tables = Tables::default();
-    tables.insert("ace.uncon".into(), vec![out]);
-    tables.insert("core.kill".into(), vec![kill]);
-    tables
+    let run = Run {
+        // ACE says it again at 105 s; that is no new beginning.
+        out: vec![
+            (100_000, 2, true),
+            (105_000, 2, true),
+            (110_000, 6, true),
+            (125_000, 6, true),
+            (130_000, 2, false),
+            (3_661_000, 2, true),
+        ],
+        kills: vec![(120_000, 6, 0)],
+        ..Run::default()
+    };
+    run.tables()
 }
 
 /// Who is out at a time, and what is told about him.
@@ -99,7 +94,7 @@ fn without_ace_it_is_off_and_says_why() {
 }
 
 #[test]
-fn its_symbol_is_a_valid_one() {
+fn its_symbols_are_valid_ones() {
     let (book, errors) = SymbolBook::new(&[&Ace]);
-    assert_eq!((book.shapes().len(), errors), (1, vec![]));
+    assert_eq!((book.shapes().len(), errors), (3, vec![]));
 }

@@ -297,15 +297,24 @@ fn things(layer: &Layer, to: &mut BTreeSet<ThingId>) {
 
 /// Puts the changes into a layer.
 fn apply(layer: &mut Layer, changed: &BTreeMap<ThingId, Changed>, book: &SymbolBook) {
-    let dim = |strength: &mut Share, thing: Option<ThingId>| {
+    // Signs are drawn beside a thing and are no change of its entry.
+    let is_dim = |thing: Option<ThingId>| {
         let all = thing.and_then(|thing| changed.get(&thing));
-        if all.is_some_and(|all| all.stress == Stress::Dim) {
+        all.is_some_and(|all| all.stress == Stress::Dim)
+    };
+    let dim = |strength: &mut Share, thing: Option<ThingId>| {
+        if is_dim(thing) {
             *strength = Share::new(strength.get() * DIM);
         }
     };
-    let is_changed = |thing: Option<ThingId>| thing.is_some_and(|t| changed.contains_key(&t));
+    let has_symbol = |thing: Option<ThingId>| {
+        let all = thing.and_then(|thing| changed.get(&thing));
+        all.is_some_and(|all| all.symbol.is_some())
+    };
     let is_unknown = |kind| matches!(kind, SymbolKind::Own(name) if book.index(name).is_none());
-    let symbols = |symbol: &Symbol| is_changed(symbol.thing) || is_unknown(symbol.kind);
+    let symbols = |symbol: &Symbol| {
+        is_dim(symbol.thing) || has_symbol(symbol.thing) || is_unknown(symbol.kind)
+    };
     match layer {
         Layer::Symbols(all) => touch(all, symbols, |symbol| {
             dim(&mut symbol.strength, symbol.thing);
@@ -321,21 +330,9 @@ fn apply(layer: &mut Layer, changed: &BTreeMap<ThingId, Changed>, book: &SymbolB
                 _ => {}
             }
         }),
-        Layer::Lines(all) => touch(
-            all,
-            |e| is_changed(e.thing),
-            |e| dim(&mut e.strength, e.thing),
-        ),
-        Layer::Areas(all) => touch(
-            all,
-            |e| is_changed(e.thing),
-            |e| dim(&mut e.strength, e.thing),
-        ),
-        Layer::Points(all) => touch(
-            all,
-            |e| is_changed(e.thing),
-            |e| dim(&mut e.strength, e.thing),
-        ),
+        Layer::Lines(all) => touch(all, |e| is_dim(e.thing), |e| dim(&mut e.strength, e.thing)),
+        Layer::Areas(all) => touch(all, |e| is_dim(e.thing), |e| dim(&mut e.strength, e.thing)),
+        Layer::Points(all) => touch(all, |e| is_dim(e.thing), |e| dim(&mut e.strength, e.thing)),
         _ => {}
     }
 }

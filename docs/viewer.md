@@ -89,6 +89,20 @@ Who fell in these 5 minutes has his path up to where he lies. A picked man also 
 "Trails" and "Hits and kill lines" in the panel turn them off; the choice of side and group holds for
 them too.
 
+## What happened to a man
+
+In a run with ACE, pick one man and "Medical" in the panel tells how he is ("unconscious, bleeding heavily, tourniquet
+on the left leg") and the last 20 things that happened to him, up to the shown moment: wounds and who made them,
+treatment and by whom, when he passed out, woke and died, and of what. Wounds or treatments of one kind that follow each
+other are one line. A click on a line goes to five seconds before it and keeps him picked. Blood, pulse and pressure are
+there while the last measurement is no older than 40 seconds. "Dead" without a cause means that ACE did not cause it: a
+script, a respawn, or a player who left.
+
+On the map a drop stands beside a man who bleeds and a heart beside one in cardiac arrest; "Medical signs" in the panel
+turns them off. The timeline marks when a player goes down, not when an AI man does.
+
+Runs recorded before treatment was have only wounds, unconsciousness and deaths. The panel says so.
+
 ## Addresses
 
 | | |

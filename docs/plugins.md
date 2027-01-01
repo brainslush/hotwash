@@ -241,6 +241,10 @@ table of another one is off. A column named `uid` holds a Steam ID (`docs/format
 the server: neither `scene` nor `derive` gets it, and it is taken out of a derived table. Do not put
 one under another name, everyone could read it.
 
+**Who is who** (`Men`). A man's name at a time, and the player in him: a player can take over an AI man
+and leave him again. It is made of `core.unit` and `core.player`; a plugin that uses it lists
+`Men::READS` among its tables. So every plugin calls a man the same.
+
 **Scenes.** `Plugin::scene` makes one time window's rows into a `Scene`, which never changes and is
 dropped with its window. `Scene::layers` is asked for every picture, so work belongs into
 `scene`, not there. Places come from `view_core` (`Track::at`), which `plugin_api` passes on.

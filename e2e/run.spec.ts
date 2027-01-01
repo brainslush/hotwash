@@ -18,7 +18,7 @@ test("a man can be picked and says who he is", async ({ page }) => {
   await click(page, [1120, 1300]);
   await expect(page.locator("#picked")).toHaveText("Man(1)");
   for (const fact of ["Name: Anna", "Group: Alpha", "Health: 100 %"]) await expect(page.locator("#facts")).toContainText(fact);
-  await expect(page.locator("#marks")).toHaveText("4 marks");
+  await expect(page.locator("#marks")).toHaveText("5 marks");
   await expect(page.locator("#off")).toHaveText("");
   await expect(page.locator("#problems")).toHaveText("");
   expect(errors).toEqual([]);

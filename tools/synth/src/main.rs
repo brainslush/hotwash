@@ -14,8 +14,8 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Instant;
 
-use hotwash_format::{core_tables, Column, TableDef, Ty, FORMAT_VERSION};
-use hotwash_synth::{write_fight, write_map, write_meetings, MapPlan};
+use hotwash_format::core_tables;
+use hotwash_synth::{ace_tables, write_fight, write_map, write_meetings, MapPlan};
 use hotwash_writer::{EndReason, Row, RunMeta, RunWriter, TableId, Value, WriterOpts};
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -79,36 +79,6 @@ fn verify(path: &Path) -> Res<String> {
         n += t.len();
     }
     Ok(format!("{n} rows, sorted by t: {sorted}"))
-}
-
-fn ace_wound() -> TableDef {
-    let c = |n: &str, ty| Column {
-        name: n.into(),
-        ty,
-        nullable: false,
-    };
-    let nn = |n: &str, ty| Column {
-        name: n.into(),
-        ty,
-        nullable: true,
-    };
-    TableDef {
-        name: "ace.wound".into(),
-        plugin: "ace".into(),
-        timed: true,
-        version: FORMAT_VERSION,
-        columns: vec![
-            c("t", Ty::I64),
-            c("unit", Ty::U32),
-            c("part", Ty::Str),
-            c("type", Ty::Str),
-            c("severity", Ty::F32),
-            nn("shooter", Ty::U32),
-            nn("ammo", Ty::Str),
-            nn("src", Ty::U32),
-            nn("arrived", Ty::I64),
-        ],
-    }
 }
 
 fn s(x: &str) -> Value {
@@ -214,9 +184,10 @@ struct Tables {
     server: TableId,
     env: TableId,
     wound: TableId,
+    body: TableId,
 }
 
-/// Creates the run and registers the core tables and `ace.wound`.
+/// Creates the run and registers the core tables and those of ACE.
 fn open(o: &Opts) -> Res<(RunWriter, Tables)> {
     let _ = std::fs::remove_dir_all(o.out.join(&o.run_id));
     let meta = RunMeta {
@@ -230,29 +201,25 @@ fn open(o: &Opts) -> Res<(RunWriter, Tables)> {
     };
     let mut w = RunWriter::create(&o.out, &o.run_id, &meta, WriterOpts::default())?;
     let mut ids = HashMap::new();
-    for d in core_tables() {
+    for d in core_tables().into_iter().chain(ace_tables()) {
         let name = d.name.clone();
         ids.insert(name, w.register(d)?);
     }
-    let wound = w.register(ace_wound())?;
-    let id = |n: &str| {
-        ids.get(&format!("core.{n}"))
-            .copied()
-            .ok_or_else(|| format!("no table core.{n}"))
-    };
+    let id = |n: &str| ids.get(n).copied().ok_or_else(|| format!("no table {n}"));
     let t = Tables {
-        unit: id("unit")?,
-        vehicle: id("vehicle")?,
-        vs: id("vs")?,
-        group: id("group")?,
-        s: id("s")?,
-        shot: id("shot")?,
-        hit: id("hit")?,
-        kill: id("kill")?,
-        marker: id("marker")?,
-        server: id("server")?,
-        env: id("env")?,
-        wound,
+        unit: id("core.unit")?,
+        vehicle: id("core.vehicle")?,
+        vs: id("core.vs")?,
+        group: id("core.group")?,
+        s: id("core.s")?,
+        shot: id("core.shot")?,
+        hit: id("core.hit")?,
+        kill: id("core.kill")?,
+        marker: id("core.marker")?,
+        server: id("core.server")?,
+        env: id("core.env")?,
+        wound: id("ace.wound")?,
+        body: id("ace.body")?,
     };
     Ok((w, t))
 }
@@ -363,6 +330,7 @@ impl Sim {
         if sec % 2 == 0 {
             self.drive(w, t, now)?;
         }
+        self.hurt(w, t, sec)?;
         self.periodic(w, t, sec, now)
     }
 
@@ -432,7 +400,42 @@ impl Sim {
         Ok(())
     }
 
-    /// One shot of the man, and one time in ten a hit, a wound and now and then a kill.
+    /// Every 12 s somebody is wounded and bleeds for 2 minutes: 10 men at any time, and 900 wounds in 3
+    /// hours. Far fewer than hits, of which there are so many only to measure.
+    fn hurt(&self, w: &mut RunWriter, t: &Tables, sec: i64) -> Res<()> {
+        const EVERY_S: i64 = 12;
+        const BLEEDS_S: i64 = 120;
+        if sec % EVERY_S != 0 {
+            return Ok(());
+        }
+        let man = |sec: i64| Value::U32((sec / EVERY_S * 7) as u32 % self.units + 1);
+        let bleeds = |man: Value, rate: f32| {
+            let mut row = vec![Value::I64(sec * 1000), man, Value::F32(rate)];
+            row.push(Value::Bool(false));
+            row.extend([0, 0, 0, u32::from(rate > 0.0)].map(Value::U32));
+            row.extend([Value::Null, Value::Null]);
+            row
+        };
+        if sec >= BLEEDS_S {
+            w.push(t.body, bleeds(man(sec - BLEEDS_S), 0.0))?;
+        }
+        let wound = vec![
+            Value::I64(sec * 1000),
+            man(sec),
+            s("head"),
+            s("VelocityWound"),
+            s(["minor", "medium", "large"][(sec / EVERY_S % 3) as usize]),
+            man(sec + EVERY_S),
+            s("B_65x39_Caseless"),
+            Value::Null,
+            Value::Null,
+        ];
+        w.push(t.wound, wound)?;
+        w.push(t.body, bleeds(man(sec), 0.1))?;
+        Ok(())
+    }
+
+    /// One shot of the man, and one time in ten a hit and now and then a kill.
     fn shoot(&mut self, w: &mut RunWriter, t: &Tables, u: usize, now: i64) -> Res<()> {
         let ts = now + self.g.rng.below(1000) as i64;
         let (x, y, h) = self.pos[u];
@@ -468,18 +471,6 @@ impl Sim {
             Value::Null,
         ];
         self.g.emit(w, t.hit, row, now)?;
-        let row = vec![
-            Value::I64(ts + 100),
-            Value::U32(victim),
-            s("head"),
-            s("bullet"),
-            Value::F32(self.g.rng.f()),
-            Value::U32(by),
-            s("B_65x39_Caseless"),
-            Value::Null,
-            Value::Null,
-        ];
-        self.g.emit(w, t.wound, row, now)?;
         self.hits_since_kill += 1;
         if self.hits_since_kill == self.hits_per_kill {
             self.hits_since_kill = 0;

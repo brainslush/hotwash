@@ -25,7 +25,7 @@ Status: the recorder is in (`crates/format`, `crates/writer`, `crates/extension`
 | `web` | the front end: which pieces of a map a view needs, the ground, `web::render` as the only bridge to deck.gl, the table inspector, and the page with its loop, timeline and links (Leptos) |
 | `plugin_api` | the traits a viewer plugin implements |
 | `plugin_core` | the `core.*` tables as a plugin |
-| `plugin_ace` | the `ace.*` tables as a plugin: who is unconscious; later wounds and causes of death |
+| `plugin_ace` | the `ace.*` tables as a plugin: who is unconscious or bleeds, and what happened to a man |
 | `app` | `hotwash-view`, the public viewer: its plugin list, config, serving the page's files; server and page are one program built twice |
 | `hotwash_sheet` | the picture sheet: every kind of layer on a made-up map, and a made-up run with the plugins, for `check:browser` and for looking at |
 | `xtask` | repository tooling: the architecture check, `test:changed` |
@@ -46,8 +46,7 @@ The SQF addon lives in `addons/` (HEMTT).
 | Core plugin: `plugin_core`; table inspector: `web::Inspector` | settled | #17 |
 | What a plugin adds: own symbols, changes to other things, options, marks, facts | settled | #17 |
 | Layers a plugin adds to the map itself | approved, not built yet | with its first user |
-| ACE plugin: `plugin_ace`, who is unconscious | settled | #17 |
-| ACE plugin: `plugin_ace`, all else | not designed yet | #18 |
+| ACE plugin: `plugin_ace` | settled | #17, #18 |
 
 - **Not designed yet:** propose the interface to the owner and wait for approval before writing code. Do not attach to whatever is there because it is there, and do not add an empty crate for later. With the code, set the row to settled.
 - **Approved, not built yet:** the design is there, but only on the owner's machine. Ask the owner for it before writing code, and set the row to settled with the code.

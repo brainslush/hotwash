@@ -180,6 +180,52 @@ test("a kill in the panel goes five seconds before it", async ({ page }) => {
   await expect(page.getByTestId("picked")).toContainText("Egon");
 });
 
+test("the story of a picked man", async ({ page }) => {
+  await open(page, fight(126, "&pick=man.2"));
+  const medical = page.getByTestId("medical");
+  await expect(medical.getByRole("heading")).toHaveText("Medical");
+  await expect(medical).toContainText("Now: unconscious, low blood, tourniquet on the left leg");
+  await expect(medical).toContainText("Blood 4.1 l, pulse 118, 95/60 (2 s ago)");
+  await expect(medical.getByRole("listitem")).toHaveText([
+    "01:39 left leg, 2 wounds, worst: large velocity wound Dora, 5.56 mm",
+    "01:40 unconscious",
+    "01:48 tourniquet, left leg Anna",
+    "01:54 morphine Anna",
+    "01:58 bandage ×2, left leg Anna",
+    "02:05 bandage broken off, body Anna",
+  ]);
+  await medical.getByRole("button", { name: "tourniquet" }).click();
+  await expect(clock(page)).toHaveText(/^0:01:43/);
+  await expect(page.getByTestId("picked")).toContainText("Björn");
+  await expect(medical.getByRole("listitem")).toHaveCount(2);
+  await expect(medical).toContainText("Now: unconscious, bleeding heavily");
+});
+
+test("the medical panel asks for one man", async ({ page }) => {
+  const medical = page.getByTestId("medical");
+  for (const pick of ["", "&pick=vehicle.8", "&pick=man.1,2"]) {
+    await open(page, fight(126, pick));
+    await expect(medical).toContainText("Pick one man to see what happened to him.");
+    await expect(medical.getByRole("listitem")).toHaveCount(0);
+  }
+  await open(page, fight(126, "&pick=man.1"));
+  await expect(medical).toContainText("Now: well");
+  await expect(medical).toContainText("Nothing happened to him yet.");
+});
+
+test("a run without treatment says so", async ({ page }) => {
+  await page.route("**/api/runs/fight", async (route) => {
+    const reply = await route.fetch();
+    const details = await reply.json();
+    const old = (one: { name: string }) => (one.name === "ace" ? { ...one, version: "1.0" } : one);
+    await route.fulfill({ response: reply, json: { ...details, plugins: details.plugins.map(old) } });
+  });
+  await open(page, fight(126, "&pick=man.2"));
+  const medical = page.getByTestId("medical");
+  await expect(medical).toContainText("Treatment was not recorded in this run.");
+  await expect(medical.getByRole("listitem")).toHaveCount(2);
+});
+
 test("the arrows and buttons go five seconds", async ({ page }) => {
   await open(page, fight(80));
   await page.keyboard.press("ArrowRight");

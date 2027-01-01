@@ -3,16 +3,15 @@
 use std::collections::BTreeMap;
 
 use hotwash_plugin_api::arrow_array::types::{Int64Type, UInt32Type};
-use hotwash_plugin_api::{Side, TableError, Tables};
+use hotwash_plugin_api::view_core::MissionTime;
+use hotwash_plugin_api::{Men, Side, TableError, Tables};
 
 /// A man as he was first seen.
 #[derive(Debug)]
 pub(crate) struct Man {
-    pub(crate) name: String,
     pub(crate) role: String,
     group: u32,
     side: Side,
-    is_player: bool,
 }
 
 /// A vehicle as it was first seen.
@@ -46,8 +45,7 @@ pub(crate) struct Roster {
     groups: BTreeMap<u32, Group>,
     /// The groups a man joined.
     joined: BTreeMap<u32, Since<u32>>,
-    /// The player in a man; none after he left.
-    players: BTreeMap<u32, Since<Option<String>>>,
+    who: Men,
     /// The first kill of a man or vehicle.
     killed: BTreeMap<u32, i64>,
 }
@@ -58,7 +56,7 @@ impl Roster {
         let mut roster = Self::default();
         roster.read_seen(whole)?;
         roster.read_joined(whole)?;
-        roster.read_players(whole)?;
+        roster.who = Men::of(whole)?;
         for batch in whole.table("core.kill")?.batches() {
             let t = batch.numbers::<Int64Type>("t")?;
             let victim = batch.numbers::<UInt32Type>("u")?;
@@ -75,14 +73,11 @@ impl Roster {
             let id = batch.numbers::<UInt32Type>("u")?;
             let group = batch.numbers::<UInt32Type>("g")?;
             let (side, role) = (batch.texts("side")?, batch.texts("role")?);
-            let (name, player) = (batch.texts("name")?, batch.flags("player")?);
             self.men.extend((0..batch.rows()).map(|i| {
                 let man = Man {
-                    name: name.value(i).to_owned(),
                     role: role.value(i).to_owned(),
                     group: group.value(i),
                     side: Side::of(side.value(i)),
-                    is_player: player.value(i),
                 };
                 (id.value(i), man)
             }));
@@ -131,32 +126,6 @@ impl Roster {
         Ok(())
     }
 
-    /// A player leaves only the man he is in: when one takes over from another in one look of the
-    /// recorder, the order of their rows says nothing.
-    fn read_players(&mut self, whole: &Tables) -> Result<(), TableError> {
-        let mut rows = Vec::new();
-        for batch in whole.table("core.player")?.batches() {
-            let t = batch.numbers::<Int64Type>("t")?;
-            let man = batch.numbers::<UInt32Type>("unit")?;
-            let (name, what) = (batch.texts("name")?, batch.texts("op")?);
-            rows.extend((0..batch.rows()).map(|i| {
-                let took = what.value(i) == "take";
-                (t.value(i), man.value(i), name.value(i), took)
-            }));
-        }
-        rows.sort_by_key(|(t, ..)| *t);
-        for (t, man, name, took) in rows {
-            let all = self.players.entry(man).or_default();
-            let now = all.last().and_then(|(_, player)| player.as_deref());
-            if took {
-                all.push((t, Some(name.to_owned())));
-            } else if now.is_none_or(|now| now == name) {
-                all.push((t, None));
-            }
-        }
-        Ok(())
-    }
-
     pub(crate) fn man(&self, id: u32) -> Option<&Man> {
         self.men.get(&id)
     }
@@ -200,17 +169,12 @@ impl Roster {
 
     /// The name of the player in a man.
     pub(crate) fn player_name(&self, man: u32, t: i64) -> Option<&str> {
-        if let Some(player) = self.players.get(&man).and_then(|all| at(all, t)) {
-            return player.as_deref();
-        }
-        let man = self.men.get(&man)?;
-        man.is_player.then_some(&*man.name)
+        self.who.player(man, MissionTime::try_from(t).ok()?)
     }
 
     /// The name to call a man by.
     pub(crate) fn name(&self, man: u32, t: i64) -> Option<&str> {
-        let own = || Some(&*self.men.get(&man)?.name);
-        self.player_name(man, t).or_else(own)
+        self.who.name(man, MissionTime::try_from(t).ok()?)
     }
 
     /// What to call a man or vehicle.

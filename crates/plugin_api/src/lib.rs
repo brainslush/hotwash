@@ -3,6 +3,7 @@
 
 mod change;
 mod layer;
+mod men;
 mod now;
 mod options;
 mod plugin;
@@ -22,6 +23,7 @@ pub use layer::{
     Area, AreaShape, Areas, Entries, Entry, Fill, Label, Labels, Layer, LayerError, Line, Lines,
     Point, Points, State, Symbol, SymbolKind, Symbols,
 };
+pub use men::Men;
 pub use now::Now;
 pub use options::{Control, Opt, Settings, Value};
 #[cfg(not(target_arch = "wasm32"))]

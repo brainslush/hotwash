@@ -41,6 +41,11 @@ test("shots of the page", async ({ page }) => {
     for (const look of ["dark", "game"]) {
       await openViewer(page, `${VIEWER}${fight(100, `&look=${look}&pick=man.2`)}`);
       await page.screenshot({ path: join(OUT, `page-${width}-run-${look}.png`) });
+      // One bleeds, the other's heart has stopped.
+      await openViewer(page, `${VIEWER}/run/fight?t=0:01:45&at=1000,1250&wide=300&look=${look}`);
+      await page.screenshot({ path: join(OUT, `page-${width}-bleeds-${look}.png`) });
+      await openViewer(page, `${VIEWER}${fight(116, `&look=${look}`)}`);
+      await page.screenshot({ path: join(OUT, `page-${width}-arrest-${look}.png`) });
     }
     for (const look of ["dark", "game"]) {
       for (const seconds of [92, 149, 151]) {
@@ -72,10 +77,13 @@ test("shots of the page", async ({ page }) => {
       await page.getByTestId("card").waitFor();
       await page.screenshot({ path: join(OUT, `page-${width}-card.png`) });
     }
+    await openViewer(page, `${VIEWER}${fight(126, "&pick=man.2")}`);
     if (width < 760) {
       await page.getByTestId("open-panel").click();
       await page.screenshot({ path: join(OUT, `page-${width}-panel.png`) });
     }
+    await page.getByText("bandage broken off").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: join(OUT, `page-${width}-medical.png`) });
     await page.goto(`${VIEWER}/run/fight/tables?t=0:01:40`);
     await page.getByRole("button", { name: /^core\.s / }).click();
     await page.getByRole("table").waitFor();

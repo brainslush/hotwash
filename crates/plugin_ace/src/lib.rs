@@ -1,34 +1,23 @@
-//! What ACE adds to a run on the map: who is unconscious. See `AGENTS.md`.
+//! What ACE adds to a run on the map: who is unconscious, and what happened to a man. See
+//! `AGENTS.md`.
 
-use std::collections::BTreeMap;
+mod out;
+#[cfg(target_arch = "wasm32")]
+mod panel;
+mod patients;
+mod rows;
+mod scene;
+mod story;
+mod symbols;
+mod words;
 
-use hotwash_plugin_api::arrow_array::types::{Int64Type, UInt32Type};
-use hotwash_plugin_api::view_core::SampleGap;
+use hotwash_plugin_api::view_core::{MissionTime, SampleGap};
 use hotwash_plugin_api::{
-    Change, Fact, Layer, LayerError, Load, Need, Now, Plugin, Read, Scene, State, Stress, Stroke,
-    SymbolName, SymbolShape, TableError, Tables, ThingId,
+    Control, Load, Mark, Men, Need, Opt, Plugin, Read, Scene, SymbolShape, TableError, Tables, Tone,
 };
 
-const UNCONSCIOUS: SymbolName = SymbolName::new("ace.unconscious");
-
-/// A man who lies on his back: head and body.
-const LYING: SymbolShape = SymbolShape {
-    name: UNCONSCIOUS,
-    turns: false,
-    strokes: &[
-        Stroke::Closed(&[
-            [-0.95, 0.0],
-            [-0.85, 0.25],
-            [-0.6, 0.35],
-            [-0.35, 0.25],
-            [-0.25, 0.0],
-            [-0.35, -0.25],
-            [-0.6, -0.35],
-            [-0.85, -0.25],
-        ]),
-        Stroke::Closed(&[[-0.1, 0.4], [0.95, 0.2], [0.95, -0.2], [-0.1, -0.4]]),
-    ],
-};
+use patients::Patients;
+pub use story::{Line, Story};
 
 const fn whole(table: &'static str) -> Read {
     Read {
@@ -37,6 +26,15 @@ const fn whole(table: &'static str) -> Read {
         min_minor: 0,
         need: Need::Must,
         load: Load::Whole,
+    }
+}
+
+/// A table that the plugin's first version did not have.
+const fn since_1_1(table: &'static str) -> Read {
+    Read {
+        min_minor: 1,
+        need: Need::May,
+        ..whole(table)
     }
 }
 
@@ -50,106 +48,59 @@ impl Plugin for Ace {
     }
 
     fn reads(&self) -> &'static [Read] {
-        const READS: &[Read] = &[whole("ace.uncon"), whole("core.kill")];
+        const READS: &[Read] = &[
+            whole("ace.uncon"),
+            whole("ace.wound"),
+            whole("ace.death"),
+            since_1_1("ace.treat"),
+            since_1_1("ace.body"),
+            since_1_1("ace.vitals"),
+            whole("core.kill"),
+            Men::READS[0],
+            Men::READS[1],
+        ];
         READS
     }
 
     fn symbols(&self) -> &'static [SymbolShape] {
-        &[LYING]
+        symbols::ALL
     }
 
     fn scene(&self, tables: &Tables, _: SampleGap) -> Result<Box<dyn Scene>, TableError> {
-        Ok(Box::new(Unconscious::of(tables)?))
+        Ok(Box::new(Patients::of(tables)?))
     }
-}
 
-/// `mm:ss`, and from one hour on `h:mm:ss`.
-fn clock(ms: i64) -> String {
-    let (minutes, seconds) = (ms / 60_000, ms / 1000 % 60);
-    match minutes / 60 {
-        0 => format!("{minutes:02}:{seconds:02}"),
-        hours => format!("{hours}:{:02}:{seconds:02}", minutes % 60),
+    fn options(&self, _: &Tables) -> Vec<Opt> {
+        vec![Opt {
+            key: scene::SIGNS,
+            label: "Medical signs",
+            control: Control::Switch { on: true },
+        }]
     }
-}
 
-/// The times each man is out: from, and until if that ever ends, in ms.
-#[derive(Debug)]
-struct Unconscious(BTreeMap<u32, Vec<(i64, Option<i64>)>>);
-
-impl Unconscious {
-    fn of(tables: &Tables) -> Result<Self, TableError> {
-        let mut killed: BTreeMap<u32, i64> = BTreeMap::new();
-        for batch in tables.table("core.kill")?.batches() {
-            let t = batch.numbers::<Int64Type>("t")?;
-            let man = batch.numbers::<UInt32Type>("u")?;
-            for i in 0..batch.rows() {
-                let first = killed.entry(man.value(i)).or_insert(i64::MAX);
-                *first = t.value(i).min(*first);
-            }
+    /// When a player goes down. With all the AI men nobody would find them.
+    fn marks(&self, whole: &Tables) -> Result<Vec<Mark>, TableError> {
+        let (men, patients) = (Men::of(whole)?, Patients::of(whole)?);
+        let mut marks = Vec::new();
+        for (man, times) in patients.out.all() {
+            let times = times.iter();
+            let times = times.filter_map(|(from, _)| MissionTime::try_from(*from).ok());
+            let times = times.filter(|t| men.player(man, *t).is_some());
+            marks.extend(times.map(|t| Mark {
+                t,
+                tone: Tone::Warning,
+            }));
         }
-        let mut rows = Vec::new();
-        for batch in tables.table("ace.uncon")?.batches() {
-            let t = batch.numbers::<Int64Type>("t")?;
-            let man = batch.numbers::<UInt32Type>("unit")?;
-            let on = batch.flags("on")?;
-            rows.extend((0..batch.rows()).map(|i| (t.value(i), man.value(i), on.value(i))));
-        }
-        // ACE goes on about the dead. His kill ends it, and nothing after it counts.
-        rows.retain(|(t, man, _)| killed.get(man).is_none_or(|killed| t < killed));
-        rows.extend(killed.into_iter().map(|(man, t)| (t, man, false)));
-        rows.sort_by_key(|(t, ..)| *t);
-        let mut all: BTreeMap<u32, Vec<(i64, Option<i64>)>> = BTreeMap::new();
-        for (t, man, on) in rows {
-            let times = all.entry(man).or_default();
-            match (times.last_mut(), on) {
-                (Some((_, until @ None)), false) => *until = Some(t),
-                (Some((_, None)), true) | (_, false) => {}
-                (_, true) => times.push((t, None)),
-            }
-        }
-        Ok(Self(all))
+        marks.sort_by_key(|mark| mark.t);
+        Ok(marks)
     }
 
-    /// Since when a man is out.
-    fn since(&self, man: u32, t: i64) -> Option<i64> {
-        let mut times = self.0.get(&man)?.iter();
-        let now = times.find(|(from, until)| *from <= t && until.is_none_or(|until| t < until))?;
-        Some(now.0)
-    }
-}
-
-impl Scene for Unconscious {
-    fn layers(&self, _: &Now<'_>) -> Result<Vec<Layer>, LayerError> {
-        Ok(Vec::new())
-    }
-
-    fn changes(&self, now: &Now<'_>) -> Vec<Change> {
-        let out = |man: &&u32| self.since(**man, now.t().ms()).is_some();
-        let change = |man: &u32| Change {
-            thing: ThingId::Man(*man),
-            symbol: Some((State::Unconscious, UNCONSCIOUS)),
-            signs: Vec::new(),
-            stress: Stress::Normal,
-        };
-        self.0.keys().filter(out).map(change).collect()
-    }
-
-    fn about(&self, now: &Now<'_>) -> Vec<Fact> {
-        let [thing] = *now.picked() else {
-            return Vec::new();
-        };
-        self.brief(now, thing)
-    }
-
-    fn brief(&self, now: &Now<'_>, thing: ThingId) -> Vec<Fact> {
-        let ThingId::Man(man) = thing else {
-            return Vec::new();
-        };
-        let fact = |since: i64| Fact {
-            label: "Unconscious since".to_owned(),
-            text: clock(since),
-        };
-        let since = self.since(man, now.t().ms());
-        since.map(fact).into_iter().collect()
+    #[cfg(target_arch = "wasm32")]
+    fn panel(
+        &self,
+        whole: &Tables,
+        view: hotwash_plugin_api::View,
+    ) -> Result<Option<leptos::prelude::AnyView>, TableError> {
+        Ok(Some(panel::panel(Story::of(whole)?, view)))
     }
 }

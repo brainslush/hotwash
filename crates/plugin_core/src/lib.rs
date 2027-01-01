@@ -29,7 +29,9 @@ use hotwash_plugin_api::arrow_array::RecordBatch;
 use hotwash_plugin_api::view_core::SampleGap;
 #[cfg(not(target_arch = "wasm32"))]
 use hotwash_plugin_api::{DeriveError, RunRead};
-use hotwash_plugin_api::{Lead, Load, Mark, Need, Opt, Plugin, Read, Scene, TableError, Tables};
+use hotwash_plugin_api::{
+    Lead, Load, Mark, Men, Need, Opt, Plugin, Read, Scene, TableError, Tables,
+};
 
 pub use kills::{Kill, Kills};
 use scene::CoreScene;
@@ -99,11 +101,11 @@ impl Plugin for Core {
                 need: Need::May,
                 ..read(TOGETHER, Load::Window(Lead::Ms(WAY_MS)))
             },
-            read("core.unit", Load::Whole),
             read("core.group", Load::Whole),
             read("core.vehicle", Load::Whole),
             read("core.member", Load::Whole),
-            read("core.player", Load::Whole),
+            Men::READS[0],
+            Men::READS[1],
             read("core.kill", Load::Whole),
             read("core.marker", Load::Whole),
             read(FALLEN, Load::Whole),
