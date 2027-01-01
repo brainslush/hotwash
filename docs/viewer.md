@@ -41,6 +41,44 @@ The proxy need not pack or keep replies: they are sent packed, and what never ch
 with a hash in their name are kept by browsers for a year; the page itself and its stylesheets are
 asked for again each time, which costs a few bytes if they are the same.
 
+## As a container
+
+`ghcr.io/brainslush/hotwash-view:<version>` is the program with its page, for 64-bit Intel and AMD:
+
+```yaml
+services:
+  viewer:
+    image: ghcr.io/brainslush/hotwash-view:0.1.0
+    read_only: true
+    volumes:
+      - ./data:/data:ro
+```
+
+| | |
+|---|---|
+| Runs and maps | `/data/runs` and `/data/maps`. Both must be there, or the program stops and names the one that is missing; a new volume has them |
+| User | 65532. In a folder of your own, it must be able to read the files |
+| Port | 8080, plain HTTP: what is said above about a proxy holds |
+| Health | `hotwash-view --health`, asked every 30 seconds |
+| Settings | the variables above; `HOTWASH_RUNS`, `HOTWASH_MAPS`, `HOTWASH_PAGE` and `HOTWASH_ADDRESS` are set |
+
+It writes nothing, and there is no shell in it. There is no `latest`: name a version.
+
+Runs cannot be uploaded yet, so copy them there. Copy a run under a name that begins with a dot and rename
+it when it is complete: the viewer passes over such names, so nobody sees half a run. The same goes for the
+version folder of a map.
+
+`mise run image:build` makes the image on your machine and `mise run image:smoke` checks it, both with Docker.
+
+### Releasing it
+
+1. Raise the version in `crates/app/Cargo.toml`, and push that to `main`.
+2. `git tag viewer-v1.2.3` on that commit, and push the tag.
+
+GitHub then builds the image, checks it over a made-up run and publishes it. It publishes nothing if the tag is not
+the version of the program or `CI` did not pass on that commit. Never use a tag twice: who has the old image
+would not notice.
+
 ## From far
 
 At two and a half metres in a pixel or more, men of one side who stand together are one marker,

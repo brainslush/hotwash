@@ -123,6 +123,32 @@ description = "Serve the picture sheet on http://127.0.0.1:3221; a folder of map
 depends = ["build:sheet"]
 run = "cargo run -q --locked -p hotwash_sheet -- target/sheet 3221"
 
+[tasks."image:files"]
+description = "Gather what goes into the viewer's container image in target/image"
+dir = "{{config_root}}"
+depends = ["build:view"]
+run = """
+set -eu
+cargo build --release --locked -p hotwash-view
+rm -rf target/image
+mkdir -p target/image/data/runs target/image/data/maps
+cp target/release/hotwash-view LICENSE-APACHE LICENSE-MIT target/image/
+cp -r target/view target/image/page"""
+
+[tasks."image:build"]
+description = "Build the viewer's container image: $IMAGE (hotwash-view:dev) with the labels $VERSION and $REVISION; needs Docker"
+dir = "{{config_root}}"
+depends = ["image:files"]
+run = """
+set -eu
+docker build -t "${IMAGE:-hotwash-view:dev}" --build-arg VERSION="${VERSION:-dev}" --build-arg REVISION="${REVISION:-unknown}" -f tools/release/Dockerfile target/image"""
+
+[tasks."image:smoke"]
+description = "Build the viewer's container image and check it over a made-up run; needs Docker"
+dir = "{{config_root}}"
+depends = ["image:build"]
+run = 'tools/release/image_smoke.sh "${IMAGE:-hotwash-view:dev}" "${VERSION:-dev}"'
+
 [tasks."check:browser"]
 description = "Check the drawing and the page in a browser with Playwright"
 depends = ["build:sheet", "build:view"]
