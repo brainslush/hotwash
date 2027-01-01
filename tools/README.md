@@ -6,6 +6,13 @@
 |---|---|
 | `synth` (`hotwash-synth`) | Check 1 of design 7.3: feeds `RunWriter` a seeded synthetic run (150 units, 40 players, fights 10 min of every 30, ACE wounds) as fast as it can and prints output size per hour, part write time (p50/p95/max), peak memory (`VmHWM` before and after `finish`) and merge time. `cargo run --release -p hotwash-synth -- --hours 3 --units 150 --out /tmp/synth [--players 40] [--seed 1]`. Results: `docs/results/2026-11-26-synthetic-run.md`. `hotwash-synth map <packs> <name> <samples> <spacing in m>` writes a made-up map pack instead, `hotwash-synth fight <runs>` a fight of four minutes with one of everything, and `hotwash-synth meet <runs>` a mission in which squads meet, part, pass and mix (`map <packs> meadow 400 50` makes a map for it); tests use the same from the library `hotwash_synth`. |
 
+## tools/release: releasing the viewer
+
+| Tool | What it does | Usage |
+|---|---|---|
+| `Dockerfile`, `image_smoke.sh` | The viewer's container image and its check over a made-up run and map (healthy, page, run, map, user, read-only, stop, a new volume, a folder without runs); `.github/workflows/viewer.yml` publishes it for a tag `viewer-v*`. Needs Docker. | `mise run image:smoke` |
+| `wait_for_ci.sh` | Ends with 0 only if CI passed on a pushed commit; waits while it runs. | `tools/release/wait_for_ci.sh <commit>` |
+
 ## tools/probes: in-game probes (VR map, dev server)
 
 | Tool | What it does | Usage |

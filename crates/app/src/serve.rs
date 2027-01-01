@@ -1,6 +1,7 @@
 //! The server's side of the program.
 
 use std::future::IntoFuture as _;
+use std::io::IsTerminal as _;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
@@ -11,9 +12,9 @@ use hotwash_plugin_api::Plugin;
 use hotwash_server::Foreign;
 use hotwash_store::{Maps, Runs};
 
-use crate::config::USAGE;
+use crate::config::{address_to_ask, USAGE};
 use crate::files::Files;
-use crate::{Config, RunError};
+use crate::{health, Config, RunError};
 
 /// How long the list of runs may be old.
 const LOOK_AGAIN: Duration = Duration::from_secs(10);
@@ -26,8 +27,15 @@ pub(crate) fn run(plugins: Vec<Box<dyn Plugin>>) -> Result<(), RunError> {
         println!("{USAGE}");
         return Ok(());
     }
-    let config = Config::parse(args, |name| std::env::var(name).ok())?;
+    let env = |name: &str| std::env::var(name).ok();
+    if args.iter().any(|arg| arg == "--health") {
+        let others = args.into_iter().filter(|arg| arg != "--health");
+        return health::ask(address_to_ask(others, env)?);
+    }
+    let config = Config::parse(args, env)?;
     tracing_subscriber::fmt()
+        // A container's log is no terminal.
+        .with_ansi(std::io::stdout().is_terminal())
         .with_max_level(tracing::Level::INFO)
         .init();
     let runtime = tokio::runtime::Runtime::new().map_err(RunError::Server)?;
