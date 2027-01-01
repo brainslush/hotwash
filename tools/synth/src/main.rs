@@ -505,6 +505,8 @@ impl Sim {
                 Value::F32(0.0),
                 Value::F32(self.pos[0].0),
                 Value::F32(self.pos[0].1),
+                Value::F32(1.0),
+                s("Solid"),
                 Value::Null,
                 Value::Null,
                 Value::Null,

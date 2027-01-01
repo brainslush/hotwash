@@ -256,6 +256,8 @@ pub fn core_tables() -> Vec<TableDef> {
                 c("dir", Ty::F32),
                 c("x", Ty::F32),
                 c("y", Ty::F32),
+                n("alpha", Ty::F32),
+                n("brush", Ty::Str),
                 n("poly", Ty::ListF32),
                 n("src", Ty::U32),
                 n("arrived", Ty::I64),

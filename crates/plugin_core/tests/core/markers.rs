@@ -1,9 +1,15 @@
-use hotwash_plugin_api::{AreaShape, Layer, MarkerColour, Side, Tone};
+use hotwash_plugin_api::view_core::MissionTime;
+use hotwash_plugin_api::{
+    AreaShape, Control, Fill, Layer, MarkerColour, Now, Plugin, RunRead, Settings, Side, Tables,
+    Tone,
+};
+use hotwash_plugin_core::Core;
 
 use crate::common::{labels, Marker, Run};
 
 const ON: &[(&str, &str)] = &[("markers", "on")];
 
+/// One recorded before alpha and brush were.
 const ICON: Marker = Marker {
     t: 0,
     name: "a",
@@ -16,6 +22,8 @@ const ICON: Marker = Marker {
     dir: 0.0,
     place: [10.0, 20.0],
     line: None,
+    alpha: None,
+    brush: None,
 };
 
 fn run(markers: Vec<Marker>) -> Run {
@@ -81,8 +89,166 @@ fn a_marker_lives_from_create_to_delete() {
         let places: Vec<f32> = icons(&layers).iter().map(|(place, _)| place[0]).collect();
         assert_eq!(places, x.into_iter().collect::<Vec<_>>(), "at {ms}");
         assert_eq!(labels(&layers).len(), places.len());
-        assert_eq!(icons(&run.layers(ms, &[])), [], "off by default");
     }
+}
+
+/// How strongly the icon, its text, an area and a line show.
+fn strengths(alpha: Option<f32>) -> Vec<f32> {
+    let marker = |name, shape| Marker {
+        name,
+        shape,
+        alpha,
+        brush: Some("Solid"),
+        line: Some(&[0.0, 0.0, 10.0, 0.0]),
+        ..ICON
+    };
+    let all = vec![
+        marker("a", "ICON"),
+        marker("b", "ELLIPSE"),
+        marker("c", "POLYLINE"),
+    ];
+    let layers = run(all).layers(0, ON);
+    let of = layers.iter().flat_map(|layer| match layer {
+        Layer::Areas(all) => all.entries().iter().map(|a| a.strength.get()).collect(),
+        Layer::Points(all) => all.entries().iter().map(|p| p.strength.get()).collect(),
+        Layer::Labels(all) => all.entries().iter().map(|l| l.strength.get()).collect(),
+        Layer::Lines(all) => all.entries().iter().map(|l| l.strength.get()).collect(),
+        _ => Vec::new(),
+    });
+    let mut of: Vec<f32> = of.collect();
+    of.sort_by(f32::total_cmp);
+    of
+}
+
+#[test]
+fn a_marker_is_as_strong_as_in_the_game() {
+    for (alpha, want) in [
+        (Some(0.0), vec![]),
+        (Some(-1.0), vec![]),
+        (Some(0.5), vec![0.3, 0.5, 0.5, 0.5]),
+        (Some(1.0), vec![0.6, 1.0, 1.0, 1.0]),
+        (None, vec![0.6, 1.0, 1.0, 1.0]),
+        (Some(f32::NAN), vec![0.6, 1.0, 1.0, 1.0]),
+    ] {
+        assert_eq!(strengths(alpha), want, "{alpha:?}");
+    }
+    let row = |t, alpha| Marker {
+        t,
+        op: "update",
+        alpha: Some(alpha),
+        ..ICON
+    };
+    let run = run(vec![row(0, 1.0), row(10, 0.0), row(20, 1.0)]);
+    let shown = [0, 10, 20].map(|ms| icons(&run.layers(ms, ON)).len());
+    assert_eq!(shown, [1, 0, 1]);
+}
+
+#[test]
+fn an_area_is_filled_as_in_the_game() {
+    for (brush, want) in [
+        (Some("Solid"), (Fill::Inside, 0.6)),
+        (Some("SolidFull"), (Fill::Inside, 0.6)),
+        (Some("SolidBorder"), (Fill::Both, 0.6)),
+        (Some("solidborder"), (Fill::Both, 0.6)),
+        (Some("Border"), (Fill::Edge, 0.6)),
+        (Some("Horizontal"), (Fill::Both, 0.3)),
+        (Some("Vertical"), (Fill::Both, 0.3)),
+        (Some("Grid"), (Fill::Both, 0.3)),
+        (Some("FDiagonal"), (Fill::Both, 0.3)),
+        (Some("BDiagonal"), (Fill::Both, 0.3)),
+        (Some("DiagGrid"), (Fill::Both, 0.3)),
+        (Some("Cross"), (Fill::Both, 0.3)),
+        (Some("Made_Up"), (Fill::Both, 0.6)),
+        (None, (Fill::Both, 0.6)),
+    ] {
+        let area = Marker {
+            shape: "ELLIPSE",
+            brush,
+            ..ICON
+        };
+        let layers = run(vec![area]).layers(0, ON);
+        let areas = layers.iter().find_map(|layer| match layer {
+            Layer::Areas(all) => all.entries().first(),
+            _ => None,
+        });
+        let area = areas.unwrap();
+        assert_eq!((area.fill, area.strength.get()), want, "{brush:?}");
+    }
+}
+
+/// Whether map markers show unless one chooses otherwise.
+fn is_on(tables: &Tables) -> bool {
+    let options = Core.options(tables);
+    let option = options.iter().find(|option| option.key == "markers");
+    matches!(option.unwrap().control, Control::Switch { on: true })
+}
+
+#[test]
+fn markers_show_by_default_if_their_transparency_is_known() {
+    let row = |alpha| Marker { alpha, ..ICON };
+    for (rows, want) in [
+        (vec![], true),
+        (vec![row(Some(1.0)), row(Some(0.0))], true),
+        (vec![row(Some(1.0)), row(None)], false),
+    ] {
+        assert_eq!(is_on(&run(rows.clone()).tables()), want, "{rows:?}");
+    }
+}
+
+#[test]
+fn a_run_recorded_before_has_its_markers() {
+    let run = run(vec![ICON]);
+    let mut tables = run.tables();
+    let old = [
+        "t", "name", "op", "type", "color", "text", "shape", "size_x", "size_y", "dir", "x", "y",
+        "poly",
+    ];
+    let old = run.columns("core.marker", &old).unwrap();
+    tables.insert("core.marker".into(), old);
+    assert!(!is_on(&tables));
+    let settings = Settings::new(&Core.options(&tables), ON.iter().copied());
+    let scene = Core.scene(&tables, run.gap).unwrap();
+    let t = MissionTime::try_from(0).unwrap();
+    let layers = scene.layers(&Now::new(t, 1.0, &[], &settings)).unwrap();
+    assert_eq!(layers, run.layers(0, ON));
+}
+
+/// Hundreds of them would cost every picture, and most never change.
+#[test]
+fn markers_are_made_anew_only_when_one_changes() {
+    let area = |t, name| Marker {
+        t,
+        name,
+        shape: "ELLIPSE",
+        ..ICON
+    };
+    let run = run(vec![ICON, area(0, "b"), area(1000, "c")]);
+    let tables = run.tables();
+    let scene = Core.scene(&tables, run.gap).unwrap();
+    let settings = Settings::new(&Core.options(&tables), ON.iter().copied());
+    // Where the areas, icons and texts are in memory.
+    let made = |ms, metres_per_pixel| {
+        let t = MissionTime::try_from(ms).unwrap();
+        let now = Now::new(t, metres_per_pixel, &[], &settings);
+        let layers = scene.layers(&now).unwrap();
+        let of = layers.iter().filter_map(|layer| match layer {
+            Layer::Areas(all) => Some(all.entries().as_ptr().addr()),
+            Layer::Points(all) if all.id() == "icons" => Some(all.entries().as_ptr().addr()),
+            Layer::Labels(all) if all.id() == "marker-texts" => Some(all.entries().as_ptr().addr()),
+            _ => None,
+        });
+        (layers.clone(), of.collect::<Vec<_>>())
+    };
+    let (first, at_first) = made(0, 1.0);
+    let (_, later) = made(999, 1.0);
+    assert_eq!(at_first, later);
+    let (zoomed, at_zoomed) = made(999, 2.0);
+    assert_eq!((at_zoomed[0], at_zoomed[2]), (later[0], later[2]));
+    assert_eq!(icons(&zoomed), [([10.0, 20.0, 0.0], 10.0)]);
+    let (changed, _) = made(1000, 2.0);
+    assert_eq!((areas(&first).len(), areas(&changed).len()), (1, 2));
+    // Back in time.
+    assert_eq!(areas(&made(0, 2.0).0).len(), 1);
 }
 
 #[test]

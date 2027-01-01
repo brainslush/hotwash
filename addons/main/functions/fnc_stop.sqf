@@ -15,7 +15,7 @@ publicVariable "hotwash_live";
 private _t0 = diag_tickTime;
 { hotwash_events pushBack (_y select 0) } forEach hotwash_shots;
 hotwash_shots = createHashMap;
-["flush"] call hotwash_fnc_marker;
+["flush", "all"] call hotwash_fnc_marker;
 call hotwash_fnc_push;
 private _push = diag_tickTime - _t0;
 hotwash_cost set [1, (hotwash_cost select 1) + _push];

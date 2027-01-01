@@ -58,7 +58,7 @@ A JSON object. The reader needs only:
 - This file is the history: when a table changes, add a line to its history below and change the
   table block.
 
-History: 1.0 the first version.
+History: 1.0 the first version. `core.marker` got `alpha` and `brush` before it was frozen.
 
 ## Types
 
@@ -341,6 +341,8 @@ A map marker created, updated or deleted.
 | dir | F32 | no | deg | Direction. |
 | x | F32 | no | m | Position east. |
 | y | F32 | no | m | Position north. |
+| alpha | F32 | yes |  | `markerAlpha`, from 0 (not to be seen) to 1; null in runs recorded before it was added. |
+| brush | Str | yes |  | `markerBrush`, how an area is filled: `Solid`, `SolidFull`, `SolidBorder`, `Border`, `Horizontal`, `Grid` and so on; null in runs recorded before it was added. |
 | poly | ListF32 | yes | m | Polyline points as `x0, y0, x1, y1, ...`; null for other shapes. |
 | src | U32 | yes | machine id | Machine that stamped the row; null for rows written by the server itself. |
 | arrived | I64 | yes | ms | Mission time the row arrived at the server; null for server-stamped rows. |
@@ -536,7 +538,7 @@ record = [kind, t, value, ...]           a core table's row
 | `mark` | core.mark | `[t, text, [[key, value], ...]]`, the pairs as a JSON object |
 | `player` | core.player | `[t, uid, name, unit, op]`; the addon's poll of `allUsers` once a second (take when a player is in a unit he was not in, leave when no longer) and `PlayerDisconnected` (the leave at once); headless clients are not players and give no rows |
 | `member` | core.member | `[t, unit, group, op]` from the group handlers `UnitJoined`, `UnitLeft` (also when a man dies), `LeaderChanged`; a group first seen after a man joined it gets his join then |
-| `marker` | core.marker | `owner` is `any` (nil) when unknown (script markers, the start scan); `channel` is `global`, `side`, `command`, `group`, `vehicle`, `direct`, `custom<n>` or `script` (no channel, -1); `poly` left out unless the shape is `POLYLINE`. The addon writes a create and the updates at the next push (once a second) with the marker's state then, at the time of the event: a script's `createMarker` and `setMarker*` in one frame give one create row |
+| `marker` | core.marker | `owner` is `any` (nil) when unknown (script markers, the start scan); `channel` is `global`, `side`, `command`, `group`, `vehicle`, `direct`, `custom<n>` or `script` (no channel, -1); `poly` left out unless the shape is `POLYLINE`. The addon writes a create and the updates at the next push (once a second) with the marker's state then, at the time of the event: a script's `createMarker` and `setMarker*` in one frame give one create row. A create, and the row of each marker at the start, waits at least 10 frames, since missions often hide a marker shortly after they made it |
 | `server`, `env` | core.server, core.env | every 10 s and 60 s of mission time; `rec_ms` the ticks' and handlers' ms since the last row |
 | `side` | core.side | from the group poll: `side` of the man (`setCaptive`: `civ`; a renegade's `ENEMY` reads `unknown`) |
 | `respawn` | core.respawn | `[t, unit]` or `[t, unit, old_unit]`: `old_unit` left out when the old one was never recorded |

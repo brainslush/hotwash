@@ -88,6 +88,17 @@ In one that never had a driver, such as a static gun, the man who was in it last
 on the timeline has the side that lost it. Under a side, its empty vehicles and wrecks show too; what nobody
 ever used shows only with "All". The server works out the last drivers once for a whole run.
 
+## Map markers
+
+What the mission or a player drew on the map shows as in the game: as strong as it was there, and an area
+with its inside, its edge or both. A hatched area is an even, weak fill. What is fully transparent does not
+show, since missions hide their helper areas that way.
+
+Markers are on, and can be switched off under "Map markers". For a run recorded before the recorder knew
+how transparent a marker is, they are off: hidden ones would show too. Everybody's markers show, also those of a
+side or a group. One that a mission hides only on the players' own machines shows, because the
+server never hears of it.
+
 ## Trails, hits and kills
 
 Close up, at a metre in a pixel or less, everybody has a trail of his last 30 to 40 seconds (men in

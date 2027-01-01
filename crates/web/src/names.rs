@@ -1,6 +1,7 @@
 //! Which names are on the map, and on which side of their things: none covers another.
 
 use std::collections::BTreeMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
 use hotwash_plugin_api::{Label, SymbolKind, ThingId};
@@ -177,12 +178,19 @@ impl Room {
     }
 }
 
-/// By what a name is known again in the next picture.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+/// By what a name is known again in the next picture. A text goes by its hash: this is worked out for
+/// every name of every picture, and two with the same hash only share the spot they had.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Key {
-    Thing(&'static str, &'static str, ThingId),
-    Text(&'static str, &'static str, String),
-    Place(Arc<str>, [u32; 2]),
+    Thing(ThingId, &'static str, &'static str),
+    Text(u64, &'static str, &'static str),
+    Place(u64, [u32; 2]),
+}
+
+fn hash(text: &str) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    text.hash(&mut hasher);
+    hasher.finish()
 }
 
 /// Tells names apart that are known by the same: the first, the second and so on.
@@ -191,7 +199,7 @@ struct Numbers(BTreeMap<Key, usize>);
 
 impl Numbers {
     fn of(&mut self, key: Key) -> (Key, usize) {
-        let next = self.0.entry(key.clone()).or_default();
+        let next = self.0.entry(key).or_default();
         *next += 1;
         (key, *next)
     }
@@ -221,7 +229,7 @@ pub struct Names {
     /// None for one that was hidden.
     before: BTreeMap<(Key, usize), Option<Spot>>,
     /// The same for the men of the markers: a marker goes by its first man, who may leave it.
-    men: BTreeMap<(&'static str, &'static str, u32), Option<Spot>>,
+    men: BTreeMap<(u32, &'static str, &'static str), Option<Spot>>,
 }
 
 impl Names {
@@ -231,12 +239,12 @@ impl Names {
 
     /// How the name of a marker was: as that of the marker most of its men come from.
     fn was_of_men(&self, of: &Key, men: &[u32]) -> Was {
-        let Key::Thing(plugin, layer, _) = *of else {
+        let Key::Thing(_, plugin, layer) = *of else {
             return Was::New;
         };
         let mut count = BTreeMap::<Option<Spot>, usize>::new();
         for man in men {
-            if let Some(spot) = self.men.get(&(plugin, layer, *man)) {
+            if let Some(spot) = self.men.get(&(*man, plugin, layer)) {
                 *count.entry(*spot).or_default() += 1;
             }
         }
@@ -320,18 +328,18 @@ impl Names {
             });
             taken.extend(spot.map(room));
             spots[at] = spot;
-            if let Key::Thing(plugin, layer, _) = key.0 {
+            if let Key::Thing(_, plugin, layer) = key.0 {
                 let men = weight.iter().flat_map(|of| of.men);
-                now_men.extend(men.map(|man| ((plugin, layer, *man), spot)));
+                now_men.extend(men.map(|man| ((*man, plugin, layer), spot)));
             }
-            now.insert(key.clone(), spot);
+            now.insert(*key, spot);
         }
 
         let mut shown: Vec<((Key, usize), &PlaceName)> = places
             .iter()
             .filter(|place| metres_per_pixel < place.below)
             .map(|place| {
-                let key = Key::Place(place.name.clone(), place.place.map(f32::to_bits));
+                let key = Key::Place(hash(&place.name), place.place.map(f32::to_bits));
                 (numbers.of(key), place)
             })
             .collect();
@@ -341,7 +349,7 @@ impl Names {
             let room = Room::around(on_map(east, north), size(&place.name, place.size_px));
             let is_shown = room.with_spare(self.was(key).spare()).is_free_of(&taken);
             taken.extend(is_shown.then_some(room));
-            now.insert(key.clone(), is_shown.then_some(Spot::Above));
+            now.insert(*key, is_shown.then_some(Spot::Above));
             is_shown
         });
         let shown = shown.into_iter().map(|(_, place)| place.clone()).collect();
@@ -355,8 +363,8 @@ fn known_by<'a>(
     (plugin, layer, label): (&'static str, &'static str, &'a Label),
 ) -> (Key, &'a Label) {
     let key = match label.thing {
-        Some(thing) => Key::Thing(plugin, layer, thing),
-        None => Key::Text(plugin, layer, label.text.clone()),
+        Some(thing) => Key::Thing(thing, plugin, layer),
+        None => Key::Text(hash(&label.text), plugin, layer),
     };
     (key, label)
 }

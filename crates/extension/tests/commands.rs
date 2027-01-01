@@ -355,10 +355,10 @@ fn markers_players_members_and_the_polls_take_rows() {
     let text = "a,\"b\"\n\u{e4}";
     let t = sqf_str(text);
     let events = [
-        format!(r#"["marker","2000","m1","create",any,"script","mil_dot","ColorRed",{t},"ICON",1,1,0,1200,1200]"#),
-        format!(r#"["marker","3000","m1","update",any,"script","mil_dot","ColorRed",{t},"ICON",1,1,0,1300,1300]"#),
-        format!(r#"["marker","4000","m1","delete",7,"side","mil_dot","ColorRed",{t},"ICON",1,1,45,1300,1300]"#),
-        r#"["marker","2500","p1","create",any,"script","","ColorBlack","","POLYLINE",1,1,0,0,0,[10,20,30.5,40]]"#.into(),
+        format!(r#"["marker","2000","m1","create",any,"script","mil_dot","ColorRed",{t},"ICON",1,1,0,1200,1200,1,"Solid"]"#),
+        format!(r#"["marker","3000","m1","update",any,"script","mil_dot","ColorRed",{t},"ICON",1,1,0,1300,1300,0.5,"Solid"]"#),
+        format!(r#"["marker","4000","m1","delete",7,"side","mil_dot","ColorRed",{t},"ICON",1,1,45,1300,1300,0.5,"Solid"]"#),
+        r#"["marker","2500","p1","create",any,"script","","ColorBlack","","POLYLINE",1,1,0,0,0,1,"Solid",[10,20,30.5,40]]"#.into(),
         r#"["player","2000","76561190000000001","Tester",3,"take"]"#.into(),
         r#"["player","3000","76561190000000001","Tester",3,"leave"]"#.into(),
         r#"["member","2000",3,2,"join"]"#.into(),

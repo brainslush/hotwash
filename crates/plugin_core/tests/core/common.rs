@@ -45,7 +45,7 @@ pub struct Run {
 pub type Shot = (i64, u32, [f32; 2], f32, Option<[f32; 2]>);
 
 /// A row of `core.marker`.
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 pub struct Marker {
     pub t: i64,
     pub name: &'static str,
@@ -58,6 +58,8 @@ pub struct Marker {
     pub dir: f32,
     pub place: [f32; 2],
     pub line: Option<&'static [f32]>,
+    pub alpha: Option<f32>,
+    pub brush: Option<&'static str>,
 }
 
 fn u32s(values: impl Iterator<Item = u32>) -> ArrayRef {
@@ -231,6 +233,14 @@ impl Run {
                     ("dir", f32s(all.iter().map(|m| m.dir))),
                     ("x", f32s(all.iter().map(|m| m.place[0]))),
                     ("y", f32s(all.iter().map(|m| m.place[1]))),
+                    (
+                        "alpha",
+                        Arc::new(all.iter().map(|m| m.alpha).collect::<Float32Array>()),
+                    ),
+                    (
+                        "brush",
+                        Arc::new(all.iter().map(|m| m.brush).collect::<StringArray>()),
+                    ),
                     ("poly", Arc::new(lines)),
                 ])
             }

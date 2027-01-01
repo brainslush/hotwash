@@ -226,6 +226,29 @@ ap_cases = {
     "ap_m2" setMarkerPolyline [1100, 1100, 1150, 1180, 1200, 1100];
     sleep 2;
     ["case", "polyline", markerShape "ap_m2", markerPolyline "ap_m2"] call ap_log;
+    // Transparency and fill: hidden 3 frames after it is made; hidden, shown and filled otherwise
+    // later; deleted in the next frame.
+    // Many, over more than a second: some are made just before a push.
+    for "_i" from 1 to 30 do {
+        private _name = format ["ap_h1_%1", _i];
+        createMarker [_name, [1000, 1200 + _i]];
+        _name setMarkerShape "ELLIPSE";
+        [{ _this setMarkerAlpha 0 }, _name, 3] call CBA_fnc_execAfterNFrames;
+        sleep 0.05;
+    };
+    createMarker ["ap_h4", [1000, 1300]];
+    "ap_h4" setMarkerShape "ELLIPSE";
+    [{ deleteMarker "ap_h4" }, [], 1] call CBA_fnc_execAfterNFrames;
+    createMarker ["ap_h3", [1000, 1100]];
+    "ap_h3" setMarkerShape "RECTANGLE";
+    sleep 3;
+    "ap_h3" setMarkerAlpha 0;
+    sleep 3;
+    "ap_h3" setMarkerAlpha 1;
+    sleep 3;
+    "ap_h3" setMarkerBrush "Border";
+    sleep 3;
+    ["case", "hidden", "alphas", ["ap_h1_1", "ap_h2", "ap_h3"] apply { markerAlpha _x }, "brush", markerBrush "ap_h3"] call ap_log;
     // Headless-client sessions: as recorded (none), then standing in for a player twice, in
     // group B's men (the second a new unit, as a player rejoining into another slot).
     [1, objNull] call ap_hcSession;
@@ -288,7 +311,12 @@ ap_phaseRec = {
     ["rec", "cases", ["timed out", "done"] select ap_casesDone] call ap_log;
     private _cost = +hotwash_cost;
     private _status = ("hotwash" callExtension ["status", []]) select 0;
-    private _out = ["stop"] call hotwash_fnc_stop;
+    private _out = "";
+    isNil {
+        // Made in the frame of the stop: written without having waited.
+        createMarker ["ap_h5", [1000, 1400]];
+        _out = ["stop"] call hotwash_fnc_stop;
+    };
     ["rec", "status", _status] call ap_log;
     ["rec", "stopped", _out] call ap_log;
     ["rec", "cost", _cost] call ap_log;

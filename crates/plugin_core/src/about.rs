@@ -134,9 +134,18 @@ impl CoreScene {
                 _ => {}
             }
         }
+        // All squads in one go over the men: this is asked several times a second.
+        let groups = squads.keys().filter_map(|(group, _)| *group);
+        let mut living: BTreeMap<u32, usize> = groups.map(|group| (group, 0)).collect();
+        for id in self.men.keys() {
+            let group = self.roster.group_at(*id, ms);
+            if let Some(count) = group.and_then(|group| living.get_mut(&group)) {
+                *count += usize::from(self.is_living(*id, t));
+            }
+        }
         let line = |((group, side), men): ((Option<u32>, &str), BTreeSet<u32>)| {
             let here = men.len();
-            let all = group.map_or(here, |group| self.living_of(group, t).count());
+            let all = group.map_or(here, |group| living.get(&group).copied().unwrap_or(here));
             let count = match (here, all) {
                 (1, 1) => "1 man".to_owned(),
                 _ if here == all => format!("{all} men"),

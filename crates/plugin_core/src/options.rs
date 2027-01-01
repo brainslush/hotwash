@@ -2,6 +2,7 @@
 
 use hotwash_plugin_api::{Control, Now, Opt, Settings, Side, Tables, ThingId, Value};
 
+use crate::markers::is_alpha_known;
 use crate::roster::Roster;
 
 const ALL: &str = "all";
@@ -43,8 +44,7 @@ pub(crate) fn all(whole: &Tables) -> Vec<Opt> {
         switch("fallen", "The fallen", true),
         switch("trails", "Trails", true),
         switch("hits", "Hits and kill lines", true),
-        // The recording does not say which ones a mission hides by making them see-through.
-        switch("markers", "Map markers", false),
+        switch("markers", "Map markers", is_alpha_known(whole)),
     ]
 }
 

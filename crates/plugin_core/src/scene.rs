@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use hotwash_plugin_api::view_core::{MissionTime, Place, SampleGap};
 use hotwash_plugin_api::{
-    Areas, Fact, Label, Labels, Layer, LayerError, Lines, Now, Point, Points, Scene, Settings,
-    Share, Side, State, Symbol, SymbolKind, Symbols, TableError, Tables, ThingId, Tone,
+    Fact, Label, Labels, Layer, LayerError, Lines, Now, Point, Points, Scene, Settings, Share,
+    Side, State, Symbol, SymbolKind, Symbols, TableError, Tables, ThingId, Tone,
 };
 
 use crate::cluster::{self, Cluster, Together, FAR};
@@ -440,13 +440,13 @@ impl Scene for CoreScene {
         let kill_lines = chosen(settings, "hits", || self.kill_lines(now, filter));
         let rings = chosen(settings, "hits", || self.hit_rings(now, filter));
         let markers = if settings.on("markers") {
-            self.markers.at(t.ms(), now.metres_per_pixel())
+            self.markers.at(t.ms(), now.metres_per_pixel())?
         } else {
-            Drawn::default()
+            Drawn::none()?
         };
         Ok(vec![
-            Layer::Areas(Areas::new("areas", markers.areas)?),
-            Layer::Lines(Lines::new("marker-lines", markers.lines)?),
+            Layer::Areas(markers.areas),
+            Layer::Lines(markers.lines),
             Layer::Lines(trails),
             Layer::Lines(trail_ends),
             Layer::Lines(paths),
@@ -454,14 +454,14 @@ impl Scene for CoreScene {
             Layer::Lines(Lines::new("shots", shots)?),
             Layer::Lines(Lines::new("kill-lines", kill_lines)?),
             Layer::Lines(Lines::new("hits", rings)?),
-            Layer::Points(Points::new("icons", markers.icons)?),
+            Layer::Points(markers.icons),
             Layer::Points(Points::new("men-away", dots)?),
             Layer::Symbols(Symbols::new("fallen", fallen)?),
             Layer::Symbols(Symbols::new("vehicles", manned)?),
             Layer::Symbols(Symbols::new("men", walking)?),
             Layer::Symbols(Symbols::new("groups", groups)?),
             Layer::Labels(Labels::new("labels", labels)?),
-            Layer::Labels(Labels::new("marker-texts", markers.texts)?),
+            Layer::Labels(markers.texts),
         ])
     }
 

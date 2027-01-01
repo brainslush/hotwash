@@ -11,7 +11,9 @@
 #           leave row), a leader's death (one leader row), vehicles without a crew when first seen
 #           (side unknown, and west with a west driver), a captive (a side row civ), a marker
 #           made, moved and deleted with the text a,"b"<LF>ä (create, update, delete, the text
-#           unchanged), a polyline, the marker made before the start (the start scan), core.server
+#           unchanged), a polyline, the marker made before the start (the start scan), how
+#           transparent and filled markers are (one hidden 3 frames after it is made or after the
+#           start never shows), core.server
 #           rows 10 s +- 1 s apart, core.env rows, and three headless-client sessions (this script
 #           starts and stops the client when the mission asks): the first recorded as such (no
 #           core.player rows), the second and third with the client standing in for a player in
@@ -726,7 +728,7 @@ done
 
 echo "core.marker:"
 show "select t, name, op, owner, channel, type, color, replace(text, chr(10), '<LF>') as text, shape,
-      size_x, size_y, dir, x, y, poly from 'core.marker.parquet' order by t"
+      size_x, size_y, dir, x, y, alpha, brush, poly from 'core.marker.parquet' order by t"
 want="'a,\"b\"' || chr(10) || 'ä'"
 ops=$(q "select string_agg(op, ',' order by t) from 'core.marker.parquet' where name = 'ap_m1'")
 same=$(q "select count(*) from 'core.marker.parquet' where name = 'ap_m1' and text = $want")
@@ -737,6 +739,19 @@ pre=$(q "select count(*) from 'core.marker.parquet' where name = 'ap_pre' and op
 check "marker: the start scan" "$([ "$pre" = 1 ] && echo 1 || echo 0)" "$pre create rows of ap_pre (made before the start)"
 poly=$(q "select count(*) from 'core.marker.parquet' where name = 'ap_m2' and shape = 'POLYLINE' and len(poly) = 6")
 check "marker: polyline" "$([ "$poly" -ge 1 ] && echo 1 || echo 0)" "$poly rows of ap_m2 with 6 polyline values"
+looks() { q "select string_agg(op || ' ' || alpha::int || ' ' || brush, ', ' order by t) from 'core.marker.parquet' where name = '$1'"; }
+looks_as() { local is; is=$(looks "$1"); check "marker: $2" "$([ "$is" = "$3" ] && echo 1 || echo 0)" "$1: ${is:-no rows}"; }
+seen=$(q "select count(*) || ' rows, ' || count(*) filter (where alpha > 0) || ' seen' from 'core.marker.parquet' where name like 'ap_h1%'")
+check "marker: 30 hidden 3 frames after they are made, never seen" "$([ "$seen" = "30 rows, 0 seen" ] && echo 1 || echo 0)" "$seen"
+looks_as ap_h2 "hidden 3 frames after the start, never seen" "create 0 Solid"
+looks_as ap_h3 "hidden, shown and filled otherwise" "create 1 Solid, update 0 Solid, update 1 Solid, update 1 Border"
+looks_as ap_h4 "deleted in the next frame" "create 1 Solid, delete 1 Solid"
+shape=$(q "select string_agg(shape, ', ' order by t) from 'core.marker.parquet' where name = 'ap_h4'")
+check "marker: deleted in the next frame, with the shape it got" "$([ "$shape" = "ELLIPSE, ELLIPSE" ] && echo 1 || echo 0)" "ap_h4: ${shape:-no rows}"
+looks_as ap_h6 "hidden 3 frames after the start and deleted 3 later, never seen" "create 0 Solid, delete 0 Solid"
+looks_as ap_h5 "made in the frame of the stop" "create 1 Solid"
+same_t=$(q "select count(distinct t) from 'core.marker.parquet' where name in ('ap_pre', 'ap_h2')")
+check "marker: the start's rows have the start's time" "$([ "$same_t" = 1 ] && echo 1 || echo 0)" "$same_t times of ap_pre and ap_h2"
 
 echo "core.server (dt from the row before):"
 show "select t, t - lag(t) over (order by t) as dt_ms, fps, fps_min, units, groups, rec_ms from 'core.server.parquet' order by t"

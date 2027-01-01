@@ -30,4 +30,14 @@ if (isServer) then {
     createMarker ["ap_pre", [900, 900]];
     "ap_pre" setMarkerType "mil_flag";
     "ap_pre" setMarkerText "before the start";
+    // Made before the start and hidden 3 frames after it, as a mission's init may do.
+    createMarker ["ap_h2", [950, 900]];
+    "ap_h2" setMarkerShape "ELLIPSE";
+    // The same, and deleted before the recorder has written it.
+    createMarker ["ap_h6", [975, 900]];
+    "ap_h6" setMarkerShape "ELLIPSE";
+    ["hotwash_started", {
+        [{ "ap_h2" setMarkerAlpha 0; "ap_h6" setMarkerAlpha 0 }, [], 3] call CBA_fnc_execAfterNFrames;
+        [{ deleteMarker "ap_h6" }, [], 6] call CBA_fnc_execAfterNFrames;
+    }] call CBA_fnc_addEventHandler;
 };

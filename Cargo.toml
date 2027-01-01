@@ -23,3 +23,9 @@ inherits = "release"
 lto = "fat"
 codegen-units = 1
 opt-level = "s"
+
+# These go through all men for every picture: 0.2 ms less of it for 0.06 MB more. All of `web` like this
+# breaks the budget of the program's size.
+[profile.page.package]
+hotwash_view_core = { opt-level = 3 }
+hotwash_plugin_core = { opt-level = 3 }

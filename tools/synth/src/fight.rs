@@ -57,6 +57,8 @@ impl Rows {
             Value::F32(marker.dir),
             Value::F32(marker.place[0]),
             Value::F32(marker.place[1]),
+            Value::F32(marker.alpha),
+            text(marker.brush),
             marker
                 .line
                 .map_or(Value::Null, |l| Value::ListF32(l.into())),
@@ -74,6 +76,8 @@ struct Marker {
     size: [f32; 2],
     dir: f32,
     place: [f32; 2],
+    alpha: f32,
+    brush: &'static str,
     line: Option<&'static [f32]>,
 }
 
@@ -85,6 +89,8 @@ const ICON: Marker = Marker {
     size: [1.0, 1.0],
     dir: 0.0,
     place: [1200.0, 1350.0],
+    alpha: 1.0,
+    brush: "Solid",
     line: None,
 };
 
@@ -311,6 +317,7 @@ fn markers(rows: &mut Rows) {
         size: [60.0, 90.0],
         dir: 30.0,
         place: [1350.0, 1250.0],
+        brush: "Border",
         ..area
     };
     let ellipse = Marker {
@@ -318,6 +325,25 @@ fn markers(rows: &mut Rows) {
         shape: "ELLIPSE",
         size: [50.0, 80.0],
         place: [1010.0, 1270.0],
+        alpha: 0.5,
+        brush: "SolidBorder",
+        ..area
+    };
+    let hatched = Marker {
+        colour: "ColorGreen",
+        shape: "ELLIPSE",
+        size: [40.0, 40.0],
+        place: [1100.0, 1180.0],
+        brush: "FDiagonal",
+        ..area
+    };
+    // The mission hides where it puts men; nobody sees it.
+    let hidden = Marker {
+        colour: "ColorOrange",
+        shape: "RECTANGLE",
+        size: [300.0, 300.0],
+        place: [1200.0, 1200.0],
+        alpha: 0.0,
         ..area
     };
     let line = Marker {
@@ -331,6 +357,8 @@ fn markers(rows: &mut Rows) {
         ("odd", odd),
         ("rectangle", rectangle),
         ("ellipse", ellipse),
+        ("hatched", hatched),
+        ("hidden", hidden),
         ("line", line),
     ] {
         rows.marker(0.0, name, "create", &marker);
