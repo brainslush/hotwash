@@ -74,8 +74,18 @@ pub(crate) fn vehicles(tables: &Tables, gap: SampleGap) -> Result<All<Vec<u32>>,
 
 /// The men of a `core.vs.crew`, the driver first. A text that is none counts as an empty vehicle.
 pub(crate) fn crew(text: &str) -> Vec<u32> {
+    seats(text).into_iter().map(|(man, _)| man).collect()
+}
+
+/// The men of a `core.vs.crew` and whether each drives, the driver first.
+pub(crate) fn seats(text: &str) -> Vec<(u32, bool)> {
     let all: Vec<(u32, String)> = serde_json::from_str(text).unwrap_or_default();
-    all.into_iter().map(|(man, _)| man).collect()
+    let mut all: Vec<_> = all
+        .into_iter()
+        .map(|(man, role)| (man, role == "driver"))
+        .collect();
+    all.sort_by_key(|(_, drives)| !drives);
+    all
 }
 
 type Rows<T> = BTreeMap<u32, Vec<(Sample, T)>>;

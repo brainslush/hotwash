@@ -8,7 +8,8 @@
 #           in the run folder, core.s rows, every core.s unit in core.unit, and the scripted lean
 #           (switchMove "AadjPknlMstpSrasWrflDleft") as pose 2, lean 1 within 250 ms of its mark.
 #           The core records' cases (task 9, the mission's ap_cases): a man's join (one join, one
-#           leave row), a leader's death (one leader row), a captive (a side row civ), a marker
+#           leave row), a leader's death (one leader row), vehicles without a crew when first seen
+#           (side unknown, and west with a west driver), a captive (a side row civ), a marker
 #           made, moved and deleted with the text a,"b"<LF>ä (create, update, delete, the text
 #           unchanged), a polyline, the marker made before the start (the start scan), core.server
 #           rows 10 s +- 1 s apart, core.env rows, and three headless-client sessions (this script
@@ -716,6 +717,12 @@ check "leader death: one leader row" "$([ "$ln" = 1 ] && echo 1 || echo 0)" "$ln
 cu=$(mk captive u)
 cs=$(q "select count(*) from 'core.side.parquet' where unit = ${cu:-0} and side = 'civ'")
 check "captive: a side row civ" "$([ "$cs" = 1 ] && echo 1 || echo 0)" "$cs rows for man ${cu:-?}"
+for k in w e i c d; do
+  vn=$(mk vehicles $k)
+  vs=$(q "select side from 'core.vehicle.parquet' where veh = ${vn:-0}")
+  [ $k = d ] && { what="with a west driver"; side=west; } || { what="without a crew ($k)"; side=unknown; }
+  check "vehicle $what: $side" "$([ "$vs" = $side ] && echo 1 || echo 0)" "vehicle ${vn:-?} is ${vs:-not there}"
+done
 
 echo "core.marker:"
 show "select t, name, op, owner, channel, type, color, replace(text, chr(10), '<LF>') as text, shape,

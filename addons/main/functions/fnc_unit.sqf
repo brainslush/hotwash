@@ -47,7 +47,9 @@ if (_man) then {
         ]];
     };
 } else {
-    hotwash_events pushBack ["veh", _tms, _id, typeOf _o, str side _o];
+    // To the game a vehicle without living men is civilian, whoever uses it: nobody's side is known.
+    private _side = if ((crew _o) findIf { alive _x } < 0) then { "UNKNOWN" } else { str side _o };
+    hotwash_events pushBack ["veh", _tms, _id, typeOf _o, _side];
     if (alive _o) then { hotwash_vehs pushBack _o };
 };
 _id

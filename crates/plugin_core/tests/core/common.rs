@@ -254,7 +254,9 @@ impl Run {
         for read in Core.reads().iter().filter(|read| reads(read)) {
             let batch = match read.table {
                 "core.fallen" => self.fallen(),
-                "core.way" | "core.together" => Core.derive(read.table, self).unwrap(),
+                "core.driver" | "core.way" | "core.together" => {
+                    Core.derive(read.table, self).unwrap()
+                }
                 recorded => self.recorded(recorded),
             };
             tables.insert(read.table.into(), vec![batch]);

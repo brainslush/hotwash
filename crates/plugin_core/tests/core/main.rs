@@ -5,6 +5,7 @@
 mod about;
 mod cluster;
 mod common;
+mod driver;
 mod fallen;
 mod hits;
 mod kills;

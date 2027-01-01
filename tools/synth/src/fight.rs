@@ -1,4 +1,4 @@
-//! A made-up fight of four minutes: two groups, two vehicles, and one of everything the viewer has
+//! A made-up fight of four minutes: three groups, three vehicles, and one of everything the viewer has
 //! to get right. `tests` of the viewer count on what is here.
 
 use std::path::{Path, PathBuf};
@@ -136,7 +136,7 @@ fn roster(rows: &mut Rows) {
     rows.man(4, 2, "east", "Dimitri", false);
     rows.man(5, 2, "east", "Egon", false);
     rows.man(6, 2, "east", "Fjodor", false);
-    for (id, side) in [(7, "east"), (8, "west")] {
+    for (id, side) in [(7, "civ"), (8, "west"), (9, "unknown")] {
         let values = [Value::U32(id), text("Made_Up_Truck_F"), text(side)];
         rows.add("core.vehicle", 0.0, values);
     }
@@ -153,7 +153,16 @@ fn moves(rows: &mut Rows) {
         #[expect(clippy::cast_precision_loss, reason = "a few minutes")]
         let t = (five * 5) as f64;
         rows.sample(t, 1, walker(t), 90, [1.5, 0.0], 0);
-        rows.sample(t, 2, [1000.0, 1250.0], 90, [0.0, 0.0], 0);
+        // He gets out of his truck right at the start. Nobody ever uses the third one.
+        let parked = [1200.0, 1400.0];
+        let (place, veh, crew) = if t < 5.0 {
+            (parked, 8, r#"[[2,"driver"]]"#)
+        } else {
+            ([1000.0, 1250.0], 0, "[]")
+        };
+        rows.sample(t, 2, place, 90, [0.0, 0.0], veh);
+        rows.vehicle(t, 8, parked, 45, 0.0, crew);
+        rows.vehicle(t, 9, [1250.0, 1180.0], 90, 0.0, "[]");
         for id in SQUAD {
             let (place, heading, speed) = squad(id, t);
             rows.sample(t, id, place, heading, [speed, 0.0], 0);
@@ -174,7 +183,6 @@ fn moves(rows: &mut Rows) {
             let crew = if is_in { r#"[[3,"driver"]]"# } else { "[]" };
             rows.vehicle(t, 7, car(t), 90, speed, crew);
         }
-        rows.vehicle(t, 8, [1200.0, 1400.0], 45, 0.0, "[]");
     }
 }
 

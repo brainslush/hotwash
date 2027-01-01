@@ -8,7 +8,7 @@ use hotwash_plugin_api::{Line, Now, Share, Side, TableError, Tables, ThingId, To
 
 use crate::kills::Row;
 use crate::options::{shows, Filter};
-use crate::scene::CoreScene;
+use crate::scene::{tone_of, CoreScene};
 
 /// How long back a man tells of his hits.
 pub(crate) const TOLD_MS: u16 = 60_000;
@@ -143,7 +143,7 @@ impl CoreScene {
             let (side, group) = self.belonged(victim);
             (killer.passes || filter.passes(side, group)).then(|| Line {
                 points: vec![killer.place, victim.place],
-                tone: Tone::Side(killer.side),
+                tone: tone_of(killer.side),
                 dashed: false,
                 arrow: true,
                 width_px: 2.0,

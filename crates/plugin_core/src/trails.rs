@@ -3,10 +3,10 @@
 use std::cell::RefCell;
 
 use hotwash_plugin_api::view_core::{MissionTime, Place, Track};
-use hotwash_plugin_api::{LayerError, Line, Lines, Now, Share, Side, Tone};
+use hotwash_plugin_api::{LayerError, Line, Lines, Now, Share, Side};
 
 use crate::options::Filter;
-use crate::scene::{CoreScene, Living};
+use crate::scene::{tone_of, CoreScene, Living};
 use crate::MARK_MS;
 
 /// How many whole steps a trail has, each from one mark to the next. With the way since the last
@@ -168,7 +168,7 @@ fn line(piece: &[Place], side: Side, strength: Share) -> Option<Line> {
         |place: &Place| (place.x - from.x).abs() > STILL_M || (place.y - from.y).abs() > STILL_M;
     piece.iter().any(moved).then(|| Line {
         points: piece.iter().map(|place| [place.x, place.y, 0.0]).collect(),
-        tone: Tone::Side(side),
+        tone: tone_of(side),
         dashed: false,
         arrow: false,
         width_px: 2.0,

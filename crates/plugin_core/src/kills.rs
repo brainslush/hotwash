@@ -4,10 +4,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use hotwash_plugin_api::arrow_array::types::{Int64Type, UInt32Type};
 use hotwash_plugin_api::view_core::MissionTime;
-use hotwash_plugin_api::{TableError, Tables, ThingId, Tone};
+use hotwash_plugin_api::{Side, TableError, Tables, ThingId, Tone};
 
 use crate::fallen;
 use crate::roster::Roster;
+use crate::scene::tone_of;
 
 /// A man who was killed or a vehicle that was destroyed.
 #[derive(Debug, Clone, PartialEq)]
@@ -16,7 +17,7 @@ pub struct Kill {
     pub t: MissionTime,
     /// Who or what.
     pub victim: ThingId,
-    /// The victim's side.
+    /// The victim's side; muted for a vehicle nobody was ever in.
     pub tone: Tone,
     /// Who killed whom, for people.
     pub text: String,
@@ -46,20 +47,21 @@ impl Kills {
         let last_men: BTreeMap<u32, u32> = fallen.iter().map(|f| (f.id, f.man)).collect();
         let kill = |row: Row| {
             let (t, victim, by) = (row.t, row.victim, row.who());
-            let (thing, side, end) = if let Some(vehicle) = roster.vehicle(victim) {
+            let (thing, tone, end) = if roster.vehicle(victim).is_some() {
                 let man = last_men.get(&victim).filter(|man| **man != 0);
-                let side = man.map_or(vehicle.side, |man| roster.side_at(*man, t));
-                (ThingId::Vehicle(victim), side, "was destroyed")
+                let side = man.map_or(Side::Unknown, |man| roster.side_at(*man, t));
+                (ThingId::Vehicle(victim), tone_of(side), "was destroyed")
             } else {
                 roster.man(victim)?;
-                (ThingId::Man(victim), roster.side_at(victim, t), "died")
+                let tone = Tone::Side(roster.side_at(victim, t));
+                (ThingId::Man(victim), tone, "died")
             };
             let name = roster.call(victim, t)?;
             let killer = roster.call(by, t).filter(|_| by != victim);
             Some(Kill {
                 t: MissionTime::try_from(t).ok()?,
                 victim: thing,
-                tone: Tone::Side(side),
+                tone,
                 text: killer.map_or_else(
                     || format!("{name} {end}"),
                     |killer| format!("{killer} › {name}"),

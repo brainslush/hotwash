@@ -189,6 +189,19 @@ ap_cases = {
     waitUntil { sleep 0.5; leader _gB != _l || { time - _t0 > 30 } };
     sleep 2;
     ["case", "leaderdeath", _l call ap_id, "g", _gB call ap_gid, "new leader", (leader _gB) call ap_id] call ap_log;
+    // A vehicle of each side without a crew, and one that has its driver from the first moment.
+    private _empty = ["B_MRAP_01_F", "O_MRAP_02_F", "I_MRAP_03_F", "C_Offroad_01_F"] apply {
+        createVehicle [_x, _p vectorAdd [50, 50, 0], [], 30, "NONE"]
+    };
+    private _driven = objNull;
+    isNil {
+        _driven = createVehicle ["O_MRAP_02_F", _p vectorAdd [150, 50, 0], [], 30, "NONE"];
+        ((createGroup [west, true]) createUnit ["B_Soldier_F", _p vectorAdd [150, 40, 0], [], 0, "NONE"]) moveInDriver _driven;
+    };
+    sleep 3;
+    private _numbers = (_empty + [_driven]) apply { _x call ap_id };
+    ["vehicles", [["w", _numbers select 0], ["e", _numbers select 1], ["i", _numbers select 2], ["c", _numbers select 3], ["d", _numbers select 4]]] call hotwash_fnc_mark;
+    ["case", "vehicles", _numbers] call ap_log;
     // A's leader, alone now, made captive: his side is civ.
     private _c = leader _gA;
     isNil {

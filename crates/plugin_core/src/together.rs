@@ -201,7 +201,7 @@ fn roster(run: &dyn RunRead) -> Result<Roster, DeriveError> {
             "core.unit",
             &["u", "g", "side", "role", "name", "player"][..],
         ),
-        ("core.vehicle", &["veh", "class", "side"]),
+        ("core.vehicle", &["veh", "class"]),
         ("core.group", &["g", "callsign", "side"]),
         ("core.member", &["t", "unit", "group", "op"]),
         ("core.player", &["t", "unit", "name", "op"]),

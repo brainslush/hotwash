@@ -6,6 +6,7 @@ mod clock;
 mod cluster;
 #[cfg(not(target_arch = "wasm32"))]
 mod derive;
+mod driver;
 mod fallen;
 mod hits;
 mod kills;
@@ -39,6 +40,10 @@ use scene::CoreScene;
 /// Where every man and vehicle was when he was killed or it was destroyed, worked out from the
 /// samples: `t`, `id`, `vehicle`, `man`, `x`, `y`, `h`.
 const FALLEN: &str = "core.fallen";
+
+/// Who drove each vehicle last, worked out from the crews: `t`, `veh`, `man`, a row whenever that
+/// changes.
+const DRIVER: &str = "core.driver";
 
 /// Where every living man and vehicle was at each mark, worked out from the samples: `t`, `id`,
 /// `vehicle`, `x`, `y`, and `joined`: whether the way from the mark before is unbroken.
@@ -109,12 +114,13 @@ impl Plugin for Core {
             read("core.kill", Load::Whole),
             read("core.marker", Load::Whole),
             read(FALLEN, Load::Whole),
+            read(DRIVER, Load::Whole),
         ];
         READS
     }
 
     fn derived(&self) -> &'static [&'static str] {
-        &[FALLEN, WAY, TOGETHER]
+        &[FALLEN, DRIVER, WAY, TOGETHER]
     }
 
     fn options(&self, whole: &Tables) -> Vec<Opt> {
@@ -146,6 +152,7 @@ impl Plugin for Core {
     fn derive(&self, table: &str, run: &dyn RunRead) -> Result<RecordBatch, DeriveError> {
         match table {
             FALLEN => derive::fallen(run),
+            DRIVER => derive::drivers(run),
             WAY => way::way(run),
             TOGETHER => together::together(run),
             _ => Err(DeriveError::Unknown {

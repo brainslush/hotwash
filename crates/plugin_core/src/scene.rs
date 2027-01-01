@@ -10,6 +10,7 @@ use hotwash_plugin_api::{
 };
 
 use crate::cluster::{self, Cluster, Together, FAR};
+use crate::driver::Drivers;
 use crate::fallen::{self, Fallen};
 use crate::hits::Hits;
 use crate::kills::{self, Row};
@@ -25,6 +26,8 @@ use crate::trails::Kept;
 const MARKER_PX: f32 = 9.0;
 /// How strong the dot of a man is who is away from his marker.
 const FAINT: f32 = 0.55;
+/// How strong a vehicle is that somebody used and nobody living is in.
+const EMPTY: f32 = 0.5;
 
 /// The rows of a window, by who and what they are about.
 #[derive(Debug)]
@@ -32,6 +35,7 @@ pub(crate) struct CoreScene {
     pub(crate) roster: Roster,
     pub(crate) men: All<OfMan>,
     pub(crate) vehicles: All<Vec<u32>>,
+    drivers: Drivers,
     pub(crate) fallen: Vec<Fallen>,
     pub(crate) kills: Vec<Row>,
     pub(crate) hits: Hits,
@@ -58,6 +62,7 @@ pub(crate) struct Living {
 pub(crate) struct Manned {
     pub(crate) id: u32,
     pub(crate) place: Place,
+    /// That of its first living man, else of its last driver; `Unknown` if nobody was ever in it.
     pub(crate) side: Side,
     /// Its living men, the driver first.
     pub(crate) crew: Vec<u32>,
@@ -69,6 +74,7 @@ impl CoreScene {
             roster: Roster::of(tables)?,
             men: samples::men(tables, gap)?,
             vehicles: samples::vehicles(tables, gap)?,
+            drivers: Drivers::of(tables)?,
             fallen: fallen::all(tables)?,
             kills: kills::rows(tables)?,
             hits: Hits::of(tables)?,
@@ -102,10 +108,9 @@ impl CoreScene {
             .iter()
             .filter(|man| self.roster.is_alive(**man, t.ms()));
         let crew: Vec<u32> = living.copied().collect();
-        let side = match crew.first() {
-            Some(man) => self.roster.side_at(*man, t.ms()),
-            None => self.own_side(id),
-        };
+        let who = crew.first().copied();
+        let who = who.or_else(|| self.drivers.last(id, t.ms()));
+        let side = who.map_or(Side::Unknown, |man| self.roster.side_at(man, t.ms()));
         Some(Manned {
             id,
             place,
@@ -119,11 +124,6 @@ impl CoreScene {
         let vehicle = man.at(t).map_or(0, |(_, newest)| newest.vehicle);
         let on_map = self.vehicles.get(&vehicle).and_then(|all| all.at(t));
         on_map.is_some() && self.roster.is_alive(vehicle, t.ms())
-    }
-
-    fn own_side(&self, vehicle: u32) -> Side {
-        let vehicle = self.roster.vehicle(vehicle);
-        vehicle.map_or(Side::Unknown, |vehicle| vehicle.side)
     }
 
     /// The living men.
@@ -159,7 +159,8 @@ impl CoreScene {
         self.roster.is_alive(id, t.ms()) && self.men.get(&id).is_some_and(is_there)
     }
 
-    /// Whether a vehicle is shown: one of its men is, or it is empty and its own side is.
+    /// Whether a vehicle is shown: one of its men is, or it is empty and the side of its last driver
+    /// is.
     pub(crate) fn shows_vehicle(&self, filter: Filter, vehicle: &Manned, t: i64) -> bool {
         let man = |man: &u32| {
             let side = self.roster.side_at(*man, t);
@@ -210,7 +211,7 @@ impl CoreScene {
     /// The side and group of somebody killed, or of the last man of a wreck.
     pub(crate) fn belonged(&self, fallen: &Fallen) -> (Side, Option<u32>) {
         if fallen.man == 0 {
-            return (self.own_side(fallen.id), None);
+            return (Side::Unknown, None);
         }
         let side = self.roster.side_at(fallen.man, fallen.t);
         (side, self.roster.group_at(fallen.man, fallen.t))
@@ -223,7 +224,11 @@ impl CoreScene {
             filter.passes(side, group).then(|| Symbol {
                 place: fallen.place,
                 heading: fallen.heading,
-                tone: Tone::Side(side),
+                tone: if fallen.is_vehicle {
+                    Tone::Muted
+                } else {
+                    Tone::Side(side)
+                },
                 kind: if fallen.is_vehicle {
                     SymbolKind::Vehicle
                 } else {
@@ -316,6 +321,14 @@ fn spot(place: &Place) -> [f32; 3] {
     [place.x, place.y, place.z]
 }
 
+/// The tone of a vehicle: grey if nobody was ever in it.
+pub(crate) fn tone_of(side: Side) -> Tone {
+    match side {
+        Side::Unknown => Tone::Muted,
+        side => Tone::Side(side),
+    }
+}
+
 fn label(thing: ThingId, place: [f32; 3], text: String, side: Side) -> Label {
     Label {
         thing: Some(thing),
@@ -370,8 +383,11 @@ impl Scene for CoreScene {
         let mut manned = Vec::new();
         for v in shown {
             let thing = ThingId::Vehicle(v.id);
+            let is_light = v.crew.is_empty() && v.side != Side::Unknown;
             manned.push(Symbol {
                 is_picked: is_picked(&v.crew),
+                tone: tone_of(v.side),
+                strength: Share::new(if is_light { EMPTY } else { 1.0 }),
                 ..living(SymbolKind::Vehicle, thing, &v.place, v.side)
             });
             if !v.crew.is_empty() {

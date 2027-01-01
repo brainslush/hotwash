@@ -33,14 +33,11 @@ fn every_kill_is_a_mark_in_the_victims_side() {
         (60_000, 0, 1, 1),
     ]);
     let marks = Core.marks(&run.tables()).unwrap();
-    let mark = |ms, side| Mark {
-        t: t(ms),
-        tone: Tone::Side(side),
-    };
+    let mark = |ms, tone| Mark { t: t(ms), tone };
     let want = [
-        mark(10_000, Side::East),
-        mark(20_000, Side::West),
-        mark(30_000, Side::Civilian),
+        mark(10_000, Tone::Side(Side::East)),
+        mark(20_000, Tone::Side(Side::West)),
+        mark(30_000, Tone::Muted),
     ];
     assert_eq!(marks, want);
 }

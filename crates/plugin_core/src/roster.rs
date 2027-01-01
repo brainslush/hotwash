@@ -18,7 +18,6 @@ pub(crate) struct Man {
 #[derive(Debug)]
 pub(crate) struct Vehicle {
     pub(crate) class: String,
-    pub(crate) side: Side,
 }
 
 /// A group.
@@ -84,11 +83,10 @@ impl Roster {
         }
         for batch in whole.table("core.vehicle")?.batches() {
             let id = batch.numbers::<UInt32Type>("veh")?;
-            let (class, side) = (batch.texts("class")?, batch.texts("side")?);
+            let class = batch.texts("class")?;
             self.vehicles.extend((0..batch.rows()).map(|i| {
                 let vehicle = Vehicle {
                     class: class.value(i).to_owned(),
-                    side: Side::of(side.value(i)),
                 };
                 (id.value(i), vehicle)
             }));

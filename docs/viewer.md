@@ -73,6 +73,21 @@ where the name is hidden: a man's name, group and health, the men of a marker by
 and crew, and what other plugins know, such as since when he is unconscious. It keeps up while the run plays, picks
 nothing, and goes when the mouse or the map moves. A finger has no such rest: tap to pick, and the panel tells more.
 
+## Vehicles
+
+The colour says who uses a vehicle, not who built it:
+
+| Vehicle | Colour |
+|---|---|
+| Nobody has been in it yet | grey |
+| Somebody is in it | the side of the driver, or of the first man in it if nobody drives |
+| Everybody got out, or is dead in it | a light colour of the side of its last driver |
+| Destroyed | grey |
+
+In one that never had a driver, such as a static gun, the man who was in it last counts as the driver. The mark
+on the timeline has the side that lost it. Under a side, its empty vehicles and wrecks show too; what nobody
+ever used shows only with "All". The server works out the last drivers once for a whole run.
+
 ## Trails, hits and kills
 
 Close up, at a metre in a pixel or less, everybody has a trail of his last 30 to 40 seconds (men in

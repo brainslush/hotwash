@@ -128,7 +128,7 @@ A vehicle, when first seen.
 | t | I64 | no | ms | Mission time (`time`), milliseconds. |
 | veh | U32 | no | id | Recorder id (one counter with the men). |
 | class | Str | no |  | `typeOf`. |
-| side | Str | no |  | `side`; an empty vehicle is `civ`. |
+| side | Str | no |  | `side` when first seen; `unknown` when nobody living was in it then (`civ` in runs recorded before). Who uses it later: `core.vs.crew`. |
 | src | U32 | yes | machine id | Machine that stamped the row; null for rows written by the server itself. |
 | arrived | I64 | yes | ms | Mission time the row arrived at the server; null for server-stamped rows. |
 

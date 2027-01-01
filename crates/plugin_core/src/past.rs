@@ -7,13 +7,11 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use hotwash_plugin_api::arrow_array::types::{Float32Type, Int64Type, UInt32Type};
-use hotwash_plugin_api::{
-    LayerError, Line, Lines, Now, Share, Side, TableError, Tables, ThingId, Tone,
-};
+use hotwash_plugin_api::{LayerError, Line, Lines, Now, Share, Side, TableError, Tables, ThingId};
 
 use crate::cluster::{step, Cluster, FAR};
 use crate::options::Filter;
-use crate::scene::{CoreScene, Living, Manned};
+use crate::scene::{tone_of, CoreScene, Living, Manned};
 use crate::{MARK_MS, WAY, WAY_MS};
 
 /// A line is this wide for one man, and for `MANY` or more.
@@ -363,7 +361,7 @@ fn line(way: &[[f32; 2]], men: usize, whose: &Whose, minutes_ago: u8) -> Option<
     let strength = 1.0 - f32::from(minutes_ago) / 6.0;
     way.iter().any(moved).then(|| Line {
         points: way.iter().rev().map(|at| [at[0], at[1], 0.0]).collect(),
-        tone: Tone::Side(whose.side),
+        tone: tone_of(whose.side),
         dashed: false,
         arrow: false,
         width_px: one + (many - one) * f32::from(more) / f32::from(MANY - 1),
