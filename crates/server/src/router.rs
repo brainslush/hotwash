@@ -23,6 +23,7 @@ use crate::gate::{Foreign, Gate, Part, Served};
 use crate::keep::{Keep, Layer, Stream};
 use crate::map::{MapDetails, Opened, Piece, Versions};
 use crate::reply::{Details, Failure, RunList, Summary, NO_CACHE};
+use crate::uploads::{self, Uploads};
 
 /// How many requests read files or derive tables at once; others wait.
 const READERS: usize = 8;
@@ -33,8 +34,8 @@ const BYTES: &str = "application/octet-stream";
 const ARROW: &str = "application/vnd.apache.arrow.stream";
 
 struct Api {
-    runs: Runs,
-    maps: Maps,
+    runs: Arc<Runs>,
+    maps: Arc<Maps>,
     gate: Arc<Gate>,
     build: String,
     keep: Keep,
@@ -45,13 +46,15 @@ struct Api {
 /// The API under `/api` for a folder of finished runs and one of map packs, with the plugins of
 /// this build. `foreign` says what happens with the tables of other plugins.
 /// `build` names the build and its version: with another one, clients ask again for what they
-/// kept.
+/// kept. Runs and maps can be sent to it only with `uploads`, whose folders are those of `runs`
+/// and `maps`.
 pub fn router(
     runs: Runs,
     maps: Maps,
     plugins: Vec<Box<dyn Plugin>>,
     foreign: Foreign,
     build: &str,
+    uploads: Option<Uploads>,
 ) -> Router {
     // What a plugin derives may depend on what it can read.
     let build = match foreign {
@@ -63,6 +66,8 @@ pub fn router(
             format!("{build}, all tables")
         }
     };
+    let (runs, maps) = (Arc::new(runs), Arc::new(maps));
+    let uploads = uploads.map(|uploads| uploads::routes(uploads, runs.clone(), maps.clone()));
     let api = Arc::new(Api {
         runs,
         maps,
@@ -107,6 +112,7 @@ pub fn router(
         .layer(CompressionLayer::new().compress_when(not_packed))
         .layer(CorsLayer::new().allow_origin(tower_http::cors::Any))
         .with_state(api)
+        .merge(uploads.unwrap_or_default())
 }
 
 type Names<T> = Result<Path<T>, PathRejection>;
@@ -357,13 +363,17 @@ impl Api {
         digest.update(self.build.as_bytes());
         digest.update([0]);
         digest.update(files.as_str().as_bytes());
-        let mut rev = String::new();
-        for byte in digest.finalize().iter().take(6) {
-            // Writing to a String cannot fail.
-            let _ = write!(rev, "{byte:02x}");
-        }
-        rev
+        hex(&digest.finalize()[..6])
     }
+}
+
+pub(crate) fn hex(bytes: &[u8]) -> String {
+    let mut text = String::new();
+    for byte in bytes {
+        // Writing to a String cannot fail.
+        let _ = write!(text, "{byte:02x}");
+    }
+    text
 }
 
 fn json(body: impl serde::Serialize) -> Response {

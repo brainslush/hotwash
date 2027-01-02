@@ -42,6 +42,10 @@ pub enum RunError {
         folder: std::path::PathBuf,
         source: std::io::Error,
     },
+    /// Uploads are on, and a folder they need cannot be written to.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[error(transparent)]
+    Uploads(#[from] hotwash_server::NotWritable),
     /// The address cannot be used.
     #[cfg(not(target_arch = "wasm32"))]
     #[error("cannot listen on {address}: {source}")]

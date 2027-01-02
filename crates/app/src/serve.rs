@@ -9,7 +9,7 @@ use std::time::{Duration, UNIX_EPOCH};
 use axum::http::{HeaderMap, Uri};
 use axum::routing::get;
 use hotwash_plugin_api::Plugin;
-use hotwash_server::Foreign;
+use hotwash_server::{Foreign, Uploads};
 use hotwash_store::{Maps, Runs};
 
 use crate::config::{address_to_ask, USAGE};
@@ -49,6 +49,13 @@ async fn serve(config: &Config, plugins: Vec<Box<dyn Plugin>>) -> Result<(), Run
             source,
         })?;
     }
+    let (runs, maps) = (config.runs().to_owned(), config.maps().to_owned());
+    let uploads = config.upload_key().cloned();
+    let uploads = uploads.map(|key| Uploads::new(key, runs.clone(), maps.clone()));
+    if let Some(uploads) = &uploads {
+        uploads.prepare()?;
+        tracing::info!("taking uploads");
+    }
     let files = Arc::new(Files::read(config.page())?);
     let foreign = if config.shows_all_tables() {
         Foreign::Shown
@@ -59,9 +66,9 @@ async fn serve(config: &Config, plugins: Vec<Box<dyn Plugin>>) -> Result<(), Run
         let files = files.clone();
         async move { files.reply(uri.path(), &headers) }
     });
-    let runs = Runs::new(config.runs().to_owned(), LOOK_AGAIN);
-    let maps = Maps::new(config.maps().to_owned());
-    let app = hotwash_server::router(runs, maps, plugins, foreign, &build());
+    let runs = Runs::new(runs, LOOK_AGAIN);
+    let maps = Maps::new(maps);
+    let app = hotwash_server::router(runs, maps, plugins, foreign, &build(), uploads);
     let app = app.fallback_service(page);
     let address = config.address();
     let listener = tokio::net::TcpListener::bind(address).await;

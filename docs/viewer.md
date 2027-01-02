@@ -17,6 +17,7 @@ builds the page and the program and starts it on http://127.0.0.1:8080.
 | `--maps` | `HOTWASH_MAPS` | the folder with the map packs of `hotwash-bake`; it may be empty |
 | `--page` | `HOTWASH_PAGE` | the folder with the built page: `target/view` after `mise run build:view` |
 | `--address` | `HOTWASH_ADDRESS` | where to listen; `127.0.0.1:8080` if not given, so only for this machine |
+| `--upload-key` | `HOTWASH_UPLOAD_KEY` | the public key of the program that may send runs and maps, `ed25519:<base64>`; nobody may if not given ([Uploads](#uploads)) |
 | `--all-tables` | | serves the tables of plugins that this build does not know, too |
 | `--health` | | asks the viewer that runs at the address for its page and ends with 0 if it comes within 3 seconds, else with 1; needs no folders |
 | `--help` | | shows all this |
@@ -34,12 +35,34 @@ ids of players never leave it (`docs/api.md`). Put a proxy in front of it that d
 
 - **HTTPS**, also because browsers take the better packing (zstd) only then,
 - **a limit of requests per visitor:** the program works on 8 requests at a time and lets others wait,
-  but does not know who asks,
+  but does not know who asks. An upload makes one request after the other, each of at most 4 MiB,
 - **a login**, if not everybody may see the runs.
 
 The proxy need not pack or keep replies: they are sent packed, and what never changes says so. Files
 with a hash in their name are kept by browsers for a year; the page itself and its stylesheets are
 asked for again each time, which costs a few bytes if they are the same.
+
+## Uploads
+
+With the public key of a sender, such as a program on the game server, the viewer takes finished runs and
+map packs from it. [docs/api.md](api.md#uploads) says how to send them; an interrupted upload goes on where it
+stopped, and nobody sees a run before it is complete. Without a key nothing can be sent, and the program
+writes nothing.
+
+- Both folders must be writable for the program, or it stops and names the one that is not. Viewer and sender
+  need clocks that are at most 5 minutes apart.
+- If the clock of the viewer's machine was ahead and is set back, start the viewer again: until then it takes
+  nothing and says so in its log.
+- A proxy in front must let bodies of 4 MiB through (nginx takes 1 MiB if not told otherwise). If it gives up
+  on a finish that takes long, the sender can send the finish again.
+- Whoever has the private key can add runs and maps and take out those that came by upload. Runs and maps
+  that came into the folders in another way are never changed: uploads can go to a folder a recorder or
+  a baker writes to, too. A map that came by upload and that a baker added to is the baker's from then on.
+  Names that begin with `.upload-` or `.removed-` belong to uploads and are deleted in time.
+- To take out an uploaded run by hand, delete its folder. What came by upload has a file `.uploaded`.
+- A run that was taken out is gone from the viewer at once. Who has watched it may still have parts of it in
+  the browser.
+- Whole runs are kept as they came, with the ids of players. They stay on the viewer's disk and are not served.
 
 ## As a container
 
@@ -60,11 +83,12 @@ services:
 | User | 65532. In a folder of your own, it must be able to read the files |
 | Port | 8080, plain HTTP: what is said above about a proxy holds |
 | Health | `hotwash-view --health`, asked every 30 seconds |
+| Uploads | with `HOTWASH_UPLOAD_KEY` and a `/data` that user 65532 may write to, so without `:ro`; `read_only` can stay |
 | Settings | the variables above; `HOTWASH_RUNS`, `HOTWASH_MAPS`, `HOTWASH_PAGE` and `HOTWASH_ADDRESS` are set. Change the address only by its variable: the health check does not see arguments |
 
-It writes nothing, and there is no shell in it. There is no `latest`: name a version.
+Without uploads it writes nothing. There is no shell in it. There is no `latest`: name a version.
 
-Runs cannot be uploaded yet, so copy them there. Copy a run under a name that begins with a dot and rename
+To copy runs there by hand, copy a run under a name that begins with a dot and rename
 it when it is complete: the viewer passes over such names, so nobody sees half a run. The same goes for the
 version folder of a map.
 

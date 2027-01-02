@@ -25,6 +25,7 @@ fn api(folder: &Path) -> Router {
         Vec::new(),
         Foreign::Hidden,
         "test 1",
+        None,
     )
 }
 

@@ -22,7 +22,7 @@ const CELLS: u32 = 256;
 /// Metres between samples for a map without heights.
 const SPACING_M: f32 = 4.0;
 /// The parts that are served.
-const PARTS: [SharedPart; 9] = [
+pub(crate) const PARTS: [SharedPart; 9] = [
     SharedPart::Heights,
     SharedPart::Roads,
     SharedPart::Forest,

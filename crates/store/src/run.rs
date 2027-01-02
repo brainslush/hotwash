@@ -123,6 +123,11 @@ impl Run {
         self.broken.contains(table)
     }
 
+    /// The first of the tables that are [`Run::broken`].
+    pub(crate) fn first_broken(&self) -> Option<&TableName> {
+        self.broken.first()
+    }
+
     /// The state of its files when it was looked at, which is what [`Run::info`] and
     /// [`Run::tables`] describe.
     #[must_use]

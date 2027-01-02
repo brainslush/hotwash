@@ -3,6 +3,8 @@
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 
+use hotwash_server::UploadKey;
+
 /// Only this machine sees it, unless told otherwise.
 const ADDRESS: &str = "127.0.0.1:8080";
 
@@ -10,12 +12,15 @@ pub(crate) const USAGE: &str = "\
 Serves recorded runs, their maps and the page to watch them.
 
 usage: hotwash-view --runs <folder> --maps <folder> --page <folder> [--address <ip:port>]
+                    [--upload-key <public key>]
        hotwash-view --health [--address <ip:port>]
 
   --runs <folder>      the finished runs, or HOTWASH_RUNS
   --maps <folder>      the baked maps, or HOTWASH_MAPS
   --page <folder>      the built page, or HOTWASH_PAGE
   --address <ip:port>  where to listen, or HOTWASH_ADDRESS; 127.0.0.1:8080 if not given
+  --upload-key <key>   who may send runs and maps, a public key like ed25519:<base64>, or
+                       HOTWASH_UPLOAD_KEY; nobody if not given
   --all-tables         serve the tables of plugins that this build does not know, too;
                        only for your own machine
   --health             ask the viewer that runs at the address whether it answers: ends with 0
@@ -37,6 +42,9 @@ pub enum ConfigError {
     /// There is no such argument.
     #[error("there is no argument {argument:?}; --help shows all")]
     Unknown { argument: String },
+    /// The upload key is none. It is not repeated, since somebody may have given the private one.
+    #[error("the upload key is no public key like ed25519:<32 bytes in base64>")]
+    UploadKey,
     /// This is no address to listen on.
     #[error("{address:?} is no address like 127.0.0.1:8080")]
     Address { address: String },
@@ -53,11 +61,12 @@ const fn named(argument: &'static str, variable: &'static str) -> Named {
 }
 
 /// In the order in which [`Config::parse`] takes them.
-const NAMED: [Named; 4] = [
+const NAMED: [Named; 5] = [
     named("--runs", "HOTWASH_RUNS"),
     named("--maps", "HOTWASH_MAPS"),
     named("--page", "HOTWASH_PAGE"),
     named("--address", "HOTWASH_ADDRESS"),
+    named("--upload-key", "HOTWASH_UPLOAD_KEY"),
 ];
 
 /// What the arguments and the environment say.
@@ -109,7 +118,7 @@ pub(crate) fn address_to_ask(
     args: impl IntoIterator<Item = String>,
     env: impl Fn(&str) -> Option<String>,
 ) -> Result<SocketAddr, ConfigError> {
-    let [.., address] = Given::read(args, env)?.values;
+    let [_, _, _, address, _] = Given::read(args, env)?.values;
     parse_address(address)
 }
 
@@ -120,6 +129,7 @@ pub struct Config {
     maps: PathBuf,
     page: PathBuf,
     address: SocketAddr,
+    upload_key: Option<UploadKey>,
     all_tables: bool,
 }
 
@@ -134,17 +144,19 @@ impl Config {
         env: impl Fn(&str) -> Option<String>,
     ) -> Result<Self, ConfigError> {
         let Given { values, all_tables } = Given::read(args, env)?;
-        let [runs, maps, page, address] = values;
+        let [runs, maps, page, address, upload_key] = values;
         let must = |value: Option<String>, Named { argument, variable }: &Named| {
             let missing = ConfigError::Missing { argument, variable };
             value.map(PathBuf::from).ok_or(missing)
         };
         let address = parse_address(address)?;
+        let upload_key = upload_key.map(|key| key.parse().map_err(|_| ConfigError::UploadKey));
         Ok(Self {
             runs: must(runs, &NAMED[0])?,
             maps: must(maps, &NAMED[1])?,
             page: must(page, &NAMED[2])?,
             address,
+            upload_key: upload_key.transpose()?,
             all_tables,
         })
     }
@@ -171,6 +183,12 @@ impl Config {
     #[must_use]
     pub fn address(&self) -> SocketAddr {
         self.address
+    }
+
+    /// Who may send runs and maps; nobody without.
+    #[must_use]
+    pub fn upload_key(&self) -> Option<&UploadKey> {
+        self.upload_key.as_ref()
     }
 
     /// Whether the tables of plugins that the build does not know are served, too.

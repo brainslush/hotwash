@@ -1,8 +1,8 @@
 # HTTP API of the viewer
 
-How a client reads finished runs and maps. `crates/server` implements it; `crates/server/tests/api.rs` and `maps.rs` hold it to this document, and the JSON examples here are what it replies for the test's made-up run and map. Change all three together.
+How a client reads finished runs and maps, and how a program on a game server sends them. `crates/server` implements it; `crates/server/tests/api.rs`, `maps.rs` and `uploads.rs` hold it to this document, and the JSON examples here are what it replies for the test's made-up run and map. Change all three together.
 
-Everything is public and read only: `GET` and `HEAD`, no login, readable from any site (`Access-Control-Allow-Origin: *`). Replies are compressed with zstd or gzip if the client accepts it, except small ones; those of tables and pieces say `Vary: Accept-Encoding`.
+Everything but [uploads](#uploads) is public and read only: `GET` and `HEAD`, no login, readable from any site (`Access-Control-Allow-Origin: *`). Replies are compressed with zstd or gzip if the client accepts it, except small ones; those of tables and pieces say `Vary: Accept-Encoding`.
 
 | Path | Reply |
 |---|---|
@@ -171,6 +171,113 @@ A code for programs and a sentence for people. The cause of an `internal` error 
 | `unknown_minute` | 404 | before the recording's start or after its end |
 | `unknown_map` | 404 | there is no map of this terrain or version |
 | `unknown_piece` | 404 | outside the map, no such level, or heights of a map without them |
-| `wrong_method` | 405 | neither `GET` nor `HEAD` |
+| `wrong_method` | 405 | neither `GET` nor `HEAD`, or for an upload not the method in its table |
 | `too_large` | 413 | more than 32 MiB of rows |
 | `internal` | 500 | a table or map could not be read, or a table not derived |
+
+## Uploads
+
+A viewer that was given the public key of a sender (`docs/viewer.md`) takes runs and map packs from it, piece by piece, and takes such a run out again. Without a key these paths are `unknown_path`. `<thing>` is `runs/<run>` or `maps/<terrain>/<version>`.
+
+| Request | Body | |
+|---|---|---|
+| `PUT /api/uploads/<thing>` | the list, at most 1 MiB | begins an upload, or goes on with it |
+| `PUT /api/uploads/<thing>/files/<file>?from=<byte>` | 1 byte to 4 MiB of the file | adds a piece where the last one ended |
+| `POST /api/uploads/<thing>/finish` | none | checks everything and shows it |
+| `DELETE /api/uploads/runs/<run>` | none | takes a run out, complete or not: 204, also when there is none |
+
+The viewer changes and removes only what came this way. Runs and maps that were put into its folders by hand, by a recorder or by a baker are never touched.
+
+**The list** of a run names its files. They are `run.json` and `<table>.parquet`; `run.json` and `core.end.parquet` must be among them. The list of a map is the `index.json` of its pack as it is; terrain and version must be those of the path. At most 512 files and 2 GiB.
+
+<!-- upload -->
+```json
+{
+  "files": [
+    { "name": "core.end.parquet", "bytes": 2048, "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08" },
+    { "name": "core.s.parquet", "bytes": 9000000, "sha256": "60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752" },
+    { "name": "run.json", "bytes": 512, "sha256": "fd61a03af4f77d870fc21e05e7e80678095c92d808cfb3b5c279ee04c74aca13" }
+  ]
+}
+```
+
+The reply to it, to a piece and to the finish says what the viewer wants and how much of it there is, here after the first 4 MiB of `core.s.parquet`:
+
+```json
+{
+  "state": "open",
+  "files": [
+    { "name": "core.end.parquet", "have": 0, "bytes": 2048 },
+    { "name": "core.s.parquet", "have": 4194304, "bytes": 9000000 },
+    { "name": "run.json", "have": 0, "bytes": 512 }
+  ],
+  "missing_map": null
+}
+```
+
+<!-- the end of the example -->
+
+- `state`: `open`, or `shown` once everybody can see it. Nobody sees it before.
+- `files`: send these, in any order, each from its `have` on. Of a map the viewer wants only the parts it shows, which may be more in a later version: the same list then asks for them. Empty when it is shown.
+- `missing_map`: for a run that is shown, the map the viewer lacks: `{"terrain": "altis", "version": "<40 hex digits>"}`. `version` is null if the run does not say which it was and there is no map of the terrain at all. The run is shown without it.
+
+**Going on after a break:** send the same list again and go on from each `have`. Another list for an upload that is open starts it over. A run that is shown answers the same list with `shown` and another one with `exists`: take it out first. A map that came by upload is replaced by one with another list, and files it has already count as there; if a baker works on it or added to it since, the answer is `exists` and it stays. An upload nobody went on with for 7 days is deleted.
+
+**What to send:** only finished runs. The viewer cannot tell whether a run is still being written. It is finished when nobody holds its `run.lock` and no table folder has `part-*.parquet` left (`docs/format.md`). Names of runs have at most 200 characters here.
+
+### The signature
+
+Every request has three headers:
+
+| Header | |
+|---|---|
+| `x-hotwash-time` | Unix time in milliseconds |
+| `x-hotwash-sha256` | the SHA-256 digest of the body, 64 lower-case hex digits; of no bytes if there is none |
+| `x-hotwash-signature` | the ed25519 signature in base64 (with `=` at the end) |
+
+Signed are five lines with a line feed between them and none at the end: `hotwash-upload-v1`, the method, the path with its query as sent, the time and the digest. With the private key of 32 bytes that are all 7, the public key, the text for a piece with the content `hotwash`, and its signature are:
+
+<!-- signature -->
+```text
+ed25519:6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=
+```
+
+```text
+hotwash-upload-v1
+PUT
+/api/uploads/runs/demo_night-20261120-190312/files/core.s.parquet?from=0
+1798761600000
+732851b38e217b6509ad194d4f5d478308975e84f4477a24af92217820f9caf4
+```
+
+```text
+5CM70AdKY70eyCUNq8gKOmJLnKEMCAZB87QQdnGpf7tr7B95Pth4dtkVq92L7Nbh7wSlR0RI1vtBRPNcFyZ3CA==
+```
+
+<!-- the end of the example -->
+
+- **Each time is used once.** It must be later than that of the last request the viewer accepted and than its start, and within 5 minutes of its clock. So send one request after the other, each with the larger of your clock and your last time plus 1, and sign a repeated request anew. After `wrong_time` take the larger of its `now` and its `after` plus 1. If `after` is more than 5 minutes later than `now`, the viewer's clock was set back: nothing is accepted until it is started again.
+- The viewer forgets the last time when it stops. A request signed for a time after its next start could then be sent again by somebody who caught it, so keep the sender's clock right.
+- A refusal may come while the body is still being sent. Read the reply also when sending fails.
+- A proxy in front must not change the path or the query.
+- The signature does not say for which viewer it is. Who uses one key with several viewers must trust all of them. A viewer has one key.
+
+### Errors of uploads
+
+As above, and some say more:
+
+| Code | Status | Meaning |
+|---|---|---|
+| `bad_request` | 400 | a name, a list or a piece that cannot be, or a body that broke off; `message` says more |
+| `not_signed` | 401 | not signed with the right key for this request; its body was not read |
+| `wrong_time` | 401 | see above; with `now` and `after` |
+| `unknown_upload` | 404 | a piece or a finish without a list, or a file that is not in it |
+| `wrong_place` | 409 | the file has `have` bytes, go on there |
+| `incomplete` | 409 | files lack bytes; with `files` as above |
+| `exists` | 409 | there is another run or map of this name |
+| `not_uploaded` | 409 | the run did not come by upload, so it is not taken out |
+| `too_large` | 413 | more than allowed in a list, a piece or an upload |
+| `wrong_body` | 422 | the body is not the one that was signed; send it again |
+| `wrong_digest` | 422 | files were not as listed and are gone; with `files` as above, send them again |
+| `unreadable` | 422 | all is there, but this viewer cannot read it: `why` tells. It stays open, a later version may read it |
+| `no_space` | 507 | the disk is full; go on later |

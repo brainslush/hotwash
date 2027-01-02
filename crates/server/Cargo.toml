@@ -16,9 +16,13 @@ arrow-ipc = "60"
 arrow-schema = "60"
 arrow-select = "60"
 axum = { version = "0.8", default-features = false, features = ["json", "query"] }
+base64 = "0.23"
+ed25519-dalek = "3"
 flate2 = "1"
+http-body-util = "0.1"
 moka = { version = "0.12", features = ["sync"] }
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 sha2 = "0.11"
 thiserror = "2"
 tokio = { version = "1", features = ["rt", "sync"] }
@@ -30,9 +34,8 @@ zstd = { version = "0.14", default-features = false }
 hotwash_synth = { package = "hotwash-synth", path = "../../tools/synth" }
 hotwash_writer = { path = "../writer" }
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
-http-body-util = "0.1"
+http-body = "1"
 parquet = { version = "60", default-features = false, features = ["arrow", "zstd"] }
-serde_json = "1"
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "time"] }
 tower = { version = "0.5", features = ["util"] }

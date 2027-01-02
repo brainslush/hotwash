@@ -2,12 +2,14 @@
 //! of the maps. It knows no rule about
 //! who may see what; that is the server's part.
 
+mod inbox;
 mod maps;
 mod name;
 mod read;
 mod run;
 mod runs;
 
+pub use inbox::{Held, Inbox, InboxError, Progress, Target};
 pub use maps::{Map, Maps};
 pub use name::{NameError, RunId, TableName};
 pub use read::Cut;

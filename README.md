@@ -8,7 +8,7 @@ After-action recording and replay for Arma 3.
 
 A *hotwash* is the short debrief right after an action.
 
-Status: the recorder works (milestone 1), the baker builds map packs; the viewer shows runs on their maps (`mise run serve`, [docs/viewer.md](docs/viewer.md)); uploads are not built yet. Its container image: [docs/viewer.md](docs/viewer.md#as-a-container).
+Status: the recorder works (milestone 1), the baker builds map packs; the viewer shows runs on their maps (`mise run serve`, [docs/viewer.md](docs/viewer.md)) and takes uploads from a program with a key ([docs/api.md](docs/api.md#uploads)). Its container image: [docs/viewer.md](docs/viewer.md#as-a-container).
 
 ## Build
 

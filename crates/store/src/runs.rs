@@ -58,6 +58,12 @@ impl Runs {
         self.with_seen(|runs| runs.get(id).cloned())
     }
 
+    /// The next question looks at the folder again, however old the last look is.
+    pub fn look_now(&self) {
+        let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
+        seen.at = None;
+    }
+
     fn with_seen<T>(
         &self,
         take: impl FnOnce(&BTreeMap<RunId, Arc<Run>>) -> T,

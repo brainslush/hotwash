@@ -48,6 +48,27 @@ fn what_is_wrong_is_named() {
 }
 
 #[test]
+fn an_upload_key_is_an_argument_or_a_variable() {
+    // Of the private keys that are 32 bytes of 7 and of 8.
+    let keys = [
+        "ed25519:6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=",
+        "ed25519:E5j2LG0aRXxRumpLXz29L2n8qTIWIY3ImX5Ba9F9k8o=",
+    ];
+    let key = |args: &[&str], variable: &str| {
+        let args = [&ALL[..], args].concat();
+        let config = parse(&args, &[("HOTWASH_UPLOAD_KEY", variable)]);
+        config.map(|config| config.upload_key().cloned())
+    };
+    let [first, second] = keys.map(|key| Some(key.parse().unwrap()));
+    assert_eq!(key(&[], ""), Ok(None));
+    assert_eq!(key(&[], keys[0]), Ok(first));
+    assert_eq!(key(&["--upload-key", keys[1]], keys[0]), Ok(second));
+    let wrong = key(&[], "secret").unwrap_err();
+    assert_eq!(wrong, ConfigError::UploadKey);
+    assert!(!wrong.to_string().contains("secret"));
+}
+
+#[test]
 fn all_tables_is_no_environment_variable() {
     let env = [("HOTWASH_ALL_TABLES", "1"), ("HOTWASH_FOREIGN", "1")];
     assert!(!parse(&ALL, &env).unwrap().shows_all_tables());

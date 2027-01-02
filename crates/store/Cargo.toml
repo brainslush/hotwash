@@ -13,6 +13,7 @@ arrow-array = "60"
 arrow-schema = "60"
 parquet = { version = "60", default-features = false, features = ["arrow", "zstd"] }
 serde_json = "1"
+sha2 = "0.11"
 thiserror = "2"
 tracing = "0.1"
 

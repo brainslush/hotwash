@@ -44,6 +44,7 @@ fn api(folder: &Path) -> Router {
         plugins(folder).0,
         Foreign::Hidden,
         "test 1",
+        None,
     )
 }
 
@@ -78,6 +79,7 @@ async fn the_docs_examples_are_the_replies() {
         plugins,
         Foreign::Hidden,
         "test 1",
+        None,
     );
     let doc = include_str!("../../../docs/api.md");
     let mut examples = 0;
@@ -168,7 +170,14 @@ async fn tables_of_unknown_plugins_are_served_only_on_request() {
     let folder = run();
     let build = |foreign| {
         let (runs, maps) = (runs(folder.path()), maps(folder.path()));
-        hotwash_server::router(runs, maps, plugins(folder.path()).0, foreign, "test 1")
+        hotwash_server::router(
+            runs,
+            maps,
+            plugins(folder.path()).0,
+            foreign,
+            "test 1",
+            None,
+        )
     };
     for (foreign, is_shown) in [(Foreign::Hidden, false), (Foreign::Shown, true)] {
         let api = build(foreign);
@@ -340,6 +349,7 @@ async fn only_the_current_rev_may_be_kept() {
         plugins(folder.path()).0,
         Foreign::Hidden,
         "test 2",
+        None,
     );
     assert_ne!(rev(&next).await, new);
 }
@@ -376,6 +386,7 @@ async fn a_derived_table_is_made_once() {
         plugins,
         Foreign::Hidden,
         "test 1",
+        None,
     );
     let asked: Vec<_> = (0..8)
         .map(|i| {
@@ -441,6 +452,7 @@ async fn deriving_given_up_still_holds_its_place() {
         vec![Box::new(slow)],
         Foreign::Hidden,
         "test 1",
+        None,
     );
     for half in names.chunks(8) {
         let asked: Vec<_> = half
@@ -572,6 +584,7 @@ async fn slow_deriving_does_not_hold_up_the_rest() {
         vec![Box::new(stuck)],
         Foreign::Hidden,
         "test 1",
+        None,
     );
     let ask = |name: &&str| {
         let (api, path) = (api.clone(), table(name));

@@ -129,7 +129,7 @@ impl Failure {
             Self::WrongMethod => (
                 StatusCode::METHOD_NOT_ALLOWED,
                 "wrong_method",
-                "The API only answers GET and HEAD.",
+                "The API has no such method here.",
             ),
             Self::UnknownRun => (
                 StatusCode::NOT_FOUND,

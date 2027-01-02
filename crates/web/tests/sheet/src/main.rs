@@ -58,7 +58,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         Box::new(hotwash_plugin_core::Core),
         Box::new(hotwash_plugin_ace::Ace),
     ];
-    let api = hotwash_server::router(runs, maps, plugins, Foreign::Shown, "sheet");
+    let api = hotwash_server::router(runs, maps, plugins, Foreign::Shown, "sheet", None);
     let app = api.fallback_service(tower_http::services::ServeDir::new(page));
     let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port)).await?;
     println!("http://{}/?look=dark&map=round", listener.local_addr()?);
